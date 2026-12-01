@@ -12,6 +12,7 @@ import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { fillTripLocations } from "@/lib/fill-locations";
 import { reverseGeocode } from "@/lib/geocode";
+import { parseUploadTarget, storedMeta } from "@/lib/upload-target";
 
 // One photo per call; sharp on a large photo can take a while on a small box.
 export const maxDuration = 60;
@@ -34,14 +35,18 @@ export async function POST(req: Request): Promise<Response> {
     photoId?: string;
     key?: string;
     tripId?: string;
+    // "Sort later": no vacation yet, the photo waits in Unsorted.
+    sortLater?: boolean;
     takenAt?: string | null;
+    fileTime?: string | null;
     lat?: number | null;
     lng?: number | null;
   } | null;
-  if (!body?.photoId || !body.key || !body.tripId) {
+  const target = body ? parseUploadTarget(body) : null;
+  if (!body?.photoId || !body.key || !target) {
     return reject(400, "Bad request", { user });
   }
-  const context = { user, trip: body.tripId, photo: body.photoId };
+  const context = { user, trip: target.kind === "trip" ? target.tripId : "unsorted", photo: body.photoId };
   // The key must be the original of this very photo id: the thumbnails are
   // written under the photo id, so a mismatch could overwrite another photo.
   if (!keyBelongsToPhoto(body.key, body.photoId)) {
@@ -52,8 +57,9 @@ export async function POST(req: Request): Promise<Response> {
 
   // Uploading needs sight of the trip. Checked before the idempotent lookup so
   // a guessed key never returns a photo row from a trip the viewer cannot see.
-  const trip = await findVisibleTrip(viewer, body.tripId);
-  if (!trip) return reject(404, "Trip not found", context);
+  const trip = target.kind === "trip" ? await findVisibleTrip(viewer, target.tripId) : null;
+  if (target.kind === "trip" && !trip) return reject(404, "Trip not found", context);
+  const tripId = trip?.id ?? null;
 
   // Idempotent: a retry after a half-completed finalize returns the row that
   // already exists (r2_key_original is UNIQUE).
@@ -61,7 +67,7 @@ export async function POST(req: Request): Promise<Response> {
     where: eq(photos.r2KeyOriginal, body.key),
   });
   if (existing) {
-    if (existing.tripId !== trip.id) {
+    if (existing.tripId !== tripId || existing.uploaderId !== viewer.userId) {
       return reject(400, "Bad key", context);
     }
     return Response.json({ photo: existing, existed: true });
@@ -87,27 +93,28 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "Processing the photo failed. Press retry." }, { status: 500 });
   }
 
-  // A location off the map is dropped, not stored.
-  const spot = validateLatLng(body.lat, body.lng);
+  // A location off the map is dropped, not stored. Sort later drops it always.
+  const meta = storedMeta(target, body);
+  const spot = validateLatLng(meta.lat, meta.lng);
   const lat = spot.ok ? spot.value.lat : null;
   const lng = spot.ok ? spot.value.lng : null;
   const geo = lat !== null && lng !== null
     ? await reverseGeocode(lat, lng)
     : { city: null, country: null };
 
-  const takenAt = body.takenAt ? new Date(body.takenAt) : null;
   const [row] = await db
     .insert(photos)
     .values({
       id: body.photoId,
-      tripId: body.tripId,
+      tripId,
       r2KeyOriginal: body.key,
       r2Key400: thumbKey(body.photoId, 400),
       r2Key1200: thumbKey(body.photoId, 1200),
       width: processed.width,
       height: processed.height,
       blurhash: processed.blurhash,
-      takenAt: takenAt && !isNaN(takenAt.getTime()) ? takenAt : null,
+      takenAt: meta.takenAt,
+      scannedAt: meta.scannedAt,
       lat,
       lng,
       city: geo.city,
@@ -117,20 +124,26 @@ export async function POST(req: Request): Promise<Response> {
     .onConflictDoNothing({ target: photos.r2KeyOriginal })
     .returning();
 
+  // Unsorted: nothing to pin, fill or mark until it is moved into a vacation.
+  if (!trip) {
+    revalidatePath("/", "layout");
+    return Response.json({ photo: row ?? null, existed: false });
+  }
+
   // Give the trip a map pin from its first GPS-tagged photo.
   if (lat !== null && lng !== null) {
     await db
       .update(trips)
       .set({ lat, lng })
-      .where(and(eq(trips.id, body.tripId), isNull(trips.lat)));
+      .where(and(eq(trips.id, trip.id), isNull(trips.lat)));
   }
 
   // Photos without GPS borrow the spot of a photo from the same day. Best
   // effort: a failure here never fails the upload.
   try {
-    await fillTripLocations(body.tripId);
+    await fillTripLocations(trip.id);
   } catch (err) {
-    console.error("[upload] location fill failed for trip", body.tripId, err instanceof Error ? err.name : "error");
+    console.error("[upload] location fill failed for trip", trip.id, err instanceof Error ? err.name : "error");
   }
 
   // Mark the countries this vacation shows. Runs after the response and never fails it.

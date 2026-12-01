@@ -9,6 +9,7 @@ import { photos, tripPeople, trips } from "@/db/schema";
 import { findVisibleTrip, visibleTripIds } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
 import { getCommentsForTrips } from "@/lib/comment-queries";
+import { inVacation } from "@/lib/photo-move";
 import {
   sortByTime,
   type SlideshowComment,
@@ -41,7 +42,8 @@ async function loadPhotos(viewer: Viewer, tripRows: TripInfo[]): Promise<Slidesh
         caption: photos.caption,
       })
       .from(photos)
-      .where(inArray(photos.tripId, ids)),
+      .where(inArray(photos.tripId, ids))
+      .then(inVacation),
     getCommentsForTrips(viewer, ids),
   ]);
 
@@ -161,7 +163,8 @@ export async function getSlideshowVacations(
         photos.tripId,
         tripRows.map((t) => t.id),
       ),
-    );
+    )
+    .then(inVacation);
 
   // Same photo order as the photo slideshow: by takenAt, undated last.
   const sorted = sortByTime(

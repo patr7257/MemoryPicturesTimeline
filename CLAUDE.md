@@ -109,6 +109,21 @@ multi-tenancy work.
   WebP + blurhash + BigDataCloud reverse geocode, idempotent via unique
   `r2_key_original`). Serving = authenticated `/api/img/[id]/[size]` proxy,
   `next/image` is intentionally unused (`images.unoptimized`).
+- **Unsorted and moving photos**: "Sort later" on `/upload` stores photos
+  with `photos.trip_id` null, no GPS and no taken date; the phone clock goes
+  to `scanned_at`, which only orders them (`src/lib/upload-target.ts`). They
+  are listed on `/unsorted` and seen only by their uploader and super admins
+  (`canSeeUnsortedPhoto`, `findVisiblePhoto` returns `trip: null`). Every
+  query that lists vacation photos drops them with `inVacation`
+  (`src/lib/photo-move.ts`). `movePhotos` moves photos into a vacation (from
+  Unsorted or another vacation; the "Move to another vacation" button on the
+  postcard back): their notes follow, a cover pointing at them is cleared, a
+  borrowed (inferred) location is dropped; rules in `planPhotoMove`.
+- **Photo viewer** (`PhotoDetail`): opening a photo enters browser
+  fullscreen, leaving fullscreen closes it (iPhone Safari has no element
+  fullscreen; the view covers the screen there). `/trips/[id]?photo=<id>`
+  opens a photo directly (the map popup links there). Timeline cards are
+  plain links; the flight plays only from "Open" on the globe.
 - **Pins**: a vacation's pin on the globe and map is its cover photo's GPS
   (chosen cover, else the first photo), derived on read in
   `src/lib/trip-pin.ts`. `trips.lat/lng` is only the fallback when the cover

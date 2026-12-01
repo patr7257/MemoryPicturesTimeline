@@ -11,6 +11,7 @@ import {
   canSeeCountries,
   canSeePerson,
   canSeeTrip,
+  canSeeUnsortedPhoto,
   canShareTrip,
   canShareWith,
   canTagPerson,
@@ -111,6 +112,11 @@ describe("manage rules", () => {
     expect(canManagePhoto(viewer(), { uploaderId: "u-kid" })).toBe(true);
     expect(canManagePhoto(admin, { uploaderId: "u-kid" })).toBe(true);
     expect(canManagePhoto(viewer(), { uploaderId: "u-mom" })).toBe(false);
+  });
+  it("unsorted photo: only its uploader and super admins see it", () => {
+    expect(canSeeUnsortedPhoto(viewer(), { uploaderId: "u-kid" })).toBe(true);
+    expect(canSeeUnsortedPhoto(admin, { uploaderId: "u-kid" })).toBe(true);
+    expect(canSeeUnsortedPhoto(viewer(), { uploaderId: "u-mom" })).toBe(false);
   });
   it("comment: author or super admin", () => {
     expect(canDeleteComment(viewer(), { authorId: "u-kid" })).toBe(true);

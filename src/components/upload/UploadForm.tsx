@@ -10,18 +10,22 @@ import { createTrip } from "@/actions/trips";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
+  LIST_ROWS_MAX,
   MAX_REPORTS_PER_BATCH,
   UploadTimeoutError,
+  batchProgress,
   batchToast,
   describeFailure,
+  progressLine,
   uploadHint,
   withTimeout,
   type ClientReport,
   type UploadStage,
+  type UploadStatus,
 } from "@/lib/upload-client";
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
-import { TripPicker } from "@/components/upload/TripPicker";
+import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
 import { VacationFields } from "@/components/vacations/VacationFields";
 import { Button } from "@/components/ui/button";
@@ -30,7 +34,7 @@ import { Label } from "@/components/ui/label";
 
 type FileState = {
   file: File;
-  status: "queued" | "uploading" | "processing" | "done" | "error";
+  status: UploadStatus;
   message?: string;
   // The session ran out: the row links to the sign-in page.
   signIn?: boolean;
@@ -238,8 +242,9 @@ export function UploadForm({
           body: JSON.stringify({
             photoId,
             key,
-            tripId: targetTripId,
+            ...(targetTripId === SORT_LATER ? { sortLater: true } : { tripId: targetTripId }),
             takenAt: exif.takenAt,
+            fileTime: new Date(state.file.lastModified).toISOString(),
             lat: exif.lat,
             lng: exif.lng,
           }),
@@ -282,6 +287,14 @@ export function UploadForm({
   async function startUpload() {
     setBusy(true);
     reportsLeft.current = MAX_REPORTS_PER_BATCH;
+    // A phone that locks its screen stops the upload: keep it awake while
+    // sending (best effort, not every browser has a wake lock).
+    let wake: WakeLockSentinel | null = null;
+    try {
+      wake = (await navigator.wakeLock?.request("screen")) ?? null;
+    } catch {
+      wake = null;
+    }
     try {
       const targetTripId = await ensureTrip();
       if (!targetTripId) return;
@@ -307,8 +320,9 @@ export function UploadForm({
       router.refresh();
       const summary = batchToast(doneInBatch, failedInBatch);
       if (summary) toast[summary.kind](summary.text);
-      // One push per batch per trip, never per photo. Best effort.
-      if (doneInBatch > 0) {
+      // One push per batch per trip, never per photo. Best effort. Unsorted
+      // photos are seen by nobody else yet, so they push nothing.
+      if (doneInBatch > 0 && targetTripId !== SORT_LATER) {
         void fetch("/api/push/photos-added", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -316,6 +330,7 @@ export function UploadForm({
         }).catch(() => {});
       }
     } finally {
+      void wake?.release().catch(() => {});
       setBusy(false);
     }
   }
@@ -323,6 +338,12 @@ export function UploadForm({
   const tripOptions =
     created && !trips.some((t) => t.id === created.id) ? [created, ...trips] : trips;
   const queuedCount = files.filter((f) => f.status === "queued" || f.status === "error").length;
+  // A big batch shows counts and a bar; only failed photos keep a row.
+  const compact = files.length > LIST_ROWS_MAX;
+  const progress = batchProgress(files.map((f) => f.status));
+  const rows = files
+    .map((f, i) => ({ f, i }))
+    .filter(({ f }) => !compact || f.status === "error");
   const hint = uploadHint({ ready, fileCount: files.length, pickerOpen, busy });
   // Queued or sending photos would be lost by the version gate's automatic
   // reload (src/lib/stale-bundle.ts), so the form marks itself.
@@ -332,7 +353,7 @@ export function UploadForm({
     <div className="flex flex-col gap-6" data-unsaved-work={unsavedWork ? "" : undefined}>
       <div className="flex flex-col gap-3">
         <Label htmlFor="trip">Vacation</Label>
-        <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} />
+        <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} allowSortLater />
         {tripId === "new" && (
           <div className="rounded-lg border bg-card p-4">
             <VacationFields
@@ -361,9 +382,33 @@ export function UploadForm({
         />
       </div>
 
-      {files.length > 0 && (
+      {compact && (
+        <div className="flex flex-col gap-2 rounded-lg border bg-card p-4">
+          <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm">
+            {busy && <Loader2 className="size-4 shrink-0 animate-spin" />}
+            {progressLine(progress, busy)}
+          </p>
+          <div
+            role="progressbar"
+            aria-label="Upload progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+            className="h-2 overflow-hidden rounded-full bg-muted"
+          >
+            <div className="h-full bg-primary transition-[width] duration-300" style={{ width: `${progress.percent}%` }} />
+          </div>
+          {progress.failed > 0 && (
+            <p className="text-sm text-destructive">
+              {progress.failed} failed (listed below). Press retry to send them again.
+            </p>
+          )}
+        </div>
+      )}
+
+      {rows.length > 0 && (
         <ul className="flex flex-col gap-1.5 text-sm">
-          {files.map((f, i) => (
+          {rows.map(({ f, i }) => (
             <li key={`${f.file.name}-${i}`} className="flex items-center gap-2">
               {f.status === "done" && <CheckCircle2 className="size-4 shrink-0 text-primary" />}
               {f.status === "error" && <CircleAlert className="size-4 shrink-0 text-destructive" />}

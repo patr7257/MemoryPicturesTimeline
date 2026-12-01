@@ -213,6 +213,10 @@ export function canManagePhoto(v: Viewer, photo: { uploaderId: string }): boolea
   return isSuperAdmin(v) || photo.uploaderId === v.userId;
 }
 
+// A photo in Unsorted (no vacation yet) exists only for whoever may manage it.
+export const canSeeUnsortedPhoto = (v: Viewer, photo: { uploaderId: string }): boolean =>
+  canManagePhoto(v, photo);
+
 export function canDeleteComment(v: Viewer, comment: { authorId: string }): boolean {
   return isSuperAdmin(v) || comment.authorId === v.userId;
 }

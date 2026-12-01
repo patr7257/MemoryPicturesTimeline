@@ -25,6 +25,7 @@ export function TripOverview({
   tripPin = null,
   photos: serverPhotos,
   comments: serverComments,
+  initialPhotoId = null,
 }: {
   tripId: string;
   tripName?: string;
@@ -33,6 +34,8 @@ export function TripOverview({
   tripPin?: { lat: number | null; lng: number | null } | null;
   photos: TripPhotoView[];
   comments: CommentView[];
+  // Opened at once when it is one of the photos of this vacation.
+  initialPhotoId?: string | null;
 }) {
   const [photos, setPhotos] = useState(serverPhotos);
   const [seenPhotos, setSeenPhotos] = useState(serverPhotos);
@@ -46,7 +49,9 @@ export function TripOverview({
     setSeenComments(serverComments);
     setComments(serverComments);
   }
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(() =>
+    initialPhotoId && serverPhotos.some((p) => p.id === initialPhotoId) ? initialPhotoId : null,
+  );
 
   const groups = groupPhotosByDay(photos, startDate);
   const ordered = groups.flatMap((g) => g.photos);

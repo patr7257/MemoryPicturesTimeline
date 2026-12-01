@@ -165,12 +165,15 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
             maxWidth="240px"
           >
             <div className="flex flex-col gap-1 p-1">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={imgUrl(open.photo.id, 400)}
-                alt=""
-                className="aspect-[4/3] w-full bg-muted object-cover"
-              />
+              {/* The photo opens full screen in its vacation. */}
+              <Link href={`/trips/${open.photo.tripId}?photo=${open.photo.id}`} aria-label="Open photo">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={imgUrl(open.photo.id, 400)}
+                  alt=""
+                  className="aspect-[4/3] w-full bg-muted object-cover"
+                />
+              </Link>
               <p className="font-hand text-xl leading-tight">{open.photo.tripTitle}</p>
               <p className="text-xs text-muted-foreground">
                 {[formatPhotoDateTime(open.photo.takenAt), open.photo.city].filter(Boolean).join(" · ") ||
