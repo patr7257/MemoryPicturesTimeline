@@ -8,18 +8,27 @@
 // survives an accidental flip. It reports unsaved text upward through
 // onStateChange so the shell can ask before navigating away.
 import { useEffect, useState, useTransition } from "react";
-import { CalendarDays, MapPin, MessageSquarePlus, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { CalendarDays, FolderInput, MapPin, MessageSquarePlus, Pencil, RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { addComment, deleteComment } from "@/actions/comments";
-import { updatePhotoCaption, updatePhotoLocation, updatePhotoTakenAt } from "@/actions/photos";
+import {
+  listMoveTargets,
+  movePhotos,
+  updatePhotoCaption,
+  updatePhotoLocation,
+  updatePhotoTakenAt,
+} from "@/actions/photos";
 import { LocationDialog } from "@/components/trip/LocationDialog";
 import { PhotoDateEditor } from "@/components/trip/PhotoDateEditor";
 import { PostcardEditor } from "@/components/trip/PostcardEditor";
+import { TripPicker } from "@/components/upload/TripPicker";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CommentView } from "@/lib/comment-queries";
 import { imgUrl } from "@/lib/img-url";
 import type { TripPhotoView } from "@/lib/photo-queries";
+import type { TripOption } from "@/lib/queries";
 import type { LatLngPoint } from "@/lib/photo-location";
 import { addressLines, hasUnsavedChanges, stampTilt } from "@/lib/postcard";
 import {
@@ -59,6 +68,8 @@ export type PostcardBackProps = {
   pickerStart: { lat: number; lng: number; zoom: number };
   onStateChange: (state: PostcardBackState) => void;
   onTurn: () => void;
+  // The photo now belongs to another vacation: it leaves this list.
+  onMoved: (photoId: string) => void;
 };
 
 export function PostcardBack({
@@ -75,7 +86,14 @@ export function PostcardBack({
   pickerStart,
   onStateChange,
   onTurn,
+  onMoved,
 }: PostcardBackProps) {
+  const [moveOpen, setMoveOpen] = useState(false);
+  const [moveTargets, setMoveTargets] = useState<TripOption[] | null>(null);
+  const [moveTo, setMoveTo] = useState("");
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [movePending, startMove] = useTransition();
+
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [locationPending, startLocation] = useTransition();
@@ -108,7 +126,7 @@ export function PostcardBack({
   }) ||
     (dateEditing &&
       (dateDraft !== toDateInputValue(photo.takenAt) || timeDraft !== toTimeInputValue(photo.takenAt)));
-  const editing = captionEditing || noteOpen || dateEditing || locationOpen;
+  const editing = captionEditing || noteOpen || dateEditing || locationOpen || moveOpen;
   useEffect(() => {
     onStateChange({ dirty, editing });
   }, [dirty, editing, onStateChange]);
@@ -120,6 +138,37 @@ export function PostcardBack({
   const postmark = formatPostmarkDate(photo.takenAt);
   const tilt = stampTilt(photo.id);
   const address = addressLines(photo.uploaderName, tripName);
+
+  function openMove() {
+    setMoveTo("");
+    setMoveError(null);
+    setMoveOpen(true);
+    if (moveTargets) return;
+    startMove(async () => {
+      try {
+        // The vacation it is in now is not a target.
+        setMoveTargets((await listMoveTargets()).filter((t) => t.id !== tripId));
+      } catch {
+        setMoveError("Could not load the vacations. Try again.");
+      }
+    });
+  }
+
+  function saveMove() {
+    if (!moveTo) return;
+    setMoveError(null);
+    startMove(async () => {
+      const res = await movePhotos([photo.id], moveTo);
+      if (!res.ok) {
+        setMoveError(res.error);
+        return;
+      }
+      const title = moveTargets?.find((t) => t.id === moveTo)?.title;
+      toast.success(title ? `Moved to ${title}` : "Photo moved");
+      setMoveOpen(false);
+      onMoved(photo.id);
+    });
+  }
 
   function startCaptionEdit() {
     if (!photo.canManage || captionEditing) return;
@@ -528,7 +577,49 @@ export function PostcardBack({
             ))}
             <li aria-hidden className="h-7 border-b border-dashed border-neutral-400/70 md:h-9" />
           </ul>
+          {photo.canManage && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="mt-2 min-h-11 px-3 font-sans text-neutral-600 hover:bg-black/5"
+              onClick={openMove}
+            >
+              <FolderInput data-icon="inline-start" />
+              Move to another vacation
+            </Button>
+          )}
         </div>
+        {photo.canManage && (
+          <Dialog open={moveOpen} onOpenChange={(o) => !movePending && setMoveOpen(o)}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Move this photo to another vacation</DialogTitle>
+              </DialogHeader>
+              {moveTargets ? (
+                <TripPicker
+                  options={moveTargets}
+                  value={moveTo}
+                  onChange={setMoveTo}
+                  allowNew={false}
+                  label="Move to"
+                  disabled={movePending}
+                />
+              ) : (
+                <p className="text-sm text-muted-foreground">{moveError ? "" : "Loading vacations..."}</p>
+              )}
+              {moveError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {moveError}
+                </p>
+              )}
+              <DialogFooter>
+                <Button className="min-h-11 md:min-h-8" onClick={saveMove} disabled={!moveTo || movePending}>
+                  {movePending && moveTargets ? "Moving..." : "Move photo"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
       </div>
     </div>
   );

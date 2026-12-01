@@ -11,7 +11,7 @@ import type { TimelineYear } from "@/lib/queries";
 import { formatTripDates } from "@/lib/dates";
 import { rotationFor } from "@/lib/scrapbook";
 import { cn } from "@/lib/utils";
-import { FlightLink } from "@/components/globe/FlightProvider";
+import Link from "next/link";
 import { PhotoCluster } from "./PhotoCluster";
 import { YearChips, YearRail, useYearSpy, yearAnchor } from "./YearNav";
 
@@ -81,7 +81,8 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
                         left ? "md:-right-1.5 md:translate-x-1/2" : "md:-left-1.5 md:-translate-x-1/2"
                       }`}
                     />
-                    <FlightLink trip={trip} className="group block">
+                    {/* A plain link: the flight is only for "Open" on the globe. */}
+                    <Link href={`/trips/${trip.id}`} className="group block">
                       <h3 className="font-hand text-3xl leading-tight break-words group-hover:text-primary">
                         {trip.title}
                       </h3>
@@ -124,7 +125,7 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
                           caption: p.city,
                         }))}
                       />
-                    </FlightLink>
+                    </Link>
                   </article>
                 );
               })}

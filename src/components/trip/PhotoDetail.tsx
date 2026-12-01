@@ -6,7 +6,9 @@
 // the handwritten back with caption, notes and stamp. Reduced motion gets a
 // cross-fade instead. The face you are on is kept while browsing. Previous and
 // next, swipe, download and delete live outside the card so they work on both
-// faces and never fight it.
+// faces and never fight it. Opening a photo enters browser fullscreen (iPhone
+// Safari has none: the view already covers the screen there), and leaving
+// fullscreen (Escape) closes the photo.
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Download, RotateCw, Trash2, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
@@ -31,6 +33,7 @@ import { imgUrl } from "@/lib/img-url";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import { nearestLocated, pickerStart } from "@/lib/photo-location";
 import { flipFace, shortcutFor, type Face } from "@/lib/postcard";
+import { cn } from "@/lib/utils";
 
 export type PhotoDetailProps = {
   tripId: string;
@@ -53,6 +56,7 @@ export type PhotoDetailProps = {
   ) => void;
   // The vacation's pin: where the location picker opens when no photo nearby has one.
   tripPin?: { lat: number | null; lng: number | null } | null;
+  // Deleted, or moved to another vacation: either way it leaves this list.
   onPhotoDeleted: (photoId: string) => void;
 };
 
@@ -177,6 +181,42 @@ export function PhotoDetail({
     };
   }, [open, popupEl]);
 
+  // Always fullscreen: enter on open (still inside the click that opened it),
+  // leave on close. Refused or unsupported: the view covers the screen anyway.
+  const enteredFullscreen = useRef(false);
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    if (!document.fullscreenElement && document.fullscreenEnabled && typeof root.requestFullscreen === "function") {
+      root
+        .requestFullscreen()
+        .then(() => {
+          enteredFullscreen.current = true;
+        })
+        .catch(() => {});
+    }
+    return () => {
+      if (enteredFullscreen.current && document.fullscreenElement) {
+        void document.exitFullscreen().catch(() => {});
+      }
+      enteredFullscreen.current = false;
+    };
+  }, [open]);
+
+  // The browser takes Escape to leave fullscreen and never passes it on, so
+  // leaving fullscreen is how Escape closes the photo.
+  useEffect(() => {
+    if (!open) return;
+    function onChange() {
+      if (document.fullscreenElement || !enteredFullscreen.current) return;
+      enteredFullscreen.current = false;
+      if (draft.dirty) setDiscard({ to: null });
+      else onIndexChange(null);
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, [open, draft.dirty, onIndexChange]);
+
   // Warm the neighbours so stepping through feels instant.
   useEffect(() => {
     if (index === null) return;
@@ -249,7 +289,7 @@ export function PhotoDetail({
             </div>
 
             <div
-              className="flex min-h-0 flex-1 items-center justify-center px-2 py-1 sm:px-6"
+              className="relative flex min-h-0 flex-1 items-center justify-center px-2 py-1 sm:px-6 md:px-20"
               onTouchStart={(e) => {
                 const t = e.touches[0];
                 const target = e.target as HTMLElement;
@@ -269,10 +309,29 @@ export function PhotoDetail({
                 }
               }}
             >
+              {/* Wide screens: previous and next at the sides, as photo viewers do. */}
+              <Button
+                variant="ghost"
+                className={cn(iconBtn, "absolute top-1/2 left-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex")}
+                onClick={() => go(-1)}
+                disabled={index === 0}
+                aria-label="Previous photo"
+              >
+                <ChevronLeft className="size-8" />
+              </Button>
+              <Button
+                variant="ghost"
+                className={cn(iconBtn, "absolute top-1/2 right-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex")}
+                onClick={() => go(1)}
+                disabled={index === photos.length - 1}
+                aria-label="Next photo"
+              >
+                <ChevronRight className="size-8" />
+              </Button>
               {/* Keyed so a new photo fades in; the perspective lives on the parent. */}
               <div
                 key={photo.id}
-                className="h-full max-h-full w-full max-w-4xl animate-in fade-in-0 duration-200 motion-reduce:animate-none md:aspect-[3/2] md:h-auto"
+                className="h-full max-h-full w-full animate-in fade-in-0 duration-200 motion-reduce:animate-none md:aspect-[3/2] md:h-auto md:w-[min(100%,calc((100dvh-8rem)*1.5))]"
                 style={{ perspective: "1800px" }}
               >
                 <div
@@ -323,6 +382,7 @@ export function PhotoDetail({
                       pickerStart={pickerStart(photo, nearbyLocation, tripPin)}
                       onStateChange={setDraft}
                       onTurn={flip}
+                      onMoved={onPhotoDeleted}
                     />
                   </div>
                 </div>
@@ -332,7 +392,7 @@ export function PhotoDetail({
             <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-2 pt-1 pb-3 sm:gap-2">
               <Button
                 variant="ghost"
-                className={iconBtn}
+                className={`${iconBtn} md:hidden`}
                 onClick={() => go(-1)}
                 disabled={index === 0}
                 aria-label="Previous photo"
@@ -368,7 +428,7 @@ export function PhotoDetail({
               )}
               <Button
                 variant="ghost"
-                className={iconBtn}
+                className={`${iconBtn} md:hidden`}
                 onClick={() => go(1)}
                 disabled={index === photos.length - 1}
                 aria-label="Next photo"

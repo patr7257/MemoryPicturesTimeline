@@ -169,3 +169,47 @@ function oneLine(text: string, max: number): string {
 // At most this many failure reports per batch, so 200 failing photos do not
 // become 200 requests.
 export const MAX_REPORTS_PER_BATCH = 5;
+
+// ------------------------------------------------------------ big batches
+
+// Above this many photos the form shows counts and one progress bar instead of
+// a row per photo; only failed photos keep a row (with their reason).
+export const LIST_ROWS_MAX = 10;
+
+export type UploadStatus = "queued" | "uploading" | "processing" | "done" | "error";
+
+export type BatchProgress = {
+  total: number;
+  done: number;
+  failed: number;
+  // Being sent or processed right now.
+  active: number;
+  queued: number;
+  // Whole percent of photos finished (done or failed).
+  percent: number;
+};
+
+export function batchProgress(statuses: readonly UploadStatus[]): BatchProgress {
+  const count = (s: UploadStatus) => statuses.filter((x) => x === s).length;
+  const total = statuses.length;
+  const done = count("done");
+  const failed = count("error");
+  const active = count("uploading") + count("processing");
+  return {
+    total,
+    done,
+    failed,
+    active,
+    queued: count("queued"),
+    percent: total === 0 ? 0 : Math.floor(((done + failed) * 100) / total),
+  };
+}
+
+// One line for the compact view, e.g. "Uploading: 37 of 400 done, 3 failed".
+export function progressLine(p: BatchProgress, busy: boolean): string {
+  const failed = p.failed > 0 ? `, ${p.failed} failed` : "";
+  if (busy) return `Uploading: ${p.done} of ${p.total} done${failed}. Keep this screen open.`;
+  if (p.done === p.total) return `All ${p.total} photos uploaded.`;
+  if (p.done === 0 && p.failed === 0) return `${p.total} photos ready to upload.`;
+  return `${p.done} of ${p.total} uploaded${failed}. Press upload to send the rest.`;
+}

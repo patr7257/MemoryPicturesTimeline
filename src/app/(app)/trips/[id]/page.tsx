@@ -3,8 +3,16 @@ import { notFound } from "next/navigation";
 import { TripOverview } from "@/components/trip/TripOverview";
 import { getTripOverviewData } from "@/lib/photo-queries";
 
-export default async function TripPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function TripPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ photo?: string | string[] }>;
+}) {
   const { id } = await params;
+  // ?photo=<id> (from the map) opens that photo at once.
+  const { photo } = await searchParams;
   const data = await getTripOverviewData(id);
   if (!data) notFound();
 
@@ -16,6 +24,7 @@ export default async function TripPage({ params }: { params: Promise<{ id: strin
       tripPin={data.pin}
       photos={data.photos}
       comments={data.comments}
+      initialPhotoId={typeof photo === "string" ? photo : null}
     />
   );
 }

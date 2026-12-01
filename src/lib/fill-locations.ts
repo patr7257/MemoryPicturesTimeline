@@ -9,6 +9,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { photos } from "@/db/schema";
 import { inferLocations } from "@/lib/infer-location.mjs";
+import { inVacation } from "@/lib/photo-move";
 
 export async function fillTripLocations(tripId: string): Promise<number> {
   const db = getDb();
@@ -24,7 +25,8 @@ export async function fillTripLocations(tripId: string): Promise<number> {
       locationInferred: photos.locationInferred,
     })
     .from(photos)
-    .where(eq(photos.tripId, tripId));
+    .where(eq(photos.tripId, tripId))
+    .then(inVacation);
 
   const fills = inferLocations(rows);
   for (const f of fills) {

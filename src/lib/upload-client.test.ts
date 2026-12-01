@@ -2,11 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   UploadTimeoutError,
+  batchProgress,
   batchToast,
   describeFailure,
   parseClientReport,
+  progressLine,
   uploadHint,
   withTimeout,
+  type UploadStatus,
 } from "./upload-client";
 
 describe("withTimeout", () => {
@@ -151,5 +154,45 @@ describe("parseClientReport", () => {
     const r = parseClientReport({ stage: "finalize", message: `a\nb\r\n${"x".repeat(500)}` });
     expect(r?.message.includes("\n")).toBe(false);
     expect(r?.message.length).toBe(300);
+  });
+});
+
+describe("batchProgress", () => {
+  it("counts each state and the finished share", () => {
+    const statuses = [
+      ...Array<UploadStatus>(37).fill("done"),
+      ...Array<UploadStatus>(3).fill("error"),
+      "uploading",
+      "processing",
+      ...Array<UploadStatus>(358).fill("queued"),
+    ] as UploadStatus[];
+    expect(batchProgress(statuses)).toEqual({
+      total: 400,
+      done: 37,
+      failed: 3,
+      active: 2,
+      queued: 358,
+      percent: 10,
+    });
+  });
+  it("is zero for no photos", () => {
+    expect(batchProgress([]).percent).toBe(0);
+  });
+});
+
+describe("progressLine", () => {
+  const p = (done: number, failed: number, total = 400) =>
+    batchProgress([
+      ...Array<UploadStatus>(done).fill("done"),
+      ...Array<UploadStatus>(failed).fill("error"),
+      ...Array<UploadStatus>(total - done - failed).fill("queued"),
+    ]);
+  it("says it is running while busy", () => {
+    expect(progressLine(p(37, 3), true)).toBe("Uploading: 37 of 400 done, 3 failed. Keep this screen open.");
+  });
+  it("says ready, finished or partly sent when idle", () => {
+    expect(progressLine(p(0, 0), false)).toBe("400 photos ready to upload.");
+    expect(progressLine(p(400, 0), false)).toBe("All 400 photos uploaded.");
+    expect(progressLine(p(390, 10), false)).toBe("390 of 400 uploaded, 10 failed. Press upload to send the rest.");
   });
 });

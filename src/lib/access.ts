@@ -15,6 +15,7 @@ import { getSession } from "@/lib/session";
 import {
   audienceEmails,
   canSeeTrip,
+  canSeeUnsortedPhoto,
   isSuperAdmin,
   isUuid,
   loginAllowed,
@@ -121,13 +122,18 @@ export async function findVisibleTrip(viewer: Viewer, tripId: string): Promise<T
 export type PhotoRow = typeof photos.$inferSelect;
 
 // The photo (with its trip) when the viewer may see the trip it belongs to.
+// An unsorted photo (no trip yet) is seen only by whoever may manage it
+// (canSeeUnsortedPhoto); its trip is then null.
 export async function findVisiblePhoto(
   viewer: Viewer,
   photoId: string,
-): Promise<{ photo: PhotoRow; trip: TripRow } | null> {
+): Promise<{ photo: PhotoRow; trip: TripRow | null } | null> {
   if (!isUuid(photoId)) return null;
   const photo = await getDb().query.photos.findFirst({ where: eq(photos.id, photoId) });
   if (!photo) return null;
+  if (photo.tripId === null) {
+    return canSeeUnsortedPhoto(viewer, photo) ? { photo, trip: null } : null;
+  }
   const trip = await findVisibleTrip(viewer, photo.tripId);
   return trip ? { photo, trip } : null;
 }

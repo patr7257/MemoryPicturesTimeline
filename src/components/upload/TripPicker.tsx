@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Check, Plus, Search } from "lucide-react";
+import { Check, Inbox, Plus, Search } from "lucide-react";
 
 import type { TripOption } from "@/lib/queries";
 import { searchTrips } from "@/lib/trip-search";
@@ -9,24 +9,33 @@ import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
 export const NEW_TRIP = "new";
+// Upload without a vacation: the photos wait in Unsorted.
+export const SORT_LATER = "sort-later";
 
 function describe(t: TripOption): string {
   return [t.startDate.slice(0, 4), t.locationName].filter(Boolean).join(" · ");
 }
 
-// A searchable list of vacations plus a "new vacation" row. The list is always
-// open and inline (no popover), so a phone keyboard never covers it and no
-// hover is needed. ARIA combobox with a listbox; focus stays in the text field.
+// A searchable list of vacations plus a "new vacation" row (and, on upload, a
+// "sort later" row). The list is always open and inline (no popover), so a
+// phone keyboard never covers it and no hover is needed. ARIA combobox with a
+// listbox; focus stays in the text field.
 export function TripPicker({
   options,
   value,
   onChange,
   disabled,
+  allowNew = true,
+  allowSortLater = false,
+  label = "Adding to",
 }: {
   options: TripOption[];
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;
+  allowNew?: boolean;
+  allowSortLater?: boolean;
+  label?: string;
 }) {
   const uid = useId();
   const listId = `${uid}-list`;
@@ -38,12 +47,16 @@ export function TripPicker({
   const rootRef = useRef<HTMLDivElement>(null);
 
   const matches = useMemo(() => searchTrips(options, query), [options, query]);
-  // Row ids in display order: matches, then the "new vacation" row.
-  const rowIds = [...matches.map((t) => t.id), NEW_TRIP];
+  // Row ids in display order: sort later, matches, then the "new vacation" row.
+  const rowIds = [
+    ...(allowSortLater ? [SORT_LATER] : []),
+    ...matches.map((t) => t.id),
+    ...(allowNew ? [NEW_TRIP] : []),
+  ];
   const blank = query.trim() === "";
   const chosenRow = rowIds.indexOf(value);
   const activeIndex = active ?? (blank && chosenRow >= 0 ? chosenRow : 0);
-  const activeId = rowIds[Math.min(activeIndex, rowIds.length - 1)];
+  const activeId = rowIds[Math.min(activeIndex, rowIds.length - 1)] ?? "";
   const optionDomId = (id: string) => `${uid}-opt-${id}`;
 
   const chosen = options.find((t) => t.id === value);
@@ -89,9 +102,15 @@ export function TripPicker({
   return (
     <div ref={rootRef} className="flex scroll-mt-4 flex-col gap-2">
       <p role="status" className="text-sm text-muted-foreground">
-        Adding to:{" "}
+        {label}:{" "}
         <span className="font-medium text-foreground">
-          {value === NEW_TRIP ? "a new vacation" : chosen ? `${chosen.title} (${describe(chosen)})` : "no vacation chosen"}
+          {value === NEW_TRIP
+            ? "a new vacation"
+            : value === SORT_LATER
+              ? "Unsorted (pick vacations later)"
+              : chosen
+                ? `${chosen.title} (${describe(chosen)})`
+                : "no vacation chosen"}
         </span>
       </p>
       <div className="relative">
@@ -108,7 +127,7 @@ export function TripPicker({
           aria-expanded="true"
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={optionDomId(activeId)}
+          aria-activedescendant={activeId ? optionDomId(activeId) : undefined}
           autoComplete="off"
           autoCapitalize="off"
           autoCorrect="off"
@@ -132,6 +151,23 @@ export function TripPicker({
         aria-label="Vacations"
         className="max-h-72 overflow-y-auto overscroll-contain rounded-md border bg-card"
       >
+        {allowSortLater && (
+          <Row
+            id={optionDomId(SORT_LATER)}
+            selected={value === SORT_LATER}
+            active={activeId === SORT_LATER}
+            onPick={() => pick(SORT_LATER)}
+            disabled={disabled}
+          >
+            <Inbox aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base md:text-sm">Sort later</span>
+              <span className="block truncate text-sm text-muted-foreground md:text-xs">
+                Album pages and mixed photos: no vacation yet, no date or place
+              </span>
+            </span>
+          </Row>
+        )}
         {matches.map((t) => (
           <Row
             key={t.id}
@@ -149,19 +185,22 @@ export function TripPicker({
         ))}
         {matches.length === 0 && !blank && (
           <li role="presentation" className="px-3 py-3 text-sm text-muted-foreground">
-            No vacation matches &quot;{query.trim()}&quot;. Clear the search or add a new vacation.
+            No vacation matches &quot;{query.trim()}&quot;.{" "}
+            {allowNew ? "Clear the search or add a new vacation." : "Clear the search to see them all."}
           </li>
         )}
-        <Row
-          id={optionDomId(NEW_TRIP)}
-          selected={value === NEW_TRIP}
-          active={activeId === NEW_TRIP}
-          onPick={() => pick(NEW_TRIP)}
-          disabled={disabled}
-        >
-          <Plus aria-hidden className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate text-base md:text-sm">New vacation...</span>
-        </Row>
+        {allowNew && (
+          <Row
+            id={optionDomId(NEW_TRIP)}
+            selected={value === NEW_TRIP}
+            active={activeId === NEW_TRIP}
+            onPick={() => pick(NEW_TRIP)}
+            disabled={disabled}
+          >
+            <Plus aria-hidden className="size-4 shrink-0" />
+            <span className="min-w-0 flex-1 truncate text-base md:text-sm">New vacation...</span>
+          </Row>
+        )}
       </ul>
     </div>
   );

@@ -75,9 +75,9 @@ export const photos = pgTable("photos", {
   // Generated server-side at presign time; the client carries it through the
   // upload flow so finalize is idempotent.
   id: uuid("id").primaryKey(),
-  tripId: uuid("trip_id")
-    .notNull()
-    .references(() => trips.id, { onDelete: "cascade" }),
+  // Null while the photo waits in Unsorted (uploaded with "Sort later"): then
+  // only its uploader and super admins can see it (findVisiblePhoto).
+  tripId: uuid("trip_id").references(() => trips.id, { onDelete: "cascade" }),
   // UNIQUE makes finalize idempotent: retry after a half-done finalize hits
   // the conflict and returns the existing row.
   r2KeyOriginal: text("r2_key_original").notNull().unique(),
@@ -89,6 +89,9 @@ export const photos = pgTable("photos", {
   height: integer("height").notNull(),
   blurhash: text("blurhash"),
   takenAt: timestamp("taken_at"),
+  // "Sort later" uploads only: the phone's clock when the album page was
+  // photographed. Orders the pages as they were shot; never a taken date.
+  scannedAt: timestamp("scanned_at"),
   lat: doublePrecision("lat"),
   lng: doublePrecision("lng"),
   city: text("city"),

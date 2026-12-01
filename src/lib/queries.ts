@@ -11,6 +11,7 @@ import { people, photos, tripPeople, trips } from "@/db/schema";
 import { findVisibleTrip, visibleTripIds } from "@/lib/access";
 import { canManageTrip, type Viewer } from "@/lib/access-policy";
 import { matchesPeople } from "@/lib/person-filter";
+import { inVacation } from "@/lib/photo-move";
 import type { MapPhoto } from "@/lib/photo-clusters";
 import { tripPin } from "@/lib/trip-pin";
 
@@ -76,7 +77,8 @@ export async function getTimelineData(
         lng: photos.lng,
       })
       .from(photos)
-      .orderBy(asc(photos.takenAt)),
+      .orderBy(asc(photos.takenAt))
+      .then(inVacation),
   ]);
   const allTrips = visible === "all" ? everyTrip : everyTrip.filter((t) => visible.has(t.id));
   const tripIds = new Set(allTrips.map((t) => t.id));
@@ -149,7 +151,7 @@ export async function getTripWithPhotos(viewer: Viewer, tripId: string) {
   if (!trip) return null;
 
   const [tripPhotos, links] = await Promise.all([
-    db.select().from(photos).where(eq(photos.tripId, tripId)).orderBy(asc(photos.takenAt), asc(photos.createdAt)),
+    db.select().from(photos).where(eq(photos.tripId, tripId)).orderBy(asc(photos.takenAt), asc(photos.scannedAt), asc(photos.createdAt)),
     db.select().from(tripPeople).where(eq(tripPeople.tripId, tripId)),
   ]);
   const personIds = links.map((l) => l.personId);
@@ -210,7 +212,8 @@ export async function getMapPhotos(
       })
       .from(photos)
       .where(and(isNotNull(photos.lat), isNotNull(photos.lng)))
-      .orderBy(asc(photos.takenAt)),
+      .orderBy(asc(photos.takenAt))
+      .then(inVacation),
   ]);
 
   const peopleByTrip = new Map<string, string[]>();
