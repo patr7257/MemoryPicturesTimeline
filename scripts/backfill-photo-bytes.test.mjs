@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { applyRequested, mapLimit, sumSizes, summaryLine } from "./backfill-photo-bytes.mjs";
+import { applyRequested, mapLimit, measurePhoto, sumSizes, summaryLine } from "./backfill-photo-bytes.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "backfill-photo-bytes.mjs");
 const tmp = (p) => fs.mkdtempSync(path.join(os.tmpdir(), p));
@@ -49,4 +49,37 @@ test("refuses without DATABASE_URL, exits 1 and never waits for input", () => {
   const r = spawnSync(process.execPath, [SCRIPT], { cwd: tmp("bytes-"), env, encoding: "utf8", input: "", timeout: 20000 });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /DATABASE_URL is not set/);
+});
+
+const PHOTO = { id: "p1", r2_key_original: "o", r2_key_400: "a", r2_key_1200: "b" };
+const SIZES = { o: 1000, a: 20, b: 3 };
+
+test("measurePhoto dry run reads the sizes and never writes", async () => {
+  const writes = [];
+  const m = await measurePhoto(PHOTO, { head: async (k) => SIZES[k], write: async (...a) => writes.push(a), apply: false });
+  assert.deepEqual(m, { status: "would-write", bytes: 1023, changed: 0 });
+  assert.equal(writes.length, 0);
+});
+
+test("measurePhoto with a missing object never writes and reports missing", async () => {
+  const writes = [];
+  const m = await measurePhoto(PHOTO, { head: async (k) => (k === "a" ? null : SIZES[k]), write: async (...a) => writes.push(a), apply: true });
+  assert.equal(m.status, "missing");
+  assert.equal(writes.length, 0);
+});
+
+test("measurePhoto in apply mode writes once, with the exact sum", async () => {
+  const writes = [];
+  const m = await measurePhoto(PHOTO, { head: async (k) => SIZES[k], write: async (bytes, id) => (writes.push([bytes, id]), 1), apply: true });
+  assert.deepEqual(writes, [[1023, "p1"]]);
+  assert.deepEqual(m, { status: "written", bytes: 1023, changed: 1 });
+});
+
+test("measurePhoto lets a failing head propagate and writes nothing", async () => {
+  const writes = [];
+  await assert.rejects(
+    measurePhoto(PHOTO, { head: async () => { throw new Error("boom"); }, write: async (...a) => writes.push(a), apply: true }),
+    /boom/,
+  );
+  assert.equal(writes.length, 0);
 });

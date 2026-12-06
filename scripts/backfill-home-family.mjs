@@ -70,19 +70,21 @@ async function main() {
     if (!(await confirm(`Place ${plan.place.length} vacations in their home family?`))) fail("nothing written, you said no.");
 
     const client = await pool.connect();
+    let changed = 0;
     try {
       await client.query("BEGIN");
       for (const p of plan.place) {
-        await client.query("UPDATE trips SET family_id = $1 WHERE id = $2 AND family_id IS NULL", [p.familyId, p.tripId]);
+        const res = await client.query("UPDATE trips SET family_id = $1 WHERE id = $2 AND family_id IS NULL", [p.familyId, p.tripId]);
+        changed += res.rowCount ?? 0;
       }
       await client.query("COMMIT");
     } catch (err) {
-      await client.query("ROLLBACK");
+      await client.query("ROLLBACK").catch(() => {});
       throw err;
     } finally {
       client.release();
     }
-    console.log(`Placed ${plan.place.length} vacations.`);
+    console.log(`Placed ${changed} vacations.`);
   } finally {
     await pool.end();
   }

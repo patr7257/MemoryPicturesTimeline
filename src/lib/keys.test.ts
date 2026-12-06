@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { extForMime, keyBelongsToPhoto, originalKey, thumbKey } from "./keys";
+import { extForMime, keyBelongsToPhoto, originalKey, storedBytes, thumbKey } from "./keys";
 
 describe("keyBelongsToPhoto", () => {
   const ID = "3f2b8c1e-5a4d-4e6f-9a1b-2c3d4e5f6a7b";
@@ -33,5 +33,11 @@ describe("R2 key layout", () => {
     expect(originalKey("abc", "image/jpeg")).toBe("originals/abc.jpg");
     expect(thumbKey("abc", 400)).toBe("thumbs/abc-400.webp");
     expect(thumbKey("abc", 1200)).toBe("thumbs/abc-1200.webp");
+  });
+});
+
+describe("storedBytes", () => {
+  it("adds the original and both thumbnails", () => {
+    expect(storedBytes(Buffer.alloc(1000), Buffer.alloc(20), Buffer.alloc(3))).toBe(1023);
   });
 });

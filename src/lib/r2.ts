@@ -90,7 +90,8 @@ export async function putObject(
 export async function objectSize(key: string): Promise<number | null> {
   try {
     const res = await getR2().send(new HeadObjectCommand({ Bucket: r2Bucket(), Key: key }));
-    return res.ContentLength ?? 0;
+    if (res.ContentLength === undefined) throw new Error(`HEAD for ${key} gave no ContentLength`);
+    return res.ContentLength;
   } catch (err) {
     const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
     if (e?.name === "NotFound" || e?.$metadata?.httpStatusCode === 404) return null;

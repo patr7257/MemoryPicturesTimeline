@@ -45,6 +45,18 @@ export async function mapLimit(items, limit, fn) {
   return results;
 }
 
+// One photo: HEAD its three keys, then write the sum only when apply is set and
+// nothing is missing. head(key) gives a size or null; write(bytes, id) gives the
+// number of rows changed. A head that throws propagates. Never guesses a size.
+export async function measurePhoto(photo, { head, write, apply }) {
+  const sizes = [];
+  for (const key of [photo.r2_key_original, photo.r2_key_400, photo.r2_key_1200]) sizes.push(await head(key));
+  const bytes = sumSizes(sizes);
+  if (bytes === null) return { status: "missing", bytes: null, changed: 0 };
+  if (!apply) return { status: "would-write", bytes, changed: 0 };
+  return { status: "written", bytes, changed: await write(bytes, photo.id) };
+}
+
 export function summaryLine({ checked, filled, missing, verb = "to write" }) {
   return `Checked ${checked} photos: ${filled} sizes ${verb}, ${missing} skipped for a missing object.`;
 }
@@ -64,7 +76,8 @@ function r2Client(env) {
 async function headSize(client, bucket, key) {
   try {
     const res = await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
-    return res.ContentLength ?? 0;
+    if (res.ContentLength === undefined) throw new Error(`HEAD for ${key} gave no ContentLength`);
+    return res.ContentLength;
   } catch (err) {
     if (err?.name === "NotFound" || err?.$metadata?.httpStatusCode === 404) return null;
     throw err;
@@ -109,22 +122,22 @@ async function main() {
 
     let done = 0;
     let filled = 0;
+    let changed = 0;
     const missing = [];
+    const head = (key) => headSize(client, bucket, key);
+    // Written per photo so an interrupted run keeps what it has done.
+    const write = async (bytes, id) =>
+      (await pool.query("UPDATE photos SET bytes = $1 WHERE id = $2 AND bytes IS NULL", [bytes, id])).rowCount ?? 0;
     await mapLimit(rows, CONCURRENCY, async (r) => {
-      const sizes = [];
-      for (const key of [r.r2_key_original, r.r2_key_400, r.r2_key_1200]) sizes.push(await headSize(client, bucket, key));
-      const total = sumSizes(sizes);
-      if (total === null) missing.push(r.id);
-      else {
-        filled++;
-        // Written per photo so an interrupted run keeps what it has done.
-        if (apply) await pool.query("UPDATE photos SET bytes = $1 WHERE id = $2 AND bytes IS NULL", [total, r.id]);
-      }
+      const m = await measurePhoto(r, { head, write, apply });
+      if (m.status === "missing") missing.push(r.id);
+      else filled++;
+      changed += m.changed;
       done++;
       if (done % PROGRESS_EVERY === 0) console.log(`  ${done} of ${rows.length} photos read`);
     });
 
-    console.log(summaryLine({ checked: rows.length, filled, missing: missing.length, verb: apply ? "written" : "to write" }));
+    console.log(summaryLine({ checked: rows.length, filled: apply ? changed : filled, missing: missing.length, verb: apply ? "written" : "to write" }));
     for (const id of missing.sort()) console.log(`  missing object: photo ${id}`);
     if (!apply) console.log("Dry run only. Set BACKFILL_PHOTO_BYTES_APPLY=1 to write.");
   } finally {

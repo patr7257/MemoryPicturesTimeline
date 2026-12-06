@@ -17,6 +17,7 @@ import { decideHomeFamily } from "@/lib/home-family";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
+import { keysSafeToDelete } from "@/lib/trip-delete";
 import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
 
 // deleteObjects takes at most 1000 keys per call.
@@ -278,11 +279,21 @@ export async function deleteTrip(tripId: string): Promise<void> {
   const db = getDb();
   // The keys must be read before the delete: the photo rows cascade with the vacation.
   const rows = await db
-    .select({ original: photos.r2KeyOriginal, k400: photos.r2Key400, k1200: photos.r2Key1200 })
+    .select({ id: photos.id, original: photos.r2KeyOriginal, k400: photos.r2Key400, k1200: photos.r2Key1200 })
     .from(photos)
     .where(eq(photos.tripId, tripId));
-  const keys = rows.flatMap((r) => [r.original, r.k400, r.k1200]);
+  const collected = rows.map((r) => ({ photoId: r.id, keys: [r.original, r.k400, r.k1200] }));
   await db.delete(trips).where(eq(trips.id, tripId));
+
+  // A photo moved to another vacation since the read survived the cascade: keep its files.
+  const survivors =
+    collected.length > 0
+      ? await db
+          .select({ id: photos.id })
+          .from(photos)
+          .where(inArray(photos.id, collected.map((c) => c.photoId)))
+      : [];
+  const keys = keysSafeToDelete(collected, new Set(survivors.map((s) => s.id)));
 
   // Storage is best effort: an orphaned object is cheap, a failed action that
   // already removed the rows is not. Log the vacation id only.

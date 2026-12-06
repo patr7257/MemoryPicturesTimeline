@@ -6,7 +6,7 @@ import { getDb } from "@/db";
 import { photos, trips } from "@/db/schema";
 import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { processOriginal } from "@/lib/images";
-import { keyBelongsToPhoto, thumbKey } from "@/lib/keys";
+import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
 import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
@@ -113,7 +113,7 @@ export async function POST(req: Request): Promise<Response> {
       width: processed.width,
       height: processed.height,
       blurhash: processed.blurhash,
-      bytes: original.length + processed.thumb400.length + processed.thumb1200.length,
+      bytes: storedBytes(original, processed.thumb400, processed.thumb1200),
       takenAt: meta.takenAt,
       scannedAt: meta.scannedAt,
       lat,
