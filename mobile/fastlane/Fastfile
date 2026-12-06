@@ -1,0 +1,97 @@
+# Signs and uploads the Memories iPhone app from CI (.github/workflows/ios.yml). There is no Mac, so
+# this only ever runs on a GitHub macOS runner. Ruby is not installed on the development PC: this
+# file has never been run before its first CI run.
+# Ported from EndoMonday's Fastfile, minus the extension and the target switch.
+#
+# Signing is fastlane match, and the signing repository patr7257/endomonday-signing is SHARED with
+# the live App Store app EndoMonday: one distribution certificate, and its profiles, live there
+# encrypted (MATCH_PASSWORD), reached with a deploy key in MATCH_DEPLOY_KEY. Rules for this repo:
+#   - app_identifier lists the Memories bundle id ONLY, so match never touches EndoMonday's profiles.
+#   - force is false ALWAYS. A forced renewal would revoke or replace what the live app is signed
+#     with. It must never happen from this repository.
+#   - Every run only reads the signing repository (readonly). The one allowed writing run is the
+#     first one: set the repository variable MATCH_READONLY to "false" so match can create the
+#     Memories App Store profile (it reuses the existing certificate), then delete the variable.
+#   - This repository's deploy key on the signing repository is READ-ONLY. For the single run that
+#     creates the Memories profile a temporary write key is installed and removed afterwards, so
+#     match can only write when both the key and MATCH_READONLY=false allow it.
+# The Team ID comes from APPLE_TEAM_ID and is never written into this repository.
+#
+# VERIFY WHEN RUN: every fastlane option below (setup_ci, app_store_connect_api_key, match,
+# update_code_signing_settings, build_app, upload_to_testflight) is carried over from EndoMonday's
+# lane without being run here. The runner's fastlane version is whatever brew installs.
+
+require "json"
+
+default_platform(:ios)
+
+BUNDLE_ID = "dk.patrickrobel.memories"
+PROJECT = "ios/App/App.xcodeproj"
+
+def asc_api_key
+  app_store_connect_api_key(
+    key_id: ENV.fetch("ASC_KEY_ID"),
+    issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+    key_content: ENV.fetch("ASC_KEY_P8"),
+    duration: 1200,
+    in_house: false
+  )
+end
+
+platform :ios do
+  desc "Sign the app for the App Store and upload it to TestFlight"
+  lane :beta do
+    build_number = ENV.fetch("BUILD_NUMBER")
+    # This must equal the version of the App Store Connect record the build attaches to (1.0.0 for a
+    # new record that starts at 1.0), or the upload is refused.
+    version = JSON.parse(File.read(File.expand_path("../package.json", __dir__)))["version"]
+
+    # Read before setup_ci: setup_ci sets MATCH_READONLY to true itself ("Enabling match readonly
+    # mode"), so reading it afterwards never sees the repository variable's "false".
+    allow_write = ENV["MATCH_READONLY"] == "false"
+    setup_ci
+    api_key = asc_api_key
+
+    match(
+      type: "appstore",
+      readonly: !allow_write,
+      # Never true. See the header: the signing repository is shared with a live App Store app.
+      force: false,
+      storage_mode: "git",
+      git_url: "git@github.com:patr7257/endomonday-signing.git",
+      app_identifier: [BUNDLE_ID],
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      api_key: api_key
+    )
+    profile = ENV.fetch("sigh_#{BUNDLE_ID}_appstore_profile-name")
+
+    update_code_signing_settings(
+      path: PROJECT,
+      use_automatic_signing: false,
+      targets: ["App"],
+      team_id: ENV.fetch("APPLE_TEAM_ID"),
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile
+    )
+
+    build_app(
+      project: PROJECT,
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: {
+        provisioningProfiles: { BUNDLE_ID => profile }
+      },
+      xcargs: "MARKETING_VERSION=#{version} CURRENT_PROJECT_VERSION=#{build_number}",
+      output_directory: "build",
+      output_name: "Memories.ipa"
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: "build/Memories.ipa",
+      skip_waiting_for_build_processing: true,
+      changelog: "build #{build_number} (#{version}) from #{ENV.fetch('GITHUB_SHA', 'local')[0, 7]}"
+    )
+  end
+end

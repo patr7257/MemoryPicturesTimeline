@@ -6,6 +6,7 @@ import { passkey } from "@better-auth/passkey";
 import { getDb } from "@/db";
 import { members } from "@/db/schema";
 import { loginAllowed } from "@/lib/access-policy";
+import { mailedLinkFromVerifyUrl } from "@/lib/app-shell";
 import { sendMagicLinkEmail } from "@/lib/email";
 
 // Who may receive a login mail: members invited in the app, plus the env
@@ -40,7 +41,7 @@ export const auth = betterAuth({
           console.warn("auth: magic-link request for non-family email dropped");
           return;
         }
-        await sendMagicLinkEmail(email, url);
+        await sendMagicLinkEmail(email, mailedLinkFromVerifyUrl(url));
       },
     }),
     passkey({

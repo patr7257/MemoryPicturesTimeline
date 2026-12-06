@@ -1,0 +1,12 @@
+{
+  "appId": "dk.patrickrobel.memories",
+  "appName": "Memories",
+  "webDir": "www",
+  "server": {
+    "url": "https://memories.patrickrobel.dk",
+    "errorPath": "index.html"
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

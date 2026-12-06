@@ -1,0 +1,284 @@
+name: ios
+
+# Builds the Memories iPhone app on a GitHub macOS runner (there is no Mac). The app is a Capacitor
+# shell whose webview loads https://memories.patrickrobel.dk, so there is no web build step:
+# `cap sync`, then xcodebuild with Xcode 26 and the iOS 26 SDK. Ported from EndoMonday's ios.yml.
+#
+# One target only: the live site. A pull request build signs through fastlane match
+# (mobile/fastlane/Fastfile) and uploads to TestFlight, where the internal group "Patrick" gets it.
+# A workflow_dispatch build runs only from main (enforced below). Dependabot and fork pull requests
+# get no secrets, so they build unsigned and upload nothing.
+#
+# Pull request builds are opt-in: they run only when the pull request carries the label
+# `ios-build`, and adding the label starts one. A pull request without it builds nothing here; push
+# more commits to a labelled one and each push builds again.
+#
+# While mobile/ios does not exist yet, the job generates it with `cap add ios`, applies the settings
+# below and uploads it as the artifact `ios-project`, to be committed (with the hand-written
+# mobile/ios/.gitignore, see mobile/ios-gitignore.txt). It stops before signing. From then on the
+# committed project is the only source and that step is skipped.
+#
+# Signing repository access: this repository's deploy key on patr7257/endomonday-signing is
+# READ-ONLY. For the single run that creates the Memories profile, a temporary write key is
+# installed and removed afterwards, so match can only write when both the key and the repository
+# variable MATCH_READONLY=false allow it.
+#
+# VERIFY WHEN RUN: the action versions (checkout v5, pnpm/action-setup v4, setup-node v5,
+# upload-artifact v4), the runner image and the Xcode selection are carried over from EndoMonday's
+# workflow without being checked today.
+
+on:
+  pull_request:
+    branches: [main]
+    # `labeled` so that adding `ios-build` starts a build; the job's `if` skips every other label.
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+concurrency:
+  # A run that will not build (no `ios-build` label, or another label added) gets a group of its own,
+  # so it never cancels a build in progress.
+  group: "ios-${{ github.ref }}-${{ (github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'ios-build') && (github.event.action != 'labeled' || github.event.label.name == 'ios-build'))) && 'build' || github.run_id }}"
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Pull requests build only with the `ios-build` label; workflow_dispatch always builds.
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'ios-build') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'ios-build'))
+    # VERIFY WHEN RUN: recheck this image and the Xcode step below against Apple's current upload
+    # floor when the first build runs. The values were checked live for EndoMonday, not for this repo.
+    # GitHub often has no macOS arm64 capacity ("The job was not acquired by Runner of type
+    # hosted"). The repository variable IOS_RUNNER switches the image without a commit, for
+    # example to macos-15-intel; the next step then picks the newest Xcode 26 on that image.
+    runs-on: ${{ vars.IOS_RUNNER || 'macos-26' }}
+    timeout-minutes: 45
+    steps:
+      - name: Select Xcode 26
+        # Apple's upload floor is the iOS 26 SDK, so any Xcode 26 will do; the newest one wins.
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "No Xcode 26 on this runner image"; ls -d /Applications/Xcode*.app; exit 1; fi
+          echo "DEVELOPER_DIR=$X/Contents/Developer" >> "$GITHUB_ENV"
+          echo "Using $X"
+
+      - name: Dispatch builds only from main
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "FAILED: a workflow_dispatch build must run from main, not $GITHUB_REF"
+          exit 1
+
+      - uses: actions/checkout@v5
+
+      # The pnpm version comes from packageManager in the root package.json.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          # No .nvmrc in this repo. Capacitor 8 needs Node 22, and the Dockerfile uses 22 too.
+          node-version: 22
+
+      - name: Install the mobile dependencies
+        working-directory: mobile
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            echo "LOCKFILE_MISSING=false" >> "$GITHUB_ENV"
+            pnpm install --frozen-lockfile
+          else
+            # No lockfile is committed yet: the first run makes one (uploaded below).
+            echo "LOCKFILE_MISSING=true" >> "$GITHUB_ENV"
+            pnpm install --no-frozen-lockfile
+          fi
+
+      - name: Upload the new lockfile
+        if: env.LOCKFILE_MISSING == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-lockfile
+          path: mobile/pnpm-lock.yaml
+          retention-days: 7
+
+      - name: Generate the iOS project when it is not committed yet
+        working-directory: mobile
+        run: |
+          if [ -f ios/App/App.xcodeproj/project.pbxproj ]; then
+            echo "GENERATED=false" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          pnpm exec cap add ios
+          P=ios/App/App/Info.plist
+          PB=/usr/libexec/PlistBuddy
+          $PB -c "Delete :ITSAppUsesNonExemptEncryption" $P || true
+          $PB -c "Add :ITSAppUsesNonExemptEncryption bool false" $P
+          $PB -c "Delete :NSCameraUsageDescription" $P || true
+          $PB -c "Add :NSCameraUsageDescription string Take a photo to add to a vacation" $P
+          $PB -c "Delete :NSPhotoLibraryUsageDescription" $P || true
+          $PB -c "Add :NSPhotoLibraryUsageDescription string Choose photos to add to a vacation" $P
+          # The custom URL scheme memories:// (the fallback for the "Open in the app" button).
+          $PB -c "Delete :CFBundleURLTypes" $P || true
+          $PB -c "Add :CFBundleURLTypes array" $P
+          $PB -c "Add :CFBundleURLTypes:0 dict" $P
+          $PB -c "Add :CFBundleURLTypes:0:CFBundleURLName string dk.patrickrobel.memories" $P
+          $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" $P
+          $PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string memories" $P
+          # Associated Domains: passkeys (webcredentials) and universal links (applinks).
+          E=ios/App/App/App.entitlements
+          rm -f "$E"
+          $PB -c "Add :com.apple.developer.associated-domains array" "$E"
+          $PB -c "Add :com.apple.developer.associated-domains:0 string webcredentials:memories.patrickrobel.dk" "$E"
+          $PB -c "Add :com.apple.developer.associated-domains:1 string applinks:memories.patrickrobel.dk" "$E"
+          # Point both build configurations of the App target at it. VERIFY WHEN RUN: this relies on
+          # the generated project having exactly two PRODUCT_BUNDLE_IDENTIFIER lines (Debug, Release).
+          perl -0pi -e 's/^(\t+)(PRODUCT_BUNDLE_IDENTIFIER = [^;]+;\n)/$1$2$1CODE_SIGN_ENTITLEMENTS = App\/App.entitlements;\n/mg' ios/App/App.xcodeproj/project.pbxproj
+          N=$(grep -c "CODE_SIGN_ENTITLEMENTS = App/App.entitlements;" ios/App/App.xcodeproj/project.pbxproj || true)
+          if [ "$N" != "2" ]; then echo "FAILED: wired the entitlements into $N build configurations, expected 2"; exit 1; fi
+          # Minimum iOS version, the template's value. VERIFY WHEN RUN: carried over from EndoMonday.
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g' ios/App/App.xcodeproj/project.pbxproj
+          # The 1024 px icon must be opaque (no alpha), or the upload is rejected.
+          ALPHA=$(sips -g hasAlpha resources/icon-1024.png)
+          case "$ALPHA" in
+            *"hasAlpha: no"*) ;;
+            *) echo "FAILED: resources/icon-1024.png is not confirmed opaque (sips said: $ALPHA)"; exit 1 ;;
+          esac
+          ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
+          if [ ! -d "$ICONSET" ]; then echo "FAILED: no $ICONSET in the generated project"; ls ios/App/App/Assets.xcassets; exit 1; fi
+          cp resources/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
+          echo "GENERATED=true" >> "$GITHUB_ENV"
+
+      - name: Sync plugins
+        working-directory: mobile
+        run: pnpm exec cap sync ios
+
+      - name: Upload the generated iOS project
+        # Before any build, so a compile error still hands over the project. The job then goes on to
+        # an unsigned build only: a generated project is never signed.
+        if: env.GENERATED == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-project
+          path: |
+            mobile/ios
+            !mobile/ios/App/build
+            !mobile/ios/App/App/public
+          retention-days: 7
+
+      - name: Decide whether this run signs and uploads
+        run: |
+          # Secrets are used only for a workflow_dispatch run, or a pull request from this same
+          # repository whose author is not Dependabot. A label added by a human to a Dependabot
+          # pull request must not unlock them.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            SECRETS_OK=true
+          elif [ "$EVENT" = "pull_request" ] && [ "$HEAD_REPO" = "$THIS_REPO" ] && [ "$AUTHOR" != "dependabot[bot]" ]; then
+            SECRETS_OK=true
+          else
+            SECRETS_OK=false
+          fi
+          echo "SECRETS_OK=$SECRETS_OK" >> "$GITHUB_ENV"
+          # A freshly generated project is never signed.
+          if [ "$SECRETS_OK" = "true" ] && [ "$GENERATED" != "true" ]; then
+            echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=false" >> "$GITHUB_ENV"
+          fi
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+
+      - name: Register the bundle id
+        # Runs in the generation run too, so the app record can be created in App Store Connect before
+        # the first signed run (its Bundle ID list is empty until the id is registered). It only adds,
+        # and it skips cleanly when dk.patrickrobel.memories and Associated Domains exist.
+        if: env.SECRETS_OK == 'true'
+        env:
+          IOS_SETUP_PHASE: bundle
+          IOS_SETUP_YES: "1"
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/ios-setup.mjs < /dev/null
+
+      - name: Build unsigned (a freshly generated project, a Dependabot or a fork pull request)
+        if: env.SIGNED != 'true'
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Deploy key for the signing repository
+        if: env.SIGNED == 'true'
+        env:
+          MATCH_DEPLOY_KEY: ${{ secrets.MATCH_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$MATCH_DEPLOY_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
+
+      - name: Sign and upload to TestFlight
+        if: env.SIGNED == 'true'
+        working-directory: mobile
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+          # Readonly unless the repository variable MATCH_READONLY is "false". Set it for the first
+          # SIGNED run only (the generation run does not sign), so match can create the Memories
+          # profile in the shared signing repository, then delete it. The Fastfile never forces a
+          # renewal, and the deploy key must also allow writing (see the header).
+          MATCH_READONLY: ${{ vars.MATCH_READONLY || 'true' }}
+          BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+          FASTLANE_SKIP_UPDATE_CHECK: "1"
+          FASTLANE_HIDE_CHANGELOG: "1"
+        run: |
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane --version
+          fastlane ios beta
+          unzip -qo build/Memories.ipa -d build/unzipped
+          echo "APP_PATH=$PWD/build/unzipped/Payload/App.app" >> "$GITHUB_ENV"
+
+      - name: Evidence from the signed app
+        if: env.SIGNED == 'true'
+        run: |
+          APP="$APP_PATH"
+          PB=/usr/libexec/PlistBuddy
+          ID=$($PB -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          SDK=$($PB -c "Print :DTSDKName" "$APP/Info.plist")
+          echo "CFBundleIdentifier: $ID"
+          echo "DTSDKName: $SDK"
+          echo "CFBundleShortVersionString: $($PB -c "Print :CFBundleShortVersionString" "$APP/Info.plist")"
+          echo "CFBundleVersion: $($PB -c "Print :CFBundleVersion" "$APP/Info.plist")"
+          [ "$ID" = "dk.patrickrobel.memories" ] || { echo "FAILED: bundle id $ID"; exit 1; }
+          case "$SDK" in iphoneos26*) ;; *) echo "FAILED: SDK $SDK, expected iphoneos26"; exit 1 ;; esac
+          codesign -d --entitlements :- "$APP" 2>/dev/null > "$RUNNER_TEMP/entitlements.plist"
+          grep -q "webcredentials:memories.patrickrobel.dk" "$RUNNER_TEMP/entitlements.plist" \
+            || { echo "FAILED: the signed app has no webcredentials associated domain"; exit 1; }
+          grep -q "applinks:memories.patrickrobel.dk" "$RUNNER_TEMP/entitlements.plist" \
+            || { echo "FAILED: the signed app has no applinks associated domain"; exit 1; }
+          echo "Associated domains entitlement: present"
+
+      - name: TestFlight internal group and tester
+        if: env.SIGNED == 'true'
+        env:
+          IOS_SETUP_PHASE: testers
+          # The tester's address lives only in this repository secret ("email,First,Last").
+          TESTFLIGHT_TESTER: ${{ secrets.TESTFLIGHT_TESTER }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          # The upload has already succeeded: a missing secret skips this step, it never fails the run.
+          if [ -z "$TESTFLIGHT_TESTER" ]; then
+            echo "::notice::TESTFLIGHT_TESTER is not set: the internal group and tester were skipped"
+            exit 0
+          fi
+          node scripts/ios-setup.mjs < /dev/null

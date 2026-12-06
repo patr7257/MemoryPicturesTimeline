@@ -189,6 +189,26 @@ multi-tenancy work.
   `src/app/layout.tsx`, plus `appleWebApp` metadata and `src/app/apple-icon.png`.
   Icons regenerate from `src/app/icon.svg` via `node scripts/gen-app-icons.mjs`
   (sharp; also writes the monochrome `public/icons/badge-96.png`).
+- **Native iPhone shell**: `mobile/` is a standalone Capacitor package (not
+  a pnpm workspace member, own lockfile; the Docker build ignores it) whose
+  webview loads the live site (`server.url`), bundle id
+  `dk.patrickrobel.memories`. It is built, signed and uploaded to
+  TestFlight only on GitHub Actions (`.github/workflows/ios.yml`, on a pull
+  request carrying the label `ios-build`; lane in
+  `mobile/fastlane/Fastfile`; Apple setup by `scripts/ios-setup.mjs`).
+  Signing uses the fastlane match repo shared with EndoMonday: this repo's
+  deploy key there is read-only, match never forces, and the lane lists only
+  this app's identifier. The site serves
+  `/.well-known/apple-app-site-association` (`src/lib/aasa.ts`, 404
+  without `APPLE_TEAM_ID`), matching the path `/app/link` only. The
+  sign-in mail links to `/app/link`: inside the shell it signs in directly,
+  in an iPhone or iPad browser it offers "Continue here" and "Open in the
+  app", everywhere else it continues at once (`src/lib/app-shell.ts`, pure
+  and tested). `AppLinkListener` in the root layout handles links opened
+  into the shell: once per link, never while a session exists. Code that
+  must differ inside the shell asks `isAppShell(window)`; the push service
+  worker is not registered there. No `@capacitor/*` package is a dependency
+  of the web app.
 - **Web Push**: push-only worker `public/sw.js` (NO fetch handler, NO caching,
   path is permanent, served `no-cache` via `next.config.ts`; skipWaiting +
   clients.claim). Code in `src/lib/push/` (type registry in `registry.ts`),

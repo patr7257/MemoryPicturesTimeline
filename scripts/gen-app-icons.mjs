@@ -7,6 +7,8 @@
  *   public/icons/badge-96.png                 (notification badge, monochrome, drawn inline below)
  *   src/app/apple-icon.png                    (Next file convention, 180x180,
  *     opaque: iOS renders transparent corners black otherwise)
+ *   mobile/resources/icon-1024.png            (Capacitor iOS shell, 1024x1024,
+ *     opaque, no alpha: the App Store rejects an icon with an alpha channel)
  * The svg tile background matches BG, so full-bleed corners blend seamlessly.
  * Run: node scripts/gen-app-icons.mjs
  */
@@ -73,5 +75,7 @@ await plain(192, path.join(OUT, "icon-192.png"));
 await plain(512, path.join(OUT, "icon-512.png"));
 await maskable(512, 0.7, path.join(OUT, "icon-maskable-512.png"));
 await apple(180, path.join(root, "src", "app", "apple-icon.png"));
+await fs.mkdir(path.join(root, "mobile", "resources"), { recursive: true });
+await apple(1024, path.join(root, "mobile", "resources", "icon-1024.png"));
 
-console.log("wrote public/icons/* and src/app/apple-icon.png");
+console.log("wrote public/icons/*, src/app/apple-icon.png and mobile/resources/icon-1024.png");
