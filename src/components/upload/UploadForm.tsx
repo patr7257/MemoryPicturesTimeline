@@ -214,6 +214,7 @@ export function UploadForm({
               filename: state.file.name,
               contentType: state.file.type,
               size: state.file.size,
+              ...(targetTripId === SORT_LATER ? { sortLater: true } : { tripId: targetTripId }),
             }),
             signal,
           }),

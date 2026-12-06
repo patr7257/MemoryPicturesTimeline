@@ -1,6 +1,9 @@
-import { getViewerOrNull } from "@/lib/access";
+import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { ACCEPTED_MIMES, MAX_UPLOAD_BYTES, originalKey } from "@/lib/keys";
 import { presignPut, r2Configured } from "@/lib/r2";
+import { STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { parseUploadTarget } from "@/lib/upload-target";
+import { quotaFactsForTrip } from "@/lib/usage-queries";
 
 // Every refusal is logged: a rejected upload must leave a trace on the server.
 function reject(status: number, error: string, context: Record<string, unknown>): Response {
@@ -20,8 +23,11 @@ export async function POST(req: Request): Promise<Response> {
     filename?: string;
     contentType?: string;
     size?: number;
+    tripId?: string;
+    sortLater?: boolean;
   } | null;
-  if (!body?.contentType || typeof body.size !== "number") {
+  const target = body ? parseUploadTarget(body) : null;
+  if (!body?.contentType || typeof body.size !== "number" || !target) {
     return reject(400, "Bad request", { user, contentType: body?.contentType ?? null, size: body?.size ?? null });
   }
   const context = { user, contentType: body.contentType, size: body.size };
@@ -39,8 +45,17 @@ export async function POST(req: Request): Promise<Response> {
     return reject(413, "Photo is larger than 30 MB", context);
   }
 
+  // Sort later is not metered. A vacation is, by its home family's plan.
+  if (target.kind === "trip") {
+    const trip = await findVisibleTrip(viewer, target.tripId);
+    if (!trip) return reject(404, "Trip not found", { ...context, trip: target.tripId });
+    if (!uploadAllowed(await quotaFactsForTrip(trip.id), body.size)) {
+      return reject(413, STORAGE_FULL, { ...context, trip: trip.id });
+    }
+  }
+
   const photoId = crypto.randomUUID();
   const key = originalKey(photoId, body.contentType);
-  const url = await presignPut(key, body.contentType);
+  const url = await presignPut(key, body.contentType, body.size);
   return Response.json({ photoId, key, url });
 }

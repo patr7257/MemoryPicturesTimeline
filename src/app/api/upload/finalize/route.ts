@@ -8,7 +8,9 @@ import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { processOriginal } from "@/lib/images";
 import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
-import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
+import { deleteObjects, getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
+import { STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { quotaFactsForTrip } from "@/lib/usage-queries";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { fillTripLocations } from "@/lib/fill-locations";
 import { reverseGeocode } from "@/lib/geocode";
@@ -79,6 +81,16 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     // The PUT to R2 never landed; the client must re-upload from presign.
     return reject(410, "Original not found in storage, upload again", context);
+  }
+
+  // Checked again here: presign cannot know what other uploads are in flight.
+  if (trip && !uploadAllowed(await quotaFactsForTrip(trip.id), original.length)) {
+    try {
+      await deleteObjects([body.key]);
+    } catch (err) {
+      console.error("[upload] could not delete the original of a refused photo", JSON.stringify(context), err);
+    }
+    return reject(413, STORAGE_FULL, context);
   }
 
   let processed: Awaited<ReturnType<typeof processOriginal>>;
