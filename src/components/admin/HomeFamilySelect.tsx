@@ -16,6 +16,8 @@ export function HomeFamilySelect({
   families: { id: string; name: string }[];
 }) {
   const [error, setError] = useState<string | null>(null);
+  // Changing the key remounts the select, which puts it back on its empty option.
+  const [resetKey, setResetKey] = useState(0);
   const [pending, start] = useTransition();
 
   function pick(familyId: string) {
@@ -25,6 +27,7 @@ export function HomeFamilySelect({
       const res = await setTripHomeFamily(tripId, familyId);
       if (!res.ok) {
         setError(res.error);
+        setResetKey((k) => k + 1);
         toast.error(res.error);
       } else {
         toast.success(`${tripTitle} placed`);
@@ -35,6 +38,7 @@ export function HomeFamilySelect({
   return (
     <div className="flex flex-col gap-1">
       <select
+        key={resetKey}
         aria-label={`Home family for ${tripTitle}`}
         defaultValue=""
         disabled={pending || families.length === 0}

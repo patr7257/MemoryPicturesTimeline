@@ -6,7 +6,6 @@ import {
   lastWeeks,
   monthlyStorageCostDkk,
   toFamilyView,
-  USD_TO_DKK,
   weekStartCopenhagen,
   type FamilyRow,
 } from "./admin-stats";
@@ -96,7 +95,6 @@ describe("monthlyStorageCostDkk", () => {
   it("is GB times the R2 rate times the exchange rate", () => {
     expect(monthlyStorageCostDkk(100 * GB, 7)).toBeCloseTo(100 * 0.015 * 7, 6);
     expect(monthlyStorageCostDkk(0, 7)).toBe(0);
-    expect(USD_TO_DKK).toBe(7);
   });
 });
 
@@ -116,6 +114,20 @@ describe("weekStartCopenhagen", () => {
 
   it("maps a Monday to itself", () => {
     expect(weekStartCopenhagen(new Date("2026-12-07T10:00:00Z"))).toBe("2026-12-07");
+  });
+});
+
+describe("daylight saving", () => {
+  it("handles the autumn change on 2026-10-25", () => {
+    expect(weekStartCopenhagen(new Date("2026-10-25T22:30:00Z"))).toBe("2026-10-19");
+    expect(weekStartCopenhagen(new Date("2026-10-25T23:30:00Z"))).toBe("2026-10-26");
+    expect(lastWeeks(new Date("2026-11-02T12:00:00Z"), 3)).toEqual(["2026-10-19", "2026-10-26", "2026-11-02"]);
+  });
+
+  it("handles the spring change on 2026-03-29", () => {
+    expect(weekStartCopenhagen(new Date("2026-03-29T21:30:00Z"))).toBe("2026-03-23");
+    expect(weekStartCopenhagen(new Date("2026-03-29T22:30:00Z"))).toBe("2026-03-30");
+    expect(lastWeeks(new Date("2026-04-06T12:00:00Z"), 3)).toEqual(["2026-03-23", "2026-03-30", "2026-04-06"]);
   });
 });
 

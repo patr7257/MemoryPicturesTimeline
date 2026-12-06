@@ -5,13 +5,8 @@ import { PlanSelect } from "@/components/admin/PlanSelect";
 import { StorageBar } from "@/components/admin/StorageBar";
 import { getViewer } from "@/lib/access";
 import { getAdminOverview } from "@/lib/admin-queries";
-import {
-  formatDayCopenhagen,
-  monthlyStorageCostDkk,
-  toFamilyView,
-  USD_TO_DKK,
-} from "@/lib/admin-stats";
-import { formatBytes, MAX_FAMILY_PEOPLE, PLANS_VERIFIED, PRICING_ISSUE_URL } from "@/lib/plans";
+import { formatDayCopenhagen, monthlyStorageCostDkk, toFamilyView } from "@/lib/admin-stats";
+import { formatBytes, MAX_FAMILY_PEOPLE, PLANS_VERIFIED, PRICING_ISSUE_URL, USD_TO_DKK } from "@/lib/plans";
 
 const nf = new Intl.NumberFormat("en-GB");
 const n = (v: number) => nf.format(v);
@@ -25,7 +20,7 @@ const empty = "text-sm text-muted-foreground";
 
 function cost(bytes: number): string {
   const dkk = monthlyStorageCostDkk(bytes, USD_TO_DKK);
-  return dkk < 1 ? "less than 1 kr" : `${n(Math.round(dkk))} kr`;
+  return dkk < 1 ? "less than 1 kr a month in R2" : `about ${n(Math.round(dkk))} kr a month in R2`;
 }
 
 export default async function AdminPage() {
@@ -39,6 +34,7 @@ export default async function AdminPage() {
   const flagged = families.filter((f) => f.overLimit || f.overPeople);
   const nothing =
     attention.unplacedTrips.length === 0 &&
+    attention.unplaced.photos === 0 &&
     attention.unmeasuredPhotos === 0 &&
     attention.unsorted.length === 0 &&
     attention.neverSignedIn.length === 0 &&
@@ -64,7 +60,7 @@ export default async function AdminPage() {
           vacations, {n(totals.photos)} photos
         </p>
         <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-          {formatBytes(totals.bytes)} stored, about {cost(totals.bytes)} a month in R2, {n(data.pushSubscriptions)} push
+          {formatBytes(totals.bytes)} stored, {cost(totals.bytes)}, {n(data.pushSubscriptions)} push
           subscriptions
         </p>
       </section>
@@ -151,7 +147,10 @@ export default async function AdminPage() {
           <ul className="flex flex-col gap-4 text-sm">
             {attention.unplacedTrips.length > 0 && (
               <li>
-                <p className="mb-1">{n(attention.unplacedTrips.length)} vacations without a home family</p>
+                <p className="mb-1">
+                  {n(attention.unplacedTrips.length)} vacations without a home family, holding {n(attention.unplaced.photos)} photos,{" "}
+                  {formatBytes(attention.unplaced.bytes)}
+                </p>
                 <ul className="border border-border">
                   {attention.unplacedTrips.map((t) => (
                     <li key={t.id} className="flex min-h-12 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2 last:border-b-0">
@@ -187,7 +186,7 @@ export default async function AdminPage() {
             )}
             {flagged.length > 0 && (
               <li>
-                <p className="mb-1">Families over their limit</p>
+                <p className="mb-1">Families over a limit</p>
                 <ul className="border border-border">
                   {flagged.map((f) => (
                     <li key={f.id} className="min-h-10 border-b border-border px-3 py-2 last:border-b-0">

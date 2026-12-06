@@ -31,6 +31,9 @@ export const MAX_FAMILY_PEOPLE = 8;
 
 export const R2_USD_PER_GB_MONTH = 0.015;
 
+// A rough exchange rate for the admin cost estimate only, shown as "about".
+export const USD_TO_DKK = 7;
+
 export function isPlanId(v: unknown): v is PlanId {
   return typeof v === "string" && Object.prototype.hasOwnProperty.call(PLANS, v);
 }

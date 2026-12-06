@@ -5,6 +5,8 @@ import {
   MAX_FAMILY_PEOPLE,
   PLANS,
   PLANS_FOR_SALE,
+  R2_USD_PER_GB_MONTH,
+  USD_TO_DKK,
   formatBytes,
   isPlanId,
   planOf,
@@ -40,6 +42,13 @@ describe("PLANS", () => {
 
   it("caps a family at 8 people", () => {
     expect(MAX_FAMILY_PEOPLE).toBe(8);
+  });
+});
+
+describe("cost constants", () => {
+  it("pins the R2 rate and the exchange rate", () => {
+    expect(R2_USD_PER_GB_MONTH).toBe(0.015);
+    expect(USD_TO_DKK).toBe(7);
   });
 });
 

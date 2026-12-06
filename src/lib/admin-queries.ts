@@ -41,6 +41,8 @@ export type AdminOverview = {
   families: FamilyRow[];
   attention: {
     unplacedTrips: { id: string; title: string; startDate: string }[];
+    // Photos and bytes inside vacations without a home family.
+    unplaced: { photos: number; bytes: number };
     unmeasuredPhotos: number;
     unsorted: { uploaderId: string; name: string; photos: number; bytes: number }[];
     // Members with no session row on record (sessions expire and are removed).
@@ -53,7 +55,8 @@ export type AdminOverview = {
 const WEEKS = 12;
 const num = (v: unknown) => Number(v ?? 0);
 
-// The Monday (Copenhagen) of a stored UTC timestamp, as yyyy-mm-dd text.
+// The Monday (Copenhagen) of a stored timestamp, as yyyy-mm-dd text. The
+// buckets assume the database session time zone is UTC (Neon's default).
 const weekOf = (col: Parameters<typeof sql>[1]) =>
   sql<string>`to_char(date_trunc('week', (${col} at time zone 'UTC') at time zone 'Europe/Copenhagen'), 'YYYY-MM-DD')`;
 
@@ -81,6 +84,7 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
     [tripTotal],
     unplacedTrips,
     [unmeasuredRow],
+    [unplacedRow],
     unsortedRows,
     neverRows,
     photoWeeks,
@@ -120,6 +124,12 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
       .orderBy(asc(trips.startDate)),
     // Photos with no stored size.
     db.select({ n: count() }).from(photos).where(isNull(photos.bytes)),
+    // Photos and bytes in vacations without a home family.
+    db
+      .select({ n: count(), bytes: sql<string>`coalesce(sum(${photos.bytes}), 0)` })
+      .from(photos)
+      .innerJoin(trips, eq(trips.id, photos.tripId))
+      .where(isNull(trips.familyId)),
     // Unsorted photos (no vacation) per uploader.
     db
       .select({
@@ -198,6 +208,7 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
     families: familyList,
     attention: {
       unplacedTrips,
+      unplaced: { photos: num(unplacedRow.n), bytes: num(unplacedRow.bytes) },
       unmeasuredPhotos: num(unmeasuredRow.n),
       unsorted: unsortedRows.map((r) => ({
         uploaderId: r.uploaderId,
