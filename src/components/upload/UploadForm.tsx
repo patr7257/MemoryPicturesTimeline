@@ -7,6 +7,7 @@ import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-rea
 import { toast } from "sonner";
 
 import { createTrip } from "@/actions/trips";
+import { NO_FAMILY } from "@/lib/home-family";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
@@ -27,6 +28,7 @@ import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
+import { HomeFamilySelect, initialHomeFamilyId } from "@/components/vacations/HomeFamilySelect";
 import { VacationFields } from "@/components/vacations/VacationFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +81,7 @@ export function UploadForm({
       ? { ...emptyDraft(null), personIds: initialTagged(families ?? [], people.map((p) => p.id), viewerPersonId) }
       : emptyDraft(viewerPersonId),
   );
+  const [familyId, setFamilyId] = useState(() => initialHomeFamilyId(families));
   // The vacation created during this upload, so the select can show it.
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
@@ -133,9 +136,14 @@ export function UploadForm({
       toast.error(problem);
       return null;
     }
+    if (!familyId) {
+      toast.error(byFamily ? "Pick the home family first." : NO_FAMILY);
+      return null;
+    }
     try {
       const res = await withTimeout("create-trip", () =>
         createTrip({
+          familyId,
           title: draft.title,
           startDate: draft.startDate,
           endDate: draft.endDate || null,
@@ -355,7 +363,8 @@ export function UploadForm({
         <Label htmlFor="trip">Vacation</Label>
         <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} allowSortLater />
         {tripId === "new" && (
-          <div className="rounded-lg border bg-card p-4">
+          <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+            <HomeFamilySelect families={families} value={familyId} onChange={setFamilyId} disabled={busy} />
             <VacationFields
               value={draft}
               onChange={setDraft}

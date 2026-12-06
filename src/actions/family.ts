@@ -19,6 +19,7 @@ import { getAdminOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { sendInviteEmail } from "@/lib/email";
 import { cleanFamilyName, cleanIds, isUuid } from "@/lib/family-admin";
+import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familyChangeAllowed } from "@/lib/home-family";
 import {
   buildLoginUrl,
   isSelfLockout,
@@ -100,10 +101,14 @@ export async function deleteFamily(id: string): Promise<ActionResult> {
   if (!(await getAdminOrNull())) return fail(NOT_ADMIN);
   if (!isUuid(id)) return { ok: true };
   try {
-    await getDb().delete(families).where(eq(families.id, id));
+    const db = getDb();
+    const home = await db.select({ id: trips.id }).from(trips).where(eq(trips.familyId, id)).limit(1);
+    if (home.length > 0) return fail(FAMILY_HAS_VACATIONS);
+    await db.delete(families).where(eq(families.id, id));
     refresh();
     return { ok: true };
-  } catch {
+  } catch (err) {
+    if (pgCode(err) === "23503") return fail(FAMILY_HAS_VACATIONS);
     return fail(GENERIC);
   }
 }
@@ -120,6 +125,18 @@ export async function setFamilyPeople(
     const ok = await getDb().transaction(async (tx) => {
       const fam = await tx.query.families.findFirst({ where: eq(families.id, familyId) });
       if (!fam) return false;
+      const now = await tx
+        .select({ personId: familyPeople.personId })
+        .from(familyPeople)
+        .where(eq(familyPeople.familyId, familyId));
+      if (
+        !familyChangeAllowed(
+          now.map((r) => r.personId),
+          ids,
+        )
+      ) {
+        return "full" as const;
+      }
       if (ids.length > 0) {
         const found = await tx.select({ id: people.id }).from(people).where(inArray(people.id, ids));
         if (found.length !== ids.length) return false;
@@ -135,6 +152,7 @@ export async function setFamilyPeople(
       }
       return true;
     });
+    if (ok === "full") return fail(FAMILY_FULL);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };
@@ -159,6 +177,16 @@ export async function addPerson(input: {
     const taken = await db.select({ color: people.color }).from(people);
     const color = firstFreeColorKey(taken.map((r) => r.color));
     const id = await db.transaction(async (tx) => {
+      if (familyIds.length > 0) {
+        const now = await tx
+          .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
+          .from(familyPeople)
+          .where(inArray(familyPeople.familyId, familyIds));
+        for (const familyId of familyIds) {
+          const current = now.filter((r) => r.familyId === familyId).map((r) => r.personId);
+          if (!familyChangeAllowed(current, [...current, "new-person"])) return null;
+        }
+      }
       const [row] = await tx.insert(people).values({ name, color }).returning({ id: people.id });
       if (familyIds.length > 0) {
         await tx
@@ -167,6 +195,7 @@ export async function addPerson(input: {
       }
       return row.id;
     });
+    if (id === null) return fail(FAMILY_FULL);
     refresh();
     return { ok: true, id };
   } catch (err) {
@@ -318,6 +347,14 @@ export async function setPersonFamilies(
           .from(families)
           .where(inArray(families.id, ids));
         if (found.length !== ids.length) return false;
+        const now = await tx
+          .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
+          .from(familyPeople)
+          .where(inArray(familyPeople.familyId, ids));
+        for (const familyId of ids) {
+          const current = now.filter((r) => r.familyId === familyId).map((r) => r.personId);
+          if (!familyChangeAllowed(current, [...current, personId])) return "full" as const;
+        }
         await tx
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))
@@ -330,6 +367,7 @@ export async function setPersonFamilies(
       }
       return true;
     });
+    if (ok === "full") return fail(FAMILY_FULL);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };

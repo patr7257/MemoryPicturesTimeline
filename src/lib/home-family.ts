@@ -1,5 +1,6 @@
 import type { Viewer } from "./access-policy";
 import { isSuperAdmin } from "./access-policy";
+import { isUuid } from "./family-admin";
 import { MAX_FAMILY_PEOPLE } from "./plans";
 
 // Super admin: any family. Member: only a family in viewer.familyIds.
@@ -9,6 +10,22 @@ export function canPickHomeFamily(v: Viewer, familyId: string): boolean {
 
 export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
 export const NOT_YOUR_FAMILY = "Pick one of your own families";
+export const FAMILY_HAS_VACATIONS = "Move or delete this family's vacations first";
+export const FAMILY_FULL = `A family can have at most ${MAX_FAMILY_PEOPLE} people`;
+
+// The home family a vacation is created in or moved to. exists: the id is a
+// family row (the caller looks it up; only meaningful when the id is a uuid).
+export function decideHomeFamily(
+  v: Viewer,
+  familyId: unknown,
+  exists: boolean,
+): { ok: true; familyId: string } | { ok: false; error: string } {
+  if (!isSuperAdmin(v) && v.familyIds.length === 0) return { ok: false, error: NO_FAMILY };
+  if (!isUuid(familyId) || !exists || !canPickHomeFamily(v, familyId)) {
+    return { ok: false, error: NOT_YOUR_FAMILY };
+  }
+  return { ok: true, familyId };
+}
 
 export type HomeFamilyPlan = {
   place: { tripId: string; familyId: string }[];

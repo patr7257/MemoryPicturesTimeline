@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import type { Viewer } from "./access-policy";
 import {
+  FAMILY_FULL,
+  FAMILY_HAS_VACATIONS,
+  NOT_YOUR_FAMILY,
+  NO_FAMILY,
   canPickHomeFamily,
+  decideHomeFamily,
   familyChangeAllowed,
   planHomeFamilies,
 } from "./home-family";
@@ -30,6 +35,47 @@ describe("canPickHomeFamily", () => {
 
   it("lets a member with no families pick nothing", () => {
     expect(canPickHomeFamily(viewer(), "a")).toBe(false);
+  });
+});
+
+describe("decideHomeFamily", () => {
+  const A = "11111111-1111-4111-8111-111111111111";
+  const B = "22222222-2222-4222-8222-222222222222";
+
+  it("accepts one of the member's own families", () => {
+    expect(decideHomeFamily(viewer({ familyIds: [A] }), A, true)).toEqual({ ok: true, familyId: A });
+  });
+
+  it("gives a member with no families NO_FAMILY", () => {
+    expect(decideHomeFamily(viewer(), A, true)).toEqual({ ok: false, error: NO_FAMILY });
+  });
+
+  it("refuses a family that is not the member's", () => {
+    expect(decideHomeFamily(viewer({ familyIds: [A] }), B, true)).toEqual({
+      ok: false,
+      error: NOT_YOUR_FAMILY,
+    });
+  });
+
+  it("refuses a missing family and a malformed id", () => {
+    const sa = viewer({ role: "super_admin" });
+    expect(decideHomeFamily(sa, A, false)).toEqual({ ok: false, error: NOT_YOUR_FAMILY });
+    expect(decideHomeFamily(sa, "nope", true)).toEqual({ ok: false, error: NOT_YOUR_FAMILY });
+    expect(decideHomeFamily(sa, undefined, true)).toEqual({ ok: false, error: NOT_YOUR_FAMILY });
+  });
+
+  it("lets a super admin pick any existing family", () => {
+    expect(decideHomeFamily(viewer({ role: "super_admin" }), B, true)).toEqual({
+      ok: true,
+      familyId: B,
+    });
+  });
+});
+
+describe("refusal texts", () => {
+  it("are the agreed sentences", () => {
+    expect(FAMILY_FULL).toBe("A family can have at most 8 people");
+    expect(FAMILY_HAS_VACATIONS).toBe("Move or delete this family's vacations first");
   });
 });
 

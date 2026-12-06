@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { SELECT_CLASS } from "@/components/vacations/HomeFamilySelect";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
 import { needsSomeone, outsideFamilies } from "@/lib/share-rules";
 import type { TripSharing } from "@/lib/share-queries";
@@ -31,6 +32,7 @@ export function EditTripForm({
   taggedIds,
   sharing,
   families,
+  homeFamily,
 }: {
   trip: {
     id: string;
@@ -44,6 +46,9 @@ export function EditTripForm({
   taggedIds: string[];
   sharing?: TripSharing;
   families?: PickerFamily[];
+  // The vacation's home family (null while it has none). The name is shown
+  // read-only when it is not one of the viewer's own families.
+  homeFamily?: { id: string; name: string } | null;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -54,6 +59,11 @@ export function EditTripForm({
   const [description, setDescription] = useState(trip.description ?? "");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>(taggedIds);
+  const originalHomeId = homeFamily?.id ?? "";
+  const [homeId, setHomeId] = useState(originalHomeId);
+  const ownFamilies = families ?? [];
+  // A home family outside the viewer's families cannot be changed here.
+  const homeLocked = originalHomeId !== "" && !ownFamilies.some((f) => f.id === originalHomeId);
   // Already tagged people outside the viewer's families stay removable.
   const alsoOnIds = families ? outsideFamilies(taggedIds, families) : undefined;
 
@@ -67,6 +77,7 @@ export function EditTripForm({
           endDate: endDate || null,
           locationName: locationName || null,
           description: description || null,
+          ...(!homeLocked && homeId !== "" && homeId !== originalHomeId ? { familyId: homeId } : {}),
         });
         const res = await setTripPeople(trip.id, selected);
         if (!res.ok) {
@@ -128,6 +139,30 @@ export function EditTripForm({
           rows={3}
           className="border-input rounded-md border bg-transparent px-3 py-2 text-sm"
         />
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="home-family">Home family</Label>
+        {homeLocked ? (
+          <p id="home-family" className="text-sm">
+            {homeFamily?.name}
+          </p>
+        ) : (
+          <select
+            id="home-family"
+            value={homeId}
+            onChange={(e) => setHomeId(e.target.value)}
+            disabled={pending}
+            className={SELECT_CLASS}
+          >
+            {originalHomeId === "" && <option value="">Not placed yet</option>}
+            {ownFamilies.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       <div className="flex flex-col gap-2">

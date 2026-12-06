@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
 
 import { CoverPicker } from "@/components/trip/CoverPicker";
 import { EditTripForm } from "@/components/trip/EditTripForm";
+import { getDb } from "@/db";
+import { families as familiesTable } from "@/db/schema";
 import { getViewer } from "@/lib/access";
 import { getViewerFamilies } from "@/lib/family-queries";
 import { getTripPageData } from "@/lib/photo-queries";
@@ -14,10 +17,14 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
   if (!data || !data.canManage) notFound();
   // Who may be tagged: the people the viewer sees plus those already tagged.
   const viewer = await getViewer();
-  const [allPeople, sharing, families] = await Promise.all([
+  const [allPeople, sharing, families, homeRow] = await Promise.all([
     getTagTargets(viewer, data.people.map((p) => p.id)),
     getTripSharing(viewer, data.trip),
     getViewerFamilies(viewer),
+    // The trip is already visible to the viewer; this reads only its own home family.
+    data.trip.familyId
+      ? getDb().query.families.findFirst({ where: eq(familiesTable.id, data.trip.familyId) })
+      : undefined,
   ]);
 
   return (
@@ -49,6 +56,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
           taggedIds={data.people.map((p) => p.id)}
           sharing={sharing}
           families={families}
+          homeFamily={homeRow ? { id: homeRow.id, name: homeRow.name } : null}
         />
       </section>
     </div>

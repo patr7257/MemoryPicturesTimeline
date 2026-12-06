@@ -5,13 +5,15 @@ import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { tripPeople, trips, tripShares } from "@/db/schema";
+import { families, tripPeople, trips, tripShares } from "@/db/schema";
 import { findVisibleTrip, getViewer, tripAudienceUserIds } from "@/lib/access";
 import { validateLatLng } from "@/lib/photo-location";
 import { AccessError, canManageTrip, type Viewer } from "@/lib/access-policy";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
+import { isUuid } from "@/lib/family-admin";
 import { getPersonFacts } from "@/lib/family-queries";
+import { decideHomeFamily } from "@/lib/home-family";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
@@ -41,8 +43,19 @@ async function requireManagedTrip(viewer: Viewer, tripId: string) {
   return trip;
 }
 
+// The home family for a create or an edit: the family must exist and the
+// viewer must be allowed to pick it (decideHomeFamily).
+async function homeFamilyFor(viewer: Viewer, familyId: unknown) {
+  const exists =
+    isUuid(familyId) &&
+    !!(await getDb().query.families.findFirst({ where: eq(families.id, familyId) }));
+  return decideHomeFamily(viewer, familyId, exists);
+}
+
 export type CreateTripInput = {
   title: string;
+  // The family whose storage holds the photos. It never decides who sees the vacation.
+  familyId: string;
   startDate: string; // yyyy-mm-dd
   endDate?: string | null;
   locationName?: string | null;
@@ -63,6 +76,9 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
   let id: string;
   let personIds: string[];
   try {
+    const home = await homeFamilyFor(viewer, input.familyId);
+    if (!home.ok) return fail(home.error);
+
     // Every tag is new here: each must be someone the viewer may tag. A
     // refusal writes nothing.
     const requested = input.personIds ?? [];
@@ -81,6 +97,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
           locationName: input.locationName?.trim() || null,
           description: input.description?.trim() || null,
           createdBy: viewer.userId,
+          familyId: home.familyId,
         })
         .returning({ id: trips.id });
       if (personIds.length > 0) {
@@ -125,12 +142,19 @@ export type UpdateTripInput = {
   lat?: number | null;
   lng?: number | null;
   coverPhotoId?: string | null;
+  familyId?: string;
 };
 
 export async function updateTrip(input: UpdateTripInput): Promise<void> {
-  await requireManagedTrip(await getViewer(), input.id);
+  const viewer = await getViewer();
+  await requireManagedTrip(viewer, input.id);
   const db = getDb();
   const patch: Partial<typeof trips.$inferInsert> = {};
+  if (input.familyId !== undefined) {
+    const home = await homeFamilyFor(viewer, input.familyId);
+    if (!home.ok) throw new AccessError(home.error);
+    patch.familyId = home.familyId;
+  }
   if (input.title !== undefined) {
     const t = input.title.trim();
     if (!t) throw new Error("Title cannot be empty");
