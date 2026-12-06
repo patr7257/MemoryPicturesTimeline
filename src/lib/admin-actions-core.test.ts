@@ -74,7 +74,7 @@ describe("setFamilyPlanCore", () => {
     const s = fakeStore({ plan: "plus", usedBytes: 3 * GB });
     const r = await setFamilyPlanCore(admin, s.store, FAMILY, "free");
     expect(r.ok).toBe(true);
-    if (r.ok) expect(r.warning).toContain("3.0 GB");
+    if (r.ok) expect(r.warning).toContain("3 GB");
     expect(s.writes()).toEqual([["updatePlan", FAMILY, "free"]]);
   });
 

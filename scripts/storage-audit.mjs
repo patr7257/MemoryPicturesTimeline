@@ -3,6 +3,8 @@
 // points at (orphans, with their size) and photos whose original is missing from
 // the bucket. It lists, reads and prints. It has no delete or write call of any kind.
 // Run from the repo root: pnpm storage:audit   (node scripts/storage-audit.mjs)
+// Run it when no uploads are in progress: an upload between its two reads (the
+// bucket, then the database) shows as a false orphan or a false missing original.
 // Needs DATABASE_URL and the R2_* keys in .env. Exit 0 when it ran, whatever it
 // found; exit 1 on a failure or when the bucket listing is empty.
 import fs from "node:fs";
@@ -53,18 +55,27 @@ function r2Client(env) {
   });
 }
 
-async function listBucket(client, bucket) {
+// Pages through a listing. send(token) gives one ListObjectsV2 response. A
+// truncated page without a continuation token throws: a partial listing must
+// never be reported as the whole bucket.
+export async function listAll(send) {
   const objects = [];
   let token;
   do {
-    const res = await client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token }));
+    const res = await send(token);
     for (const o of res.Contents ?? []) {
       if (o.Key !== undefined) objects.push({ key: o.Key, size: o.Size ?? 0 });
+    }
+    if (res.IsTruncated && !res.NextContinuationToken) {
+      throw new Error("the bucket listing is truncated but gave no continuation token");
     }
     token = res.IsTruncated ? res.NextContinuationToken : undefined;
   } while (token);
   return objects;
 }
+
+const listBucket = (client, bucket) =>
+  listAll((token) => client.send(new ListObjectsV2Command({ Bucket: bucket, ContinuationToken: token })));
 
 function mb(n) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;

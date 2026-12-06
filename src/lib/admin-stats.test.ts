@@ -65,7 +65,7 @@ describe("decidePlanChange", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.warning).toContain("Free");
-      expect(r.warning).toContain("3.0 GB");
+      expect(r.warning).toContain("3 GB");
     }
   });
 

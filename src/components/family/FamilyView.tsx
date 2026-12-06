@@ -1,4 +1,5 @@
-import { FamilyStorage, type StorageInfo } from "@/components/family/FamilyStorage";
+import { FamilyStorage } from "@/components/family/FamilyStorage";
+import type { StorageInfo } from "@/lib/family-storage";
 import { PersonDot } from "@/components/family/PersonDot";
 import type { FamilyWithMembers, PersonChoice } from "@/lib/family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";

@@ -6,7 +6,8 @@ import { toast } from "sonner";
 
 import { createFamily, deleteFamily, renameFamily, setFamilyPeople } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
-import { FamilyStorage, type StorageInfo } from "@/components/family/FamilyStorage";
+import { FamilyStorage } from "@/components/family/FamilyStorage";
+import type { StorageInfo } from "@/lib/family-storage";
 import { PersonDot } from "@/components/family/PersonDot";
 import {
   AlertDialog,

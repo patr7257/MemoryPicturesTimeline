@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { FamiliesTab } from "@/components/family/FamiliesTab";
-import type { StorageInfo } from "@/components/family/FamilyStorage";
+import type { StorageInfo } from "@/lib/family-storage";
 import { PeopleTab } from "@/components/family/PeopleTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { initialFamilyTab, type FamilyTab } from "@/lib/family-admin";

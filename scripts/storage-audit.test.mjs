@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findOrphans, knownKeySet, missingOriginals } from "./storage-audit.mjs";
+import { findOrphans, knownKeySet, listAll, missingOriginals } from "./storage-audit.mjs";
 
 const obj = (key, size = 10) => ({ key, size });
 
@@ -39,4 +39,25 @@ test("missingOriginals lists photo ids whose original is absent, capped at 20", 
   assert.equal(r.count, 25);
   assert.equal(r.sample.length, 20);
   assert.equal(r.sample[0], "p0");
+});
+
+test("listAll concatenates pages and passes the continuation token on", async () => {
+  const tokens = [];
+  const pages = [
+    { Contents: [{ Key: "a", Size: 1 }], IsTruncated: true, NextContinuationToken: "t1" },
+    { Contents: [{ Key: "b", Size: 2 }], IsTruncated: false },
+  ];
+  const objects = await listAll(async (token) => {
+    tokens.push(token);
+    return pages[tokens.length - 1];
+  });
+  assert.deepEqual(objects, [{ key: "a", size: 1 }, { key: "b", size: 2 }]);
+  assert.deepEqual(tokens, [undefined, "t1"]);
+});
+
+test("listAll throws on a truncated page without a token", async () => {
+  await assert.rejects(
+    listAll(async () => ({ Contents: [{ Key: "a", Size: 1 }], IsTruncated: true })),
+    /continuation token/,
+  );
 });

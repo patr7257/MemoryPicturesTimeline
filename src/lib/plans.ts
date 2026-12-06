@@ -51,5 +51,6 @@ export function formatBytes(n: number): string {
   // Floor, so a size just under a unit never reads as "1024" of the smaller one.
   if (n < MB) return `${Math.floor(n / KB)} KB`;
   if (n < GB) return `${Math.floor(n / MB)} MB`;
-  return `${(n / GB).toFixed(1)} GB`;
+  // Whole gigabytes read without a decimal: "2 GB", not "2.0 GB".
+  return `${(n / GB).toFixed(1).replace(/\.0$/, "")} GB`;
 }
