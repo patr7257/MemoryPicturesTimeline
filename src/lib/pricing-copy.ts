@@ -1,0 +1,55 @@
+// Words and rules for /pricing. Pure, so it is unit tested. Every number
+// comes from plans.ts; nothing is typed into a sentence here.
+import { isSuperAdmin, type Viewer } from "./access-policy";
+import { MAX_FAMILY_PEOPLE, formatBytes, type Plan } from "./plans";
+
+// Verified numbers are public. Until then only a signed-in super admin sees the page.
+export function pricingVisible(verified: boolean, viewer: Viewer | null): boolean {
+  if (verified) return true;
+  return viewer !== null && isSuperAdmin(viewer);
+}
+
+export const PRICING_FAQ: { q: string; a: string }[] = [
+  {
+    q: "Who pays?",
+    a: "Anyone in the family can pay, once, for the whole family. Nobody pays per person.",
+  },
+  {
+    q: "What happens when the storage is full?",
+    a: "New photos cannot be added until there is room again or the family moves to a bigger plan. Everything already there stays and stays visible.",
+  },
+  {
+    q: "What happens if a family stops paying?",
+    a: "The family becomes read-only at the free size. Nothing is deleted without long notice.",
+  },
+];
+
+// "2.0 GB" reads as "2 GB"; a plan without a limit says so.
+export function storageLabel(plan: Plan): string {
+  if (plan.storageBytes === null) return "No limit";
+  return formatBytes(plan.storageBytes).replace(/\.0 /, " ");
+}
+
+export function monthlyLabel(plan: Plan): string | null {
+  return plan.monthlyDkk === null ? null : `${plan.monthlyDkk} kr a month`;
+}
+
+// Only when a yearly price is set.
+export function yearlyLabel(plan: Plan): string | null {
+  return plan.yearlyDkk === null ? null : `${plan.yearlyDkk} kr a year`;
+}
+
+export function familySizeLine(): string {
+  return `Up to ${MAX_FAMILY_PEOPLE} people in a family`;
+}
+
+// Built features only (docs/free-vs-premium.md). The plans differ in storage and nothing else.
+export const INCLUDED_FEATURES: string[] = [
+  "The whole app: the timeline, vacation pages and notes on every photo",
+  "Photo upload with date and place",
+  "The photo map, the globe and slideshows",
+  "Countries you have visited, filled in from your vacations",
+  "Sharing a vacation with people who were not on it",
+  "Several families in one app, each private to its own people",
+  "Sign-in with a passkey, no passwords",
+];
