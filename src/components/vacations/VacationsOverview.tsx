@@ -60,11 +60,13 @@ export function VacationsOverview({
   people,
   viewerPersonId,
   filter,
+  isSuperAdmin,
 }: {
   vacations: VacationListItem[];
   people: PersonRef[];
   viewerPersonId: string | null;
   filter: { resolved: ResolvedFilter; families: FilterFamily[] };
+  isSuperAdmin?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -290,6 +292,7 @@ export function VacationsOverview({
             people={people}
             viewerPersonId={viewerPersonId}
             families={filter.families}
+            isSuperAdmin={isSuperAdmin}
             onCreated={(id) => router.push(`/trips/${id}`)}
             onCancel={() => setCreating(false)}
           />

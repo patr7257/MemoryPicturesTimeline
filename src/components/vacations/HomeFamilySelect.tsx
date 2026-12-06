@@ -6,7 +6,7 @@
 import { useId } from "react";
 
 import { Label } from "@/components/ui/label";
-import { NO_FAMILY } from "@/lib/home-family";
+import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";
 
 export const SELECT_CLASS =
   "border-input bg-transparent h-11 w-full rounded-md border px-3 text-base md:h-8 md:text-xs";
@@ -21,17 +21,20 @@ export function HomeFamilySelect({
   value,
   onChange,
   disabled,
+  isSuperAdmin,
 }: {
   families: readonly { id: string; name: string }[] | undefined;
   value: string;
   onChange: (id: string) => void;
   disabled?: boolean;
+  // A super admin with no families is told to create one, not to ask an admin.
+  isSuperAdmin?: boolean;
 }) {
   const uid = useId();
   if (!families || families.length === 0) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        {NO_FAMILY}
+        {isSuperAdmin ? NO_FAMILY_ADMIN : NO_FAMILY}
       </p>
     );
   }
@@ -52,6 +55,7 @@ export function HomeFamilySelect({
           </option>
         ))}
       </select>
+      <p className="text-xs text-muted-foreground">Its storage holds this vacation&apos;s photos.</p>
     </div>
   );
 }

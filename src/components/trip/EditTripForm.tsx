@@ -142,12 +142,18 @@ export function EditTripForm({
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="home-family">Home family</Label>
         {homeLocked ? (
-          <p id="home-family" className="text-sm">
-            {homeFamily?.name}
-          </p>
+          <>
+            <span id="home-family-label" className="text-sm font-medium">
+              Home family
+            </span>
+            <p aria-labelledby="home-family-label" className="text-sm">
+              {homeFamily?.name}
+            </p>
+          </>
         ) : (
+          <>
+          <Label htmlFor="home-family">Home family</Label>
           <select
             id="home-family"
             value={homeId}
@@ -162,6 +168,7 @@ export function EditTripForm({
               </option>
             ))}
           </select>
+          </>
         )}
       </div>
 

@@ -26,9 +26,10 @@ export type VacationFormProps = {
   // starts from the default selection, or the viewer's own person when that is
   // empty (see initialTagged).
   families?: PickerFamily[];
+  isSuperAdmin?: boolean;
 };
 
-export function VacationForm({ people, viewerPersonId, onCreated, onCancel, families }: VacationFormProps) {
+export function VacationForm({ people, viewerPersonId, onCreated, onCancel, families, isSuperAdmin }: VacationFormProps) {
   const byFamily = families !== undefined && families.length > 0;
   const [draft, setDraft] = useState(() =>
     byFamily
@@ -82,7 +83,13 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-      <HomeFamilySelect families={families} value={familyId} onChange={setFamilyId} disabled={busy} />
+      <HomeFamilySelect
+        families={families}
+        value={familyId}
+        onChange={setFamilyId}
+        disabled={busy}
+        isSuperAdmin={isSuperAdmin}
+      />
       <VacationFields
         value={draft}
         onChange={setDraft}

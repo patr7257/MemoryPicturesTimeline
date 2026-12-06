@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 
 import { getViewer } from "@/lib/access";
+import { isSuperAdmin } from "@/lib/access-policy";
 import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
 import { type FilterParams, parseFilterParams, resolveFilter } from "@/lib/person-filter";
 import { getTimelineData } from "@/lib/queries";
@@ -48,6 +49,7 @@ export default async function VacationsPage({
           people={people}
           viewerPersonId={viewer.personId}
           filter={{ resolved, families }}
+          isSuperAdmin={isSuperAdmin(viewer)}
         />
       </Suspense>
     </main>

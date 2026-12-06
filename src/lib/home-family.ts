@@ -9,6 +9,7 @@ export function canPickHomeFamily(v: Viewer, familyId: string): boolean {
 }
 
 export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
+export const NO_FAMILY_ADMIN = "Create a family first on the Family page";
 export const NOT_YOUR_FAMILY = "Pick one of your own families";
 export const FAMILY_HAS_VACATIONS = "Move or delete this family's vacations first";
 export const FAMILY_FULL = `A family can have at most ${MAX_FAMILY_PEOPLE} people`;
@@ -57,6 +58,16 @@ export function planHomeFamilies(
     else plan.place.push({ tripId: trip.tripId, familyId: ids[0] });
   }
   return plan;
+}
+
+// Ids of the families whose change is refused; empty when every change is allowed.
+export function familiesOverCap(
+  changes: readonly { familyId: string; currentIds: readonly string[]; nextIds: readonly string[] }[],
+  max: number = MAX_FAMILY_PEOPLE,
+): string[] {
+  return changes
+    .filter((c) => !familyChangeAllowed(c.currentIds, c.nextIds, max))
+    .map((c) => c.familyId);
 }
 
 // Adding is refused when it would exceed the cap; a family already above it may only shrink or stay.

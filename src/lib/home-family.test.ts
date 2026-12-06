@@ -8,6 +8,7 @@ import {
   NO_FAMILY,
   canPickHomeFamily,
   decideHomeFamily,
+  familiesOverCap,
   familyChangeAllowed,
   planHomeFamilies,
 } from "./home-family";
@@ -123,6 +124,47 @@ describe("planHomeFamilies", () => {
   it("flags a vacation with no tagged people", () => {
     const plan = planHomeFamilies([{ tripId: "t6", personIds: [] }], fams);
     expect(plan.unclear).toEqual([{ tripId: "t6", reason: "no people" }]);
+  });
+});
+
+describe("familiesOverCap", () => {
+  const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `p${i + from}`);
+
+  it("names the one full family among several", () => {
+    const over = familiesOverCap([
+      { familyId: "a", currentIds: ids(3), nextIds: ids(4) },
+      { familyId: "b", currentIds: ids(8), nextIds: ids(9) },
+      { familyId: "c", currentIds: ids(7), nextIds: ids(8) },
+    ]);
+    expect(over).toEqual(["b"]);
+  });
+
+  it("is empty when every family has room", () => {
+    expect(
+      familiesOverCap([
+        { familyId: "a", currentIds: ids(2), nextIds: ids(3) },
+        { familyId: "b", currentIds: [], nextIds: ids(8) },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("allows a family above the cap that only shrinks", () => {
+    expect(familiesOverCap([{ familyId: "a", currentIds: ids(10), nextIds: ids(9) }])).toEqual([]);
+  });
+
+  it("refuses a new person added to two families when the second is full", () => {
+    const first = ids(2);
+    const second = ids(8);
+    expect(
+      familiesOverCap([
+        { familyId: "a", currentIds: first, nextIds: [...first, "new"] },
+        { familyId: "b", currentIds: second, nextIds: [...second, "new"] },
+      ]),
+    ).toEqual(["b"]);
+  });
+
+  it("honours a custom max", () => {
+    expect(familiesOverCap([{ familyId: "a", currentIds: ids(2), nextIds: ids(3) }], 2)).toEqual(["a"]);
   });
 });
 

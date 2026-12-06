@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { session, user } from "@/db/auth-schema";
@@ -19,7 +19,7 @@ import { getAdminOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { sendInviteEmail } from "@/lib/email";
 import { cleanFamilyName, cleanIds, isUuid } from "@/lib/family-admin";
-import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familyChangeAllowed } from "@/lib/home-family";
+import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familiesOverCap } from "@/lib/home-family";
 import {
   buildLoginUrl,
   isSelfLockout,
@@ -43,6 +43,33 @@ const HAS_LOGIN = "Remove their login on the People tab first";
 function pgCode(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.cause?.code ?? e?.code;
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+// Locks the family rows (ordered by id, so two admins cannot deadlock) until the
+// transaction ends: a second admin's cap check then waits and sees our members.
+// Returns the ids that exist.
+async function lockFamilies(tx: Tx, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({ id: families.id })
+    .from(families)
+    .where(inArray(families.id, ids))
+    .orderBy(asc(families.id))
+    .for("update");
+  return rows.map((r) => r.id);
+}
+
+// The current member ids of each family, read inside the transaction.
+async function membersOf(tx: Tx, familyIds: string[]): Promise<Map<string, string[]>> {
+  const rows = await tx
+    .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
+    .from(familyPeople)
+    .where(inArray(familyPeople.familyId, familyIds));
+  const map = new Map<string, string[]>(familyIds.map((id) => [id, []]));
+  for (const r of rows) map.get(r.familyId)?.push(r.personId);
+  return map;
 }
 
 const refresh = () => revalidatePath("/", "layout");
@@ -123,23 +150,15 @@ export async function setFamilyPeople(
   if (!isUuid(familyId) || !ids) return fail("That family or person no longer exists");
   try {
     const ok = await getDb().transaction(async (tx) => {
-      const fam = await tx.query.families.findFirst({ where: eq(families.id, familyId) });
-      if (!fam) return false;
-      const now = await tx
-        .select({ personId: familyPeople.personId })
-        .from(familyPeople)
-        .where(eq(familyPeople.familyId, familyId));
-      if (
-        !familyChangeAllowed(
-          now.map((r) => r.personId),
-          ids,
-        )
-      ) {
-        return "full" as const;
-      }
+      if ((await lockFamilies(tx, [familyId])).length === 0) return false;
       if (ids.length > 0) {
         const found = await tx.select({ id: people.id }).from(people).where(inArray(people.id, ids));
         if (found.length !== ids.length) return false;
+      }
+      const now = await membersOf(tx, [familyId]);
+      const over = familiesOverCap([{ familyId, currentIds: now.get(familyId) ?? [], nextIds: ids }]);
+      if (over.length > 0) return "full" as const;
+      if (ids.length > 0) {
         await tx
           .insert(familyPeople)
           .values(ids.map((personId) => ({ familyId, personId })))
@@ -178,14 +197,15 @@ export async function addPerson(input: {
     const color = firstFreeColorKey(taken.map((r) => r.color));
     const id = await db.transaction(async (tx) => {
       if (familyIds.length > 0) {
-        const now = await tx
-          .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
-          .from(familyPeople)
-          .where(inArray(familyPeople.familyId, familyIds));
-        for (const familyId of familyIds) {
-          const current = now.filter((r) => r.familyId === familyId).map((r) => r.personId);
-          if (!familyChangeAllowed(current, [...current, "new-person"])) return null;
-        }
+        await lockFamilies(tx, familyIds);
+        const now = await membersOf(tx, familyIds);
+        const over = familiesOverCap(
+          familyIds.map((familyId) => {
+            const currentIds = now.get(familyId) ?? [];
+            return { familyId, currentIds, nextIds: [...currentIds, "new-person"] };
+          }),
+        );
+        if (over.length > 0) return null;
       }
       const [row] = await tx.insert(people).values({ name, color }).returning({ id: people.id });
       if (familyIds.length > 0) {
@@ -342,19 +362,16 @@ export async function setPersonFamilies(
       const person = await tx.query.people.findFirst({ where: eq(people.id, personId) });
       if (!person) return false;
       if (ids.length > 0) {
-        const found = await tx
-          .select({ id: families.id })
-          .from(families)
-          .where(inArray(families.id, ids));
+        const found = await lockFamilies(tx, ids);
         if (found.length !== ids.length) return false;
-        const now = await tx
-          .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
-          .from(familyPeople)
-          .where(inArray(familyPeople.familyId, ids));
-        for (const familyId of ids) {
-          const current = now.filter((r) => r.familyId === familyId).map((r) => r.personId);
-          if (!familyChangeAllowed(current, [...current, personId])) return "full" as const;
-        }
+        const now = await membersOf(tx, ids);
+        const over = familiesOverCap(
+          ids.map((familyId) => {
+            const currentIds = now.get(familyId) ?? [];
+            return { familyId, currentIds, nextIds: [...currentIds, personId] };
+          }),
+        );
+        if (over.length > 0) return "full" as const;
         await tx
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))

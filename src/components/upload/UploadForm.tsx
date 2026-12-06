@@ -7,7 +7,7 @@ import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-rea
 import { toast } from "sonner";
 
 import { createTrip } from "@/actions/trips";
-import { NO_FAMILY } from "@/lib/home-family";
+import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
@@ -65,12 +65,14 @@ export function UploadForm({
   people,
   viewerPersonId,
   families,
+  isSuperAdmin,
 }: {
   trips: TripOption[];
   people: PersonRef[];
   viewerPersonId: string | null;
   // The viewer's families: with some, "Who was here" asks for the family first.
   families?: PickerFamily[];
+  isSuperAdmin?: boolean;
 }) {
   const router = useRouter();
   const ready = useScriptReady();
@@ -137,7 +139,7 @@ export function UploadForm({
       return null;
     }
     if (!familyId) {
-      toast.error(byFamily ? "Pick the home family first." : NO_FAMILY);
+      toast.error(byFamily ? "Pick the home family first." : isSuperAdmin ? NO_FAMILY_ADMIN : NO_FAMILY);
       return null;
     }
     try {
@@ -364,7 +366,13 @@ export function UploadForm({
         <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} allowSortLater />
         {tripId === "new" && (
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
-            <HomeFamilySelect families={families} value={familyId} onChange={setFamilyId} disabled={busy} />
+            <HomeFamilySelect
+              families={families}
+              value={familyId}
+              onChange={setFamilyId}
+              disabled={busy}
+              isSuperAdmin={isSuperAdmin}
+            />
             <VacationFields
               value={draft}
               onChange={setDraft}
