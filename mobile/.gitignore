@@ -1,0 +1,5 @@
+node_modules
+# Web assets Capacitor copies into the generated native project
+ios/App/App/public
+ios/App/App/capacitor.config.json
+ios/App/CapApp-SPM/.build
