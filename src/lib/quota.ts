@@ -12,14 +12,15 @@ export function isOverLimit(planId: string, usedBytes: number): boolean {
   return limit !== null && usedBytes > limit;
 }
 
-export type FinalizeLimitStep = "continue" | "return-existing" | "refuse-and-delete";
+export type FinalizeLimitStep = "continue" | "return-existing" | "refuse";
 
 // What finalize does after the limit check. A photo row that exists by now
 // means a concurrent request stored this very photo: its bytes are what made
-// the check fail, and its original must never be deleted.
+// the check fail, so the answer is that row, not a refusal. A refusal never
+// deletes the original either (see the finalize route).
 export function finalizeLimitStep(input: { allowed: boolean; rowExists: boolean }): FinalizeLimitStep {
   if (input.allowed) return "continue";
-  return input.rowExists ? "return-existing" : "refuse-and-delete";
+  return input.rowExists ? "return-existing" : "refuse";
 }
 
 export function uploadAllowed(facts: QuotaFacts, incomingBytes: number): boolean {

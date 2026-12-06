@@ -168,8 +168,10 @@ exists only for super admins and `/admin` shows a notice linking issue #18.
   refuses with a clear message when used plus declared size exceeds the
   plan's storage. The presigned PUT is signed with the declared content
   length, so the declared size is binding.
-- Finalize refuses and deletes the original when the family is over its
-  limit with the true size.
+- Finalize refuses when the family is over its limit with the true size.
+  It leaves the refused original in storage (changed after review: a retry
+  racing a request that is still storing the same photo could otherwise
+  erase a stored photo's original). `pnpm storage:audit` lists leftovers.
 - An unplaced vacation and a sort-later upload are not limited in this
   round.
 - A full family stays fully readable. Nothing is deleted.

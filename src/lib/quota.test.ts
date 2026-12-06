@@ -35,11 +35,11 @@ describe("finalizeLimitStep", () => {
   it("continues when the upload is allowed", () => {
     expect(finalizeLimitStep({ allowed: true, rowExists: false })).toBe("continue");
   });
-  it("returns the existing row, never deleting, when a concurrent request stored the photo", () => {
+  it("returns the existing row when a concurrent request stored the photo", () => {
     expect(finalizeLimitStep({ allowed: false, rowExists: true })).toBe("return-existing");
   });
-  it("refuses and deletes the original only when no row exists", () => {
-    expect(finalizeLimitStep({ allowed: false, rowExists: false })).toBe("refuse-and-delete");
+  it("refuses only when no row exists", () => {
+    expect(finalizeLimitStep({ allowed: false, rowExists: false })).toBe("refuse");
   });
 });
 

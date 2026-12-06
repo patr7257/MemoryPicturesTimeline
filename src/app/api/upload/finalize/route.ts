@@ -8,7 +8,7 @@ import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { processOriginal } from "@/lib/images";
 import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
-import { deleteObjects, getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
+import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
 import { finalizeLimitStep, STORAGE_FULL, uploadAllowed } from "@/lib/quota";
 import { quotaFactsForFamily } from "@/lib/usage-queries";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
@@ -85,7 +85,7 @@ export async function POST(req: Request): Promise<Response> {
   // Checked again here: presign cannot know what other uploads are in flight.
   if (trip && !uploadAllowed(await quotaFactsForFamily(trip.familyId), original.length)) {
     // A retry can pass the check above while the first request is still
-    // storing this photo. Look again before deleting anything.
+    // storing this photo. Look again before refusing.
     const stored = await findExisting();
     const step = finalizeLimitStep({ allowed: false, rowExists: Boolean(stored) });
     if (step === "return-existing" && stored) {
@@ -94,11 +94,9 @@ export async function POST(req: Request): Promise<Response> {
       }
       return Response.json({ photo: stored, existed: true });
     }
-    try {
-      await deleteObjects([body.key]);
-    } catch (err) {
-      console.error("[upload] could not delete the original of a refused photo", JSON.stringify(context), err);
-    }
+    // The refused original is left in storage on purpose: a request still
+    // processing this photo may be about to store its row, and a deleted
+    // original cannot be brought back. pnpm storage:audit lists leftovers.
     return reject(413, STORAGE_FULL, context);
   }
 
