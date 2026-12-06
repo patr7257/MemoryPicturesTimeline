@@ -38,13 +38,19 @@ export async function familyUsage(familyIds: readonly string[]): Promise<Map<str
   return out;
 }
 
-// null when the vacation has no home family (nothing to meter).
-export async function quotaFactsForTrip(tripId: string): Promise<QuotaFacts> {
-  const db = getDb();
-  const [trip] = await db.select({ familyId: trips.familyId }).from(trips).where(eq(trips.id, tripId));
-  if (!trip?.familyId) return null;
-  const [family] = await db.select({ plan: families.plan }).from(families).where(eq(families.id, trip.familyId));
-  if (!family) return null;
-  const usage = await familyUsage([trip.familyId]);
-  return { planId: family.plan, usedBytes: usage.get(trip.familyId)?.usedBytes ?? 0 };
+// null when there is no home family (nothing to meter). One query: the plan
+// and the bytes of every photo in the family's vacations.
+export async function quotaFactsForFamily(familyId: string | null): Promise<QuotaFacts> {
+  if (familyId === null) return null;
+  const [row] = await getDb()
+    .select({
+      plan: families.plan,
+      usedBytes: sql<string>`coalesce(sum(coalesce(${photos.bytes}, 0)), 0)`,
+    })
+    .from(families)
+    .leftJoin(trips, eq(trips.familyId, families.id))
+    .leftJoin(photos, eq(photos.tripId, trips.id))
+    .where(eq(families.id, familyId))
+    .groupBy(families.plan);
+  return row ? { planId: row.plan, usedBytes: Number(row.usedBytes) } : null;
 }

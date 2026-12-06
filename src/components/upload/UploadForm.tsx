@@ -270,6 +270,8 @@ export function UploadForm({
         throw new Error("original missing");
       }
       if (!finalizeRes.ok) {
+        // Refused for size: the original is gone, so a retry starts at presign.
+        if (status === 413) patchFile(index, { photoId: undefined, key: undefined });
         fromServer = await serverError(finalizeRes);
         throw new Error("finalize refused");
       }

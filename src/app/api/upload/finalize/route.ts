@@ -9,8 +9,8 @@ import { processOriginal } from "@/lib/images";
 import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
 import { deleteObjects, getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
-import { STORAGE_FULL, uploadAllowed } from "@/lib/quota";
-import { quotaFactsForTrip } from "@/lib/usage-queries";
+import { finalizeLimitStep, STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { quotaFactsForFamily } from "@/lib/usage-queries";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { fillTripLocations } from "@/lib/fill-locations";
 import { reverseGeocode } from "@/lib/geocode";
@@ -65,9 +65,8 @@ export async function POST(req: Request): Promise<Response> {
 
   // Idempotent: a retry after a half-completed finalize returns the row that
   // already exists (r2_key_original is UNIQUE).
-  const existing = await db.query.photos.findFirst({
-    where: eq(photos.r2KeyOriginal, body.key),
-  });
+  const findExisting = () => db.query.photos.findFirst({ where: eq(photos.r2KeyOriginal, body.key!) });
+  const existing = await findExisting();
   if (existing) {
     if (existing.tripId !== tripId || existing.uploaderId !== viewer.userId) {
       return reject(400, "Bad key", context);
@@ -84,7 +83,17 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   // Checked again here: presign cannot know what other uploads are in flight.
-  if (trip && !uploadAllowed(await quotaFactsForTrip(trip.id), original.length)) {
+  if (trip && !uploadAllowed(await quotaFactsForFamily(trip.familyId), original.length)) {
+    // A retry can pass the check above while the first request is still
+    // storing this photo. Look again before deleting anything.
+    const stored = await findExisting();
+    const step = finalizeLimitStep({ allowed: false, rowExists: Boolean(stored) });
+    if (step === "return-existing" && stored) {
+      if (stored.tripId !== tripId || stored.uploaderId !== viewer.userId) {
+        return reject(400, "Bad key", context);
+      }
+      return Response.json({ photo: stored, existed: true });
+    }
     try {
       await deleteObjects([body.key]);
     } catch (err) {

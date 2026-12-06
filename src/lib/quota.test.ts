@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GB } from "./plans";
-import { isOverLimit, STORAGE_FULL, uploadAllowed } from "./quota";
+import { finalizeLimitStep, isOverLimit, STORAGE_FULL, uploadAllowed } from "./quota";
 
 describe("uploadAllowed", () => {
   it("allows when there are no facts (unplaced vacation or sort later)", () => {
@@ -28,6 +28,18 @@ describe("isOverLimit", () => {
   });
   it("is never true without a limit", () => {
     expect(isOverLimit("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe("finalizeLimitStep", () => {
+  it("continues when the upload is allowed", () => {
+    expect(finalizeLimitStep({ allowed: true, rowExists: false })).toBe("continue");
+  });
+  it("returns the existing row, never deleting, when a concurrent request stored the photo", () => {
+    expect(finalizeLimitStep({ allowed: false, rowExists: true })).toBe("return-existing");
+  });
+  it("refuses and deletes the original only when no row exists", () => {
+    expect(finalizeLimitStep({ allowed: false, rowExists: false })).toBe("refuse-and-delete");
   });
 });
 

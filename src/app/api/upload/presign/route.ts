@@ -3,7 +3,7 @@ import { ACCEPTED_MIMES, MAX_UPLOAD_BYTES, originalKey } from "@/lib/keys";
 import { presignPut, r2Configured } from "@/lib/r2";
 import { STORAGE_FULL, uploadAllowed } from "@/lib/quota";
 import { parseUploadTarget } from "@/lib/upload-target";
-import { quotaFactsForTrip } from "@/lib/usage-queries";
+import { quotaFactsForFamily } from "@/lib/usage-queries";
 
 // Every refusal is logged: a rejected upload must leave a trace on the server.
 function reject(status: number, error: string, context: Record<string, unknown>): Response {
@@ -26,9 +26,17 @@ export async function POST(req: Request): Promise<Response> {
     tripId?: string;
     sortLater?: boolean;
   } | null;
-  const target = body ? parseUploadTarget(body) : null;
-  if (!body?.contentType || typeof body.size !== "number" || !target) {
+  if (!body?.contentType || typeof body.size !== "number" || !Number.isInteger(body.size) || body.size <= 0) {
     return reject(400, "Bad request", { user, contentType: body?.contentType ?? null, size: body?.size ?? null });
+  }
+  const target = parseUploadTarget(body);
+  if (!target) {
+    // An old tab left open during a deploy does not send the target yet.
+    return reject(400, "This page is out of date. Reload it and try again.", {
+      user,
+      contentType: body.contentType,
+      size: body.size,
+    });
   }
   const context = { user, contentType: body.contentType, size: body.size };
   if (body.contentType === "image/heic" || body.contentType === "image/heif") {
@@ -49,7 +57,7 @@ export async function POST(req: Request): Promise<Response> {
   if (target.kind === "trip") {
     const trip = await findVisibleTrip(viewer, target.tripId);
     if (!trip) return reject(404, "Trip not found", { ...context, trip: target.tripId });
-    if (!uploadAllowed(await quotaFactsForTrip(trip.id), body.size)) {
+    if (!uploadAllowed(await quotaFactsForFamily(trip.familyId), body.size)) {
       return reject(413, STORAGE_FULL, { ...context, trip: trip.id });
     }
   }
