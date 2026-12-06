@@ -23,6 +23,16 @@ export const metadata: Metadata = {
 };
 
 async function requestOrigin(): Promise<string> {
+  // The base URL Better Auth uses (src/lib/auth.ts); the request host only in
+  // local dev where it is unset.
+  const configured = process.env.BETTER_AUTH_URL;
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // fall through to the request host
+    }
+  }
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "memories.patrickrobel.dk";
   const proto =

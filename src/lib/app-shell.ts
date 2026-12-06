@@ -23,16 +23,41 @@ export function isAppShell(win: ShellWindow | undefined): boolean {
 // Only a same-site path: one leading "/", no second "/" or backslash, no
 // control characters, spaces or backslashes anywhere (browsers fold those into
 // an authority). Anything else becomes the default landing page.
+function isSafePath(path: string): boolean {
+  return path.startsWith("/") && !path.startsWith("//") && !/[\\\x00-\x20\x7f]/.test(path);
+}
+
 function safeCallback(callbackURL: string | null): string {
-  if (
-    callbackURL !== null &&
-    callbackURL.startsWith("/") &&
-    !callbackURL.startsWith("//") &&
-    !/[\\\x00-\x20\x7f]/.test(callbackURL)
-  ) {
-    return callbackURL;
+  if (callbackURL === null || !isSafePath(callbackURL)) return DEFAULT_CALLBACK;
+  // Better Auth decodes callbackURL once more on verify, so the decoded form
+  // must be a safe path too ("/%2F%2Fevil.example" decodes to "//evil.example").
+  try {
+    if (!isSafePath(decodeURIComponent(callbackURL))) return DEFAULT_CALLBACK;
+  } catch {
+    return DEFAULT_CALLBACK;
   }
-  return DEFAULT_CALLBACK;
+  return callbackURL;
+}
+
+// True for iPhone, iPad and iPod browsers, including iPadOS asking for the
+// desktop site ("Macintosh" with a touch screen). Only there is the app offered.
+export function isIosBrowser(ua: string, maxTouchPoints: number): boolean {
+  if (/iPhone|iPad|iPod/.test(ua)) return true;
+  return /Macintosh/.test(ua) && maxTouchPoints > 1;
+}
+
+// Whether the shell should act on an opened app link. A link must never replace
+// an existing session, and one URL is handled once per app session (a launch
+// URL keeps being returned by iOS, a token works once). "source" is kept for
+// the caller's logging and future rules: both sources follow the same rule.
+export function shouldHandleAppLink(input: {
+  url: string;
+  handled: readonly string[];
+  signedIn: boolean;
+  source: "launch" | "open";
+}): boolean {
+  if (input.url === "" || input.signedIn) return false;
+  return !input.handled.includes(input.url);
 }
 
 export function appLinkTarget(
