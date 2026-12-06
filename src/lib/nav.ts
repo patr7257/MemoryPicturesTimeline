@@ -8,6 +8,7 @@ export type NavSection =
   | "map"
   | "countries"
   | "family"
+  | "admin"
   | "settings"
   | "account";
 
@@ -20,6 +21,7 @@ export type NavTab = {
     | "/map"
     | "/countries"
     | "/family"
+    | "/admin"
     | "/settings";
   label: string;
   // Rendered as an icon with an accessible name only, at every width.
@@ -37,6 +39,16 @@ export const NAV_TABS: readonly NavTab[] = [
   { key: "settings", href: "/settings", label: "Settings", iconOnly: true },
 ];
 
+// Super admins only, desktop bar only (never the phone tab bar).
+export const ADMIN_TAB: NavTab = { key: "admin", href: "/admin", label: "Admin" };
+
+// The desktop tabs for a role: the admin tab sits before Settings.
+export function desktopTabs(role: string): readonly NavTab[] {
+  if (role !== "super_admin") return NAV_TABS;
+  const i = NAV_TABS.findIndex((t) => t.key === "settings");
+  return [...NAV_TABS.slice(0, i), ADMIN_TAB, ...NAV_TABS.slice(i)];
+}
+
 const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["timeline", "timeline"],
   ["slideshow", "timeline"],
@@ -48,6 +60,7 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["family", "family"],
   ["people", "family"],
   ["members", "family"],
+  ["admin", "admin"],
   ["settings", "settings"],
   ["notifications", "settings"],
   ["account", "account"],
