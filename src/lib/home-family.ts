@@ -1,0 +1,54 @@
+import type { Viewer } from "./access-policy";
+import { isSuperAdmin } from "./access-policy";
+import { MAX_FAMILY_PEOPLE } from "./plans";
+
+// Super admin: any family. Member: only a family in viewer.familyIds.
+export function canPickHomeFamily(v: Viewer, familyId: string): boolean {
+  return isSuperAdmin(v) || v.familyIds.includes(familyId);
+}
+
+export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
+export const NOT_YOUR_FAMILY = "Pick one of your own families";
+
+export type HomeFamilyPlan = {
+  place: { tripId: string; familyId: string }[];
+  unclear: {
+    tripId: string;
+    reason: "no people" | "no shared family" | "several shared families";
+  }[];
+};
+
+// Backfill planner. A vacation whose tagged people all share exactly one family goes there.
+export function planHomeFamilies(
+  trips: { tripId: string; personIds: string[] }[],
+  familiesByPerson: Map<string, string[]>,
+): HomeFamilyPlan {
+  const plan: HomeFamilyPlan = { place: [], unclear: [] };
+  for (const trip of trips) {
+    if (trip.personIds.length === 0) {
+      plan.unclear.push({ tripId: trip.tripId, reason: "no people" });
+      continue;
+    }
+    let shared: Set<string> | undefined;
+    for (const personId of trip.personIds) {
+      const mine = new Set(familiesByPerson.get(personId) ?? []);
+      shared = shared === undefined ? mine : new Set([...shared].filter((f) => mine.has(f)));
+    }
+    const ids = [...(shared ?? new Set<string>())];
+    if (ids.length === 0) plan.unclear.push({ tripId: trip.tripId, reason: "no shared family" });
+    else if (ids.length > 1) plan.unclear.push({ tripId: trip.tripId, reason: "several shared families" });
+    else plan.place.push({ tripId: trip.tripId, familyId: ids[0] });
+  }
+  return plan;
+}
+
+// Adding is refused when it would exceed the cap; a family already above it may only shrink or stay.
+export function familyChangeAllowed(
+  currentIds: readonly string[],
+  nextIds: readonly string[],
+  max: number = MAX_FAMILY_PEOPLE,
+): boolean {
+  if (nextIds.length <= max) return true;
+  const current = new Set(currentIds);
+  return nextIds.every((id) => current.has(id));
+}
