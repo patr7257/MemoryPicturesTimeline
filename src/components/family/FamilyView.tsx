@@ -1,3 +1,4 @@
+import { FamilyStorage, type StorageInfo } from "@/components/family/FamilyStorage";
 import { PersonDot } from "@/components/family/PersonDot";
 import type { FamilyWithMembers, PersonChoice } from "@/lib/family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
@@ -8,10 +9,12 @@ export function FamilyView({
   families,
   people,
   hasPerson,
+  storage,
 }: {
   families: FamilyWithMembers[];
   people: PersonChoice[];
   hasPerson: boolean;
+  storage: Record<string, StorageInfo>;
 }) {
   const colors = resolvePersonColors(people);
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -46,6 +49,9 @@ export function FamilyView({
                   );
                 })}
               </ul>
+              <div className="mt-2">
+                <FamilyStorage info={storage[f.id]} />
+              </div>
             </section>
           ))}
         </div>

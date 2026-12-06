@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { createFamily, deleteFamily, renameFamily, setFamilyPeople } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
+import { FamilyStorage, type StorageInfo } from "@/components/family/FamilyStorage";
 import { PersonDot } from "@/components/family/PersonDot";
 import {
   AlertDialog,
@@ -34,10 +35,12 @@ function sameSet(a: readonly string[], b: readonly string[]) {
 function FamilyCard({
   family,
   people,
+  storage,
   onDelete,
 }: {
   family: FamilyWithMembers;
   people: AdminPerson[];
+  storage: StorageInfo | undefined;
   onDelete: (f: FamilyWithMembers) => void;
 }) {
   const [pending, startTransition] = useTransition();
@@ -118,6 +121,7 @@ function FamilyCard({
           </Button>
         </div>
       )}
+      <FamilyStorage info={storage} />
       <FamilyChecks
         legend={`People in ${family.name}`}
         options={people}
@@ -143,10 +147,12 @@ export function FamiliesTab({
   families,
   people,
   colors,
+  storage,
 }: {
   families: FamilyWithMembers[];
   people: AdminPerson[];
   colors: Record<string, string>;
+  storage: Record<string, StorageInfo>;
 }) {
   const [pending, startTransition] = useTransition();
   const [newName, setNewName] = useState("");
@@ -205,6 +211,7 @@ export function FamiliesTab({
               key={`${f.id}:${f.name}:${f.memberIds.join(",")}`}
               family={f}
               people={people}
+              storage={storage[f.id]}
               onDelete={setDeleting}
             />
           ))}
