@@ -1,6 +1,7 @@
 // Browser-side push plumbing (no React). Subscribing is per device; the server
 // upserts by endpoint. Permission is only ever requested from enablePush(),
 // which must be called from a click handler.
+import { isAppShell } from "../app-shell";
 import { pushSupport, urlBase64ToBytes, type PushSupport } from "./client-decisions";
 
 export function currentSupport(): PushSupport {
@@ -66,6 +67,7 @@ export function reconcile(): Promise<PushState> {
 }
 
 async function doReconcile(): Promise<PushState> {
+  if (isAppShell(window as never)) return "off"; // the shell registers no service worker
   if (currentSupport() !== "supported") return "off";
   if (Notification.permission === "denied") return "denied";
   if (Notification.permission !== "granted") return "off";

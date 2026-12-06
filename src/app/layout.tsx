@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Caveat, Nunito } from "next/font/google";
 import { Toaster } from "sonner";
 
+import { AppLinkListener } from "@/components/auth/AppLinkListener";
 import { PushBridge } from "@/components/push/PushBridge";
 
 import "./globals.css";
@@ -49,6 +50,7 @@ export default function RootLayout({
       <body className="min-h-dvh font-sans antialiased">
         {children}
         <PushBridge />
+        <AppLinkListener />
         <Toaster position="top-center" richColors />
       </body>
     </html>

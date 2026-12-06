@@ -1,0 +1,98 @@
+// The iPhone shell (a Capacitor app whose webview loads this site) and the
+// sign-in mail bridge. Pure helpers, no window access at import time.
+//
+// Better Auth's magic link plugin (better-auth/plugins/magic-link) mails
+// <origin><basePath>/magic-link/verify?token=..&callbackURL=..; opening that URL
+// is what consumes the token (GET, single use). The mail therefore points at
+// /app/link instead, a page that does not consume anything, and the verify URL
+// is only visited from there.
+
+export const APP_LINK_PATH = "/app/link";
+export const APP_SCHEME = "memories";
+// Better Auth default basePath ("/api/auth", not overridden in src/lib/auth.ts)
+// plus the plugin's "/magic-link/verify" route.
+export const VERIFY_PATH = "/api/auth/magic-link/verify";
+const DEFAULT_CALLBACK = "/timeline";
+
+type ShellWindow = { Capacitor?: { isNativePlatform?: () => boolean } };
+
+export function isAppShell(win: ShellWindow | undefined): boolean {
+  return win?.Capacitor?.isNativePlatform?.() === true;
+}
+
+// Only a same-site path: one leading "/", no second "/" or backslash, no
+// control characters, spaces or backslashes anywhere (browsers fold those into
+// an authority). Anything else becomes the default landing page.
+function safeCallback(callbackURL: string | null): string {
+  if (
+    callbackURL !== null &&
+    callbackURL.startsWith("/") &&
+    !callbackURL.startsWith("//") &&
+    !/[\\\x00-\x20\x7f]/.test(callbackURL)
+  ) {
+    return callbackURL;
+  }
+  return DEFAULT_CALLBACK;
+}
+
+export function appLinkTarget(
+  token: string | null,
+  callbackURL: string | null,
+  origin: string,
+): { verifyUrl: string; schemeUrl: string } | null {
+  if (token === null || token === "") return null;
+  const verify = new URL(VERIFY_PATH, origin);
+  verify.searchParams.set("token", token);
+  verify.searchParams.set("callbackURL", safeCallback(callbackURL));
+  const scheme = new URLSearchParams();
+  scheme.set("token", token);
+  scheme.set("callbackURL", safeCallback(callbackURL));
+  return {
+    verifyUrl: verify.toString(),
+    schemeUrl: `${APP_SCHEME}://app/link?${scheme.toString()}`,
+  };
+}
+
+// The link to mail for the verify URL Better Auth built. Same origin, only the
+// token and callbackURL carried over. Unchanged when there is no token.
+export function mailedLinkFromVerifyUrl(verifyUrl: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(verifyUrl);
+  } catch {
+    return verifyUrl;
+  }
+  const token = parsed.searchParams.get("token");
+  if (token === null || token === "") return verifyUrl;
+  const link = new URL(APP_LINK_PATH, parsed.origin);
+  link.searchParams.set("token", token);
+  const callbackURL = parsed.searchParams.get("callbackURL");
+  if (callbackURL !== null) link.searchParams.set("callbackURL", callbackURL);
+  return link.toString();
+}
+
+// What an opened app URL (universal link on this origin, or memories://app/link)
+// means: the verify URL to load, or null for any other URL.
+export function verifyUrlFromOpenedUrl(opened: string, origin: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(opened);
+  } catch {
+    return null;
+  }
+  const isUniversal =
+    parsed.origin === new URL(origin).origin &&
+    (parsed.pathname === APP_LINK_PATH || parsed.pathname === `${APP_LINK_PATH}/`);
+  const isScheme =
+    parsed.protocol === `${APP_SCHEME}:` &&
+    parsed.host === "app" &&
+    (parsed.pathname === "/link" || parsed.pathname === "/link/");
+  if (!isUniversal && !isScheme) return null;
+  return (
+    appLinkTarget(
+      parsed.searchParams.get("token"),
+      parsed.searchParams.get("callbackURL"),
+      origin,
+    )?.verifyUrl ?? null
+  );
+}
