@@ -12,6 +12,9 @@
 #   - Every run only reads the signing repository (readonly). The one allowed writing run is the
 #     first one: set the repository variable MATCH_READONLY to "false" so match can create the
 #     Memories App Store profile (it reuses the existing certificate), then delete the variable.
+#   - This repository's deploy key on the signing repository is READ-ONLY. For the single run that
+#     creates the Memories profile a temporary write key is installed and removed afterwards, so
+#     match can only write when both the key and MATCH_READONLY=false allow it.
 # The Team ID comes from APPLE_TEAM_ID and is never written into this repository.
 #
 # VERIFY WHEN RUN: every fastlane option below (setup_ci, app_store_connect_api_key, match,
@@ -39,6 +42,8 @@ platform :ios do
   desc "Sign the app for the App Store and upload it to TestFlight"
   lane :beta do
     build_number = ENV.fetch("BUILD_NUMBER")
+    # This must equal the version of the App Store Connect record the build attaches to (1.0.0 for a
+    # new record that starts at 1.0), or the upload is refused.
     version = JSON.parse(File.read(File.expand_path("../package.json", __dir__)))["version"]
 
     # Read before setup_ci: setup_ci sets MATCH_READONLY to true itself ("Enabling match readonly

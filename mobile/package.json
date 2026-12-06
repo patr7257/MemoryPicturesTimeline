@@ -1,7 +1,7 @@
 {
   "name": "memories-mobile",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "scripts": {
     "sync": "cap sync ios"
   },

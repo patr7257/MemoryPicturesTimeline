@@ -11,8 +11,10 @@ import {
 	buildToken,
 	CAPABILITIES,
 	maskEmail,
+	maskText,
 	parseTester,
 	planBundle,
+	runTesters,
 	syncTesters,
 } from "./ios-setup.mjs";
 
@@ -179,58 +181,155 @@ test("an address is masked to its first letters", () => {
 	assert.equal(maskEmail("a@b.dk"), "a***@b***.dk");
 });
 
-function fakeTestFlight({ app = { id: "A1" }, group = null, members = [] } = {}) {
-	const state = { group, members: [...members] };
-	const calls = [];
-	return {
-		calls,
-		findApp: async () => app,
-		findGroup: async () => state.group,
-		createGroup: async () => {
-			calls.push("create-group");
-			state.group = { id: "G1" };
-			return state.group;
-		},
-		hasTester: async (_group, email) =>
-			state.members.some((m) => m.toLowerCase() === email.toLowerCase()),
-		addTester: async (_group, tester) => {
-			calls.push("add-tester");
-			state.members.push(tester.email);
-		},
-	};
-}
-
 const TESTER = {
 	email: "someone@example.com",
 	firstName: "Some",
 	lastName: "One",
 };
 
-test("testers: creates the group and adds the tester, and never logs the full address", async () => {
-	const store = fakeTestFlight();
+/**
+ * A fake App Store Connect behind fetch for the testers phase. `testers` are the team's existing
+ * beta testers, `members` the ids already in the group. Every call is recorded as "METHOD route".
+ */
+function fakeFetch({ testers = [], members = [], group = true, failAddWith } = {}) {
+	const calls = [];
+	const state = { testers: [...testers], members: [...members], group };
+	const json = (status, body) =>
+		new Response(body === undefined ? null : JSON.stringify(body), { status });
+	const impl = async (url, init) => {
+		const u = new URL(url);
+		const method = init.method;
+		calls.push(`${method} ${u.pathname}`);
+		const body = init.body ? JSON.parse(init.body) : undefined;
+		if (method === "GET" && u.pathname === "/v1/apps") {
+			return json(200, {
+				data: [{ id: "A1", attributes: { bundleId: BUNDLE_ID } }],
+			});
+		}
+		if (method === "GET" && u.pathname === "/v1/apps/A1/betaGroups") {
+			return json(200, {
+				data: state.group ? [{ id: "G1", attributes: { name: "Patrick" } }] : [],
+			});
+		}
+		if (method === "POST" && u.pathname === "/v1/betaGroups") {
+			state.group = true;
+			return json(201, { data: { id: "G1" } });
+		}
+		if (method === "GET" && u.pathname === "/v1/betaTesters") {
+			const email = u.searchParams.get("filter[email]");
+			return json(200, {
+				data: state.testers.filter((t) => t.attributes.email === email),
+			});
+		}
+		if (method === "GET" && u.pathname === "/v1/betaGroups/G1/betaTesters") {
+			return json(200, { data: state.members.map((id) => ({ id })) });
+		}
+		if (
+			method === "POST" &&
+			u.pathname === "/v1/betaGroups/G1/relationships/betaTesters"
+		) {
+			if (failAddWith) return json(failAddWith.status, failAddWith.body);
+			state.members.push(body.data[0].id);
+			return json(204);
+		}
+		if (method === "POST" && u.pathname === "/v1/betaTesters") {
+			state.testers.push({ id: "T-new", attributes: body.data.attributes });
+			return json(201, { data: { id: "T-new" } });
+		}
+		throw new Error(`unexpected call ${method} ${u.pathname}`);
+	};
+	return { impl, calls, state };
+}
+
+const runWith = (fake) => {
 	const lines = [];
-	await syncTesters({ ...store, tester: TESTER, log: (l) => lines.push(l) });
-	assert.deepEqual(store.calls, ["create-group", "add-tester"]);
-	for (const line of lines) {
-		assert.ok(!line.includes(TESTER.email), `address printed in: ${line}`);
-	}
-	assert.match(lines.at(-1), /^DONE\./);
+	return {
+		lines,
+		done: runTesters({
+			token: "t",
+			tester: TESTER,
+			fetchImpl: fake.impl,
+			log: (l) => lines.push(l),
+		}),
+	};
+};
+
+test("testers: an existing team tester is found and added to the group, not created", async () => {
+	const fake = fakeFetch({
+		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
+	});
+	const run = runWith(fake);
+	await run.done;
+	assert.ok(fake.calls.includes("POST /v1/betaGroups/G1/relationships/betaTesters"));
+	assert.ok(!fake.calls.includes("POST /v1/betaTesters"));
+	assert.deepEqual(fake.state.members, ["T1"]);
+	assert.match(run.lines.at(-1), /^DONE\./);
+	for (const line of run.lines) assert.ok(!line.includes(TESTER.email), line);
 });
 
-test("testers: a second run changes nothing", async () => {
-	const store = fakeTestFlight({
-		group: { id: "G1" },
-		members: ["SOMEONE@example.com"],
+test("testers: a tester already in the group (409) counts as success", async () => {
+	const fake = fakeFetch({
+		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
+		members: ["T1"],
+		failAddWith: { status: 409, body: { errors: [{ code: "ENTITY_ERROR", detail: "already there" }] } },
 	});
-	await syncTesters({ ...store, tester: TESTER, log: () => {} });
-	assert.deepEqual(store.calls, []);
+	const run = runWith(fake);
+	await run.done;
+	assert.ok(!fake.calls.includes("POST /v1/betaTesters"));
+	assert.match(run.lines.join("\n"), /already in Patrick/);
+	assert.match(run.lines.at(-1), /^DONE\./);
+});
+
+test("testers: a 409 when the tester is not in the group is still an error", async () => {
+	const fake = fakeFetch({
+		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
+		failAddWith: { status: 409, body: { errors: [{ code: "X", detail: "other conflict" }] } },
+	});
+	await assert.rejects(runWith(fake).done, /answered 409/);
+});
+
+test("testers: an unknown tester is created in the group, and the group when missing", async () => {
+	const fake = fakeFetch({ group: false });
+	const run = runWith(fake);
+	await run.done;
+	assert.ok(fake.calls.includes("POST /v1/betaGroups"));
+	assert.ok(fake.calls.includes("POST /v1/betaTesters"));
+	assert.ok(!fake.calls.some((c) => c.includes("/relationships/")));
+	assert.equal(fake.state.testers.at(-1).attributes.email, TESTER.email);
+	for (const line of run.lines) assert.ok(!line.includes(TESTER.email), line);
+});
+
+test("testers: an Apple error containing the address comes out masked, with no query string", async () => {
+	const fake = fakeFetch({
+		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
+		failAddWith: {
+			status: 400,
+			body: { errors: [{ code: "BAD", detail: `Tester ${TESTER.email} cannot be added` }] },
+		},
+	});
+	await assert.rejects(runWith(fake).done, (error) => {
+		assert.ok(!error.message.includes(TESTER.email));
+		assert.ok(!error.message.includes("?"));
+		assert.match(error.message, /s\*\*\*@e\*\*\*\.com cannot be added/);
+		return true;
+	});
 });
 
 test("testers: a missing app record is an error, not a silent pass", async () => {
-	const store = fakeTestFlight({ app: null });
 	await assert.rejects(
-		syncTesters({ ...store, tester: TESTER, log: () => {} }),
+		syncTesters({
+			tester: TESTER,
+			findApp: async () => null,
+			log: () => {},
+		}),
 		/no app record for dk\.patrickrobel\.memories/,
+	);
+});
+
+test("maskText hides every occurrence, case-insensitively", () => {
+	assert.equal(
+		maskText("a Someone@Example.com b someone@example.com", "someone@example.com"),
+		"a s***@e***.com b s***@e***.com",
 	);
 });
 

@@ -84,8 +84,8 @@ export function maskEmail(email) {
 	return `${local.slice(0, 1)}***@${host.slice(0, 1)}***${tld}`;
 }
 
-async function api(token, method, route, body) {
-	const response = await fetch(`${API}${route}`, {
+async function api(token, method, route, body, fetchImpl = fetch) {
+	const response = await fetchImpl(`${API}${route}`, {
 		method,
 		headers: {
 			Authorization: `Bearer ${token}`,
@@ -103,9 +103,11 @@ async function api(token, method, route, body) {
 				.map((e) => `${e.code}: ${e.detail ?? e.title}`)
 				.join("; ");
 		} catch {}
-		throw new Error(
+		const error = new Error(
 			`${method} ${route.split("?")[0]} answered ${response.status}: ${detail}`,
 		);
+		error.status = response.status;
+		throw error;
 	}
 	return text ? JSON.parse(text) : {};
 }
@@ -244,18 +246,28 @@ async function bundlePhase() {
 	if (!result.ok) process.exit(1);
 }
 
+/** Text with every occurrence of the address replaced by its masked form. */
+export function maskText(text, email) {
+	const escaped = String(email).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+	return String(text).replace(new RegExp(escaped, "gi"), maskEmail(email));
+}
+
 /**
- * Makes sure the internal group exists with access to every build and holds the tester. The App Store
- * Connect calls come in as `findApp`, `findGroup(app)`, `createGroup(app)`, `hasTester(group, email)`
- * and `addTester(group, tester)`. Idempotent. The address only ever reaches `log` masked.
+ * Makes sure the internal group exists with access to every build and holds the tester. The tester
+ * very likely exists team-wide already (a person who tests another app), so it is looked up first and
+ * only added to the group; it is created only when not found. The App Store Connect calls come in as
+ * `findApp`, `findGroup(app)`, `createGroup(app)`, `findTester(email)` (the tester or null),
+ * `addToGroup(group, tester)` (answers "added" or "already") and `createInGroup(group, tester)`.
+ * Idempotent. The address only ever reaches `log` masked.
  */
 export async function syncTesters({
 	tester,
 	findApp,
 	findGroup,
 	createGroup,
-	hasTester,
-	addTester,
+	findTester,
+	addToGroup,
+	createInGroup,
 	log,
 }) {
 	const app = await findApp();
@@ -265,11 +277,110 @@ export async function syncTesters({
 		group = await createGroup(app);
 		log(`Created internal group ${INTERNAL_GROUP}.`);
 	}
-	if (!(await hasTester(group, tester.email))) {
-		await addTester(group, tester);
-		log(`Added ${maskEmail(tester.email)} to ${INTERNAL_GROUP}.`);
+	const existing = await findTester(tester.email);
+	if (existing) {
+		const outcome = await addToGroup(group, existing);
+		log(
+			outcome === "already"
+				? `${maskEmail(tester.email)} is already in ${INTERNAL_GROUP}.`
+				: `Added the existing tester ${maskEmail(tester.email)} to ${INTERNAL_GROUP}.`,
+		);
+	} else {
+		await createInGroup(group, tester);
+		log(`Created tester ${maskEmail(tester.email)} in ${INTERNAL_GROUP}.`);
 	}
 	log(`DONE. Internal group ${INTERNAL_GROUP} has the tester.`);
+}
+
+/**
+ * The testers phase against the real API, with `fetchImpl` injectable for tests. Every error that
+ * leaves it has the address masked, and the API helper never puts a query string in a message.
+ * VERIFY WHEN RUN: the endpoint shapes (GET /v1/betaTesters?filter[email]=, POST
+ * /v1/betaGroups/{id}/relationships/betaTesters, POST /v1/betaTesters) are from Apple's API naming
+ * and the template's calls, not yet seen answering for this account.
+ */
+export async function runTesters({ token, tester, fetchImpl = fetch, log }) {
+	const call = (method, route, body) => api(token, method, route, body, fetchImpl);
+	try {
+		await syncTesters({
+			tester,
+			findApp: async () => {
+				const apps = await call(
+					"GET",
+					`/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE_ID)}`,
+				);
+				return (
+					(apps.data ?? []).find((a) => a.attributes?.bundleId === BUNDLE_ID) ??
+					null
+				);
+			},
+			findGroup: async (app) => {
+				const groups = await call("GET", `/v1/apps/${app.id}/betaGroups?limit=200`);
+				return (
+					(groups.data ?? []).find(
+						(g) => g.attributes?.name === INTERNAL_GROUP,
+					) ?? null
+				);
+			},
+			createGroup: async (app) => {
+				const created = await call("POST", "/v1/betaGroups", {
+					data: {
+						type: "betaGroups",
+						attributes: {
+							name: INTERNAL_GROUP,
+							isInternalGroup: true,
+							hasAccessToAllBuilds: true,
+						},
+						relationships: { app: { data: { type: "apps", id: app.id } } },
+					},
+				});
+				return created.data;
+			},
+			findTester: async (email) => {
+				const found = await call(
+					"GET",
+					`/v1/betaTesters?filter[email]=${encodeURIComponent(email)}&limit=200`,
+				);
+				return (
+					(found.data ?? []).find(
+						(t) => t.attributes?.email?.toLowerCase() === email.toLowerCase(),
+					) ?? null
+				);
+			},
+			addToGroup: async (group, existing) => {
+				try {
+					await call("POST", `/v1/betaGroups/${group.id}/relationships/betaTesters`, {
+						data: [{ type: "betaTesters", id: existing.id }],
+					});
+					return "added";
+				} catch (error) {
+					if (error.status !== 409) throw error;
+					// A conflict: already a member counts as success, anything else is an error.
+					const members = await call(
+						"GET",
+						`/v1/betaGroups/${group.id}/betaTesters?limit=200`,
+					);
+					if ((members.data ?? []).some((t) => t.id === existing.id)) {
+						return "already";
+					}
+					throw error;
+				}
+			},
+			createInGroup: (group, member) =>
+				call("POST", "/v1/betaTesters", {
+					data: {
+						type: "betaTesters",
+						attributes: member,
+						relationships: {
+							betaGroups: { data: [{ type: "betaGroups", id: group.id }] },
+						},
+					},
+				}),
+			log,
+		});
+	} catch (error) {
+		throw new Error(maskText(error.message, tester.email));
+	}
 }
 
 async function testersPhase() {
@@ -281,67 +392,7 @@ async function testersPhase() {
 		);
 		process.exit(1);
 	}
-	await syncTesters({
-		tester,
-		findApp: async () => {
-			const apps = await api(
-				token,
-				"GET",
-				`/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE_ID)}`,
-			);
-			return (
-				(apps.data ?? []).find((a) => a.attributes?.bundleId === BUNDLE_ID) ??
-				null
-			);
-		},
-		findGroup: async (app) => {
-			const groups = await api(
-				token,
-				"GET",
-				`/v1/apps/${app.id}/betaGroups?limit=200`,
-			);
-			return (
-				(groups.data ?? []).find(
-					(g) => g.attributes?.name === INTERNAL_GROUP,
-				) ?? null
-			);
-		},
-		createGroup: async (app) => {
-			const created = await api(token, "POST", "/v1/betaGroups", {
-				data: {
-					type: "betaGroups",
-					attributes: {
-						name: INTERNAL_GROUP,
-						isInternalGroup: true,
-						hasAccessToAllBuilds: true,
-					},
-					relationships: { app: { data: { type: "apps", id: app.id } } },
-				},
-			});
-			return created.data;
-		},
-		hasTester: async (group, email) => {
-			const members = await api(
-				token,
-				"GET",
-				`/v1/betaGroups/${group.id}/betaTesters?limit=200`,
-			);
-			return (members.data ?? []).some(
-				(t) => t.attributes?.email?.toLowerCase() === email.toLowerCase(),
-			);
-		},
-		addTester: (group, member) =>
-			api(token, "POST", "/v1/betaTesters", {
-				data: {
-					type: "betaTesters",
-					attributes: member,
-					relationships: {
-						betaGroups: { data: [{ type: "betaGroups", id: group.id }] },
-					},
-				},
-			}),
-		log: (line) => console.log(line),
-	});
+	await runTesters({ token, tester, log: (line) => console.log(line) });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {

@@ -18,6 +18,11 @@ name: ios
 # mobile/ios/.gitignore, see mobile/ios-gitignore.txt). It stops before signing. From then on the
 # committed project is the only source and that step is skipped.
 #
+# Signing repository access: this repository's deploy key on patr7257/endomonday-signing is
+# READ-ONLY. For the single run that creates the Memories profile, a temporary write key is
+# installed and removed afterwards, so match can only write when both the key and the repository
+# variable MATCH_READONLY=false allow it.
+#
 # VERIFY WHEN RUN: the action versions (checkout v5, pnpm/action-setup v4, setup-node v5,
 # upload-artifact v4), the runner image and the Xcode selection are carried over from EndoMonday's
 # workflow without being checked today.
@@ -131,11 +136,14 @@ jobs:
           perl -0pi -e 's/^(\t+)(PRODUCT_BUNDLE_IDENTIFIER = [^;]+;\n)/$1$2$1CODE_SIGN_ENTITLEMENTS = App\/App.entitlements;\n/mg' ios/App/App.xcodeproj/project.pbxproj
           N=$(grep -c "CODE_SIGN_ENTITLEMENTS = App/App.entitlements;" ios/App/App.xcodeproj/project.pbxproj || true)
           if [ "$N" != "2" ]; then echo "FAILED: wired the entitlements into $N build configurations, expected 2"; exit 1; fi
+          # Minimum iOS version, the template's value. VERIFY WHEN RUN: carried over from EndoMonday.
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 17.0;/g' ios/App/App.xcodeproj/project.pbxproj
           # The 1024 px icon must be opaque (no alpha), or the upload is rejected.
-          if sips -g hasAlpha resources/icon-1024.png | grep -q "hasAlpha: yes"; then
-            echo "FAILED: resources/icon-1024.png has an alpha channel"
-            exit 1
-          fi
+          ALPHA=$(sips -g hasAlpha resources/icon-1024.png)
+          case "$ALPHA" in
+            *"hasAlpha: no"*) ;;
+            *) echo "FAILED: resources/icon-1024.png is not confirmed opaque (sips said: $ALPHA)"; exit 1 ;;
+          esac
           ICONSET=ios/App/App/Assets.xcassets/AppIcon.appiconset
           if [ ! -d "$ICONSET" ]; then echo "FAILED: no $ICONSET in the generated project"; ls ios/App/App/Assets.xcassets; exit 1; fi
           cp resources/icon-1024.png "$ICONSET/AppIcon-512@2x.png"
@@ -160,14 +168,41 @@ jobs:
 
       - name: Decide whether this run signs and uploads
         run: |
-          if [ "$GENERATED" = "true" ] || [ "$ACTOR" = "dependabot[bot]" ] || [ "$FORK" = "true" ]; then
-            echo "SIGNED=false" >> "$GITHUB_ENV"
+          # Secrets are used only for a workflow_dispatch run, or a pull request from this same
+          # repository whose author is not Dependabot. A label added by a human to a Dependabot
+          # pull request must not unlock them.
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            SECRETS_OK=true
+          elif [ "$EVENT" = "pull_request" ] && [ "$HEAD_REPO" = "$THIS_REPO" ] && [ "$AUTHOR" != "dependabot[bot]" ]; then
+            SECRETS_OK=true
           else
+            SECRETS_OK=false
+          fi
+          echo "SECRETS_OK=$SECRETS_OK" >> "$GITHUB_ENV"
+          # A freshly generated project is never signed.
+          if [ "$SECRETS_OK" = "true" ] && [ "$GENERATED" != "true" ]; then
             echo "SIGNED=true" >> "$GITHUB_ENV"
+          else
+            echo "SIGNED=false" >> "$GITHUB_ENV"
           fi
         env:
-          ACTOR: ${{ github.actor }}
-          FORK: ${{ github.event.pull_request.head.repo.fork }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+
+      - name: Register the bundle id
+        # Runs in the generation run too, so the app record can be created in App Store Connect before
+        # the first signed run (its Bundle ID list is empty until the id is registered). It only adds,
+        # and it skips cleanly when dk.patrickrobel.memories and Associated Domains exist.
+        if: env.SECRETS_OK == 'true'
+        env:
+          IOS_SETUP_PHASE: bundle
+          IOS_SETUP_YES: "1"
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node scripts/ios-setup.mjs < /dev/null
 
       - name: Build unsigned (a freshly generated project, a Dependabot or a fork pull request)
         if: env.SIGNED != 'true'
@@ -176,18 +211,6 @@ jobs:
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
-
-      - name: Register the bundle id
-        # Idempotent: skips cleanly when dk.patrickrobel.memories and Associated Domains exist.
-        # fastlane match cannot make a profile before the bundle id is registered.
-        if: env.SIGNED == 'true'
-        env:
-          IOS_SETUP_PHASE: bundle
-          IOS_SETUP_YES: "1"
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: node scripts/ios-setup.mjs < /dev/null
 
       - name: Deploy key for the signing repository
         if: env.SIGNED == 'true'
@@ -209,8 +232,9 @@ jobs:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
           # Readonly unless the repository variable MATCH_READONLY is "false". Set it for the first
-          # run only, so match can create the Memories profile in the shared signing repository, then
-          # delete it. The Fastfile never forces a renewal.
+          # SIGNED run only (the generation run does not sign), so match can create the Memories
+          # profile in the shared signing repository, then delete it. The Fastfile never forces a
+          # renewal, and the deploy key must also allow writing (see the header).
           MATCH_READONLY: ${{ vars.MATCH_READONLY || 'true' }}
           BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
           FASTLANE_SKIP_UPDATE_CHECK: "1"
@@ -251,4 +275,10 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: node scripts/ios-setup.mjs < /dev/null
+        run: |
+          # The upload has already succeeded: a missing secret skips this step, it never fails the run.
+          if [ -z "$TESTFLIGHT_TESTER" ]; then
+            echo "::notice::TESTFLIGHT_TESTER is not set: the internal group and tester were skipped"
+            exit 0
+          fi
+          node scripts/ios-setup.mjs < /dev/null
