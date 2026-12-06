@@ -1,4 +1,9 @@
 // Plan config for family storage limits. Pure data, no database access.
+// Holds the prices: client components must not import this file.
+import { GB } from "./format-bytes";
+
+export { MAX_FAMILY_PEOPLE } from "./family-cap";
+export { formatBytes, GB } from "./format-bytes";
 
 export type PlanId = "free" | "plus" | "max" | "founder";
 
@@ -11,8 +16,6 @@ export type Plan = {
   yearlyDkk: number | null;
   forSale: boolean;
 };
-
-export const GB = 1024 ** 3;
 
 export const PLANS: Record<PlanId, Plan> = {
   free: { id: "free", name: "Free", storageBytes: 2 * GB, monthlyDkk: 0, yearlyDkk: null, forSale: true },
@@ -27,8 +30,6 @@ export const PLANS_FOR_SALE: readonly Plan[] = [PLANS.free, PLANS.plus, PLANS.ma
 export const PLANS_VERIFIED = false;
 export const PRICING_ISSUE_URL = "https://github.com/patr7257/MemoryPicturesTimeline/issues/18";
 
-export const MAX_FAMILY_PEOPLE = 8;
-
 export const R2_USD_PER_GB_MONTH = 0.015;
 
 // A rough exchange rate for the admin cost estimate only, shown as "about".
@@ -41,16 +42,4 @@ export function isPlanId(v: unknown): v is PlanId {
 // An unknown or missing id reads as free.
 export function planOf(id: string | null | undefined): Plan {
   return isPlanId(id) ? PLANS[id] : PLANS.free;
-}
-
-const KB = 1024;
-const MB = KB * 1024;
-
-export function formatBytes(n: number): string {
-  if (n < KB) return `${n} B`;
-  // Floor, so a size just under a unit never reads as "1024" of the smaller one.
-  if (n < MB) return `${Math.floor(n / KB)} KB`;
-  if (n < GB) return `${Math.floor(n / MB)} MB`;
-  // Whole gigabytes read without a decimal: "2 GB", not "2.0 GB".
-  return `${(n / GB).toFixed(1).replace(/\.0$/, "")} GB`;
 }

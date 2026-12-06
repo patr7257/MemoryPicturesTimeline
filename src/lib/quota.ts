@@ -12,6 +12,12 @@ export function isOverLimit(planId: string, usedBytes: number): boolean {
   return limit !== null && usedBytes > limit;
 }
 
+// At the limit counts as full (nothing more fits); over it is strictly above.
+export function isFull(planId: string, usedBytes: number): boolean {
+  const limit = planOf(planId).storageBytes;
+  return limit !== null && usedBytes >= limit;
+}
+
 export type FinalizeLimitStep = "continue" | "return-existing" | "refuse";
 
 // What finalize does after the limit check. A photo row that exists by now
@@ -23,6 +29,8 @@ export function finalizeLimitStep(input: { allowed: boolean; rowExists: boolean 
   return input.rowExists ? "return-existing" : "refuse";
 }
 
+// The check uses the original's size, while stored usage also counts the two
+// resized copies, so a family can end slightly above its limit by design.
 export function uploadAllowed(facts: QuotaFacts, incomingBytes: number): boolean {
   if (facts === null) return true;
   return !isOverLimit(facts.planId, facts.usedBytes + incomingBytes);

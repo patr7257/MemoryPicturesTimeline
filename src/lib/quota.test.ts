@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { GB } from "./plans";
-import { finalizeLimitStep, isOverLimit, STORAGE_FULL, uploadAllowed } from "./quota";
+import { finalizeLimitStep, isFull, isOverLimit, STORAGE_FULL, uploadAllowed } from "./quota";
 
 describe("uploadAllowed", () => {
   it("allows when there are no facts (unplaced vacation or sort later)", () => {
@@ -28,6 +28,17 @@ describe("isOverLimit", () => {
   });
   it("is never true without a limit", () => {
     expect(isOverLimit("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  });
+});
+
+describe("isFull", () => {
+  it("is false one byte under the limit, true at it and above it", () => {
+    expect(isFull("free", 2 * GB - 1)).toBe(false);
+    expect(isFull("free", 2 * GB)).toBe(true);
+    expect(isFull("free", 2 * GB + 1)).toBe(true);
+  });
+  it("is never true for a plan without a limit", () => {
+    expect(isFull("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
   });
 });
 

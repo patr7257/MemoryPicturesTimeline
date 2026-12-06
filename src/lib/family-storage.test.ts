@@ -17,8 +17,8 @@ describe("familyStorageViews", () => {
     const out = await familyStorageViews(["a", "b"], load);
     expect(load).toHaveBeenCalledTimes(1);
     expect(load).toHaveBeenCalledWith(["a", "b"]);
-    expect(out.a).toEqual({ usedBytes: GB, limitBytes: 2 * GB, fraction: 0.5, overLimit: false });
-    expect(out.b).toEqual({ usedBytes: 3 * GB, limitBytes: null, fraction: null, overLimit: false });
+    expect(out.a).toEqual({ usedBytes: GB, limitBytes: 2 * GB, fraction: 0.5, overLimit: false, full: false });
+    expect(out.b).toEqual({ usedBytes: 3 * GB, limitBytes: null, fraction: null, overLimit: false, full: false });
   });
 
   it("returns nothing for an empty list and never calls the loader", async () => {

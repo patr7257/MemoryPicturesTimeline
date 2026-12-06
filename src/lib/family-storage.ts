@@ -8,6 +8,7 @@ export type StorageInfo = {
   limitBytes: number | null;
   fraction: number | null;
   overLimit: boolean;
+  full: boolean;
 };
 
 export type FamilyStorageFacts = {
@@ -41,7 +42,7 @@ export async function familyStorageViews(
       unmeasured: f.unmeasured,
       lastUploadAt: null,
     });
-    out[f.id] = { usedBytes: v.usedBytes, limitBytes: v.limitBytes, fraction: v.fraction, overLimit: v.overLimit };
+    out[f.id] = { usedBytes: v.usedBytes, limitBytes: v.limitBytes, fraction: v.fraction, overLimit: v.overLimit, full: v.full };
   }
   return out;
 }

@@ -6,7 +6,7 @@ import { StorageBar } from "@/components/admin/StorageBar";
 import { getViewer } from "@/lib/access";
 import { getAdminOverview } from "@/lib/admin-queries";
 import { formatDayCopenhagen, monthlyStorageCostDkk, toFamilyView } from "@/lib/admin-stats";
-import { formatBytes, MAX_FAMILY_PEOPLE, PLANS_VERIFIED, PRICING_ISSUE_URL, USD_TO_DKK } from "@/lib/plans";
+import { formatBytes, MAX_FAMILY_PEOPLE, PLANS, PLANS_VERIFIED, PRICING_ISSUE_URL, USD_TO_DKK } from "@/lib/plans";
 
 const nf = new Intl.NumberFormat("en-GB");
 const n = (v: number) => nf.format(v);
@@ -30,8 +30,9 @@ export default async function AdminPage() {
 
   const { totals, attention, activity } = data;
   const families = data.families.map(toFamilyView);
+  const planOptions = Object.values(PLANS).map((p) => ({ id: p.id, name: p.name }));
   const pickable = data.families.map((f) => ({ id: f.id, name: f.name }));
-  const flagged = families.filter((f) => f.overLimit || f.overPeople);
+  const flagged = families.filter((f) => f.full || f.overPeople);
   const nothing =
     attention.unplacedTrips.length === 0 &&
     attention.unplaced.photos === 0 &&
@@ -109,7 +110,7 @@ export default async function AdminPage() {
                       {f.name}
                     </th>
                     <td className={td}>
-                      <PlanSelect familyId={f.id} familyName={f.name} planId={f.planId} />
+                      <PlanSelect familyId={f.id} familyName={f.name} planId={f.planId} options={planOptions} />
                     </td>
                     <td className={f.overPeople ? `${tdNum} text-destructive` : tdNum}>
                       {f.people} / {MAX_FAMILY_PEOPLE}
@@ -192,7 +193,7 @@ export default async function AdminPage() {
                     <li key={f.id} className="min-h-10 border-b border-border px-3 py-2 last:border-b-0">
                       {f.name}:{" "}
                       {[
-                        f.overLimit ? "above its storage limit" : null,
+                        f.overLimit ? "above its storage limit" : f.full ? "at its storage limit" : null,
                         f.overPeople ? `${f.people} people, above ${MAX_FAMILY_PEOPLE}` : null,
                       ]
                         .filter(Boolean)

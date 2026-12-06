@@ -1,11 +1,10 @@
 import type { StorageInfo } from "@/lib/family-storage";
-import { formatBytes } from "@/lib/plans";
+import { formatBytes } from "@/lib/format-bytes";
 
 // One family's storage: the text carries the information, the bar is decoration.
 export function FamilyStorage({ info }: { info: StorageInfo | undefined }) {
   if (!info) return null;
-  const { usedBytes, limitBytes, fraction } = info;
-  const full = limitBytes !== null && usedBytes >= limitBytes;
+  const { usedBytes, limitBytes, fraction, full } = info;
   if (limitBytes === null || fraction === null) {
     return (
       <p className="text-sm tabular-nums">

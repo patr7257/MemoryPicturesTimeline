@@ -4,13 +4,22 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { setFamilyPlan } from "@/actions/admin";
-import { PLANS, type PlanId } from "@/lib/plans";
-
-const OPTIONS = Object.values(PLANS);
+import type { PlanId } from "@/lib/plans";
 
 // Changes a family's plan at once (a toggle-sized change, DAT-09). A warning or
 // an error stays next to the row as text and is also toasted.
-export function PlanSelect({ familyId, familyName, planId }: { familyId: string; familyName: string; planId: PlanId }) {
+// options carry only ids and names: the prices stay on the server.
+export function PlanSelect({
+  familyId,
+  familyName,
+  planId,
+  options,
+}: {
+  familyId: string;
+  familyName: string;
+  planId: PlanId;
+  options: { id: PlanId; name: string }[];
+}) {
   const [value, setValue] = useState<PlanId>(planId);
   const [note, setNote] = useState<{ kind: "warning" | "error"; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -29,7 +38,7 @@ export function PlanSelect({ familyId, familyName, planId }: { familyId: string;
         setNote({ kind: "warning", text: res.warning });
         toast.warning(res.warning);
       } else {
-        toast.success(`${familyName} is on ${PLANS[next].name}`);
+        toast.success(`${familyName} is on ${options.find((p) => p.id === next)?.name ?? next}`);
       }
     });
   }
@@ -43,7 +52,7 @@ export function PlanSelect({ familyId, familyName, planId }: { familyId: string;
         onChange={(e) => change(e.target.value as PlanId)}
         className="h-8 rounded-none border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:opacity-50"
       >
-        {OPTIONS.map((p) => (
+        {options.map((p) => (
           <option key={p.id} value={p.id}>
             {p.name}
           </option>

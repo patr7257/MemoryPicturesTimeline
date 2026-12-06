@@ -1,5 +1,6 @@
 // Pure shaping for the /admin page. No database access, no machine time zone.
 import { formatBytes, GB, MAX_FAMILY_PEOPLE, PLANS, R2_USD_PER_GB_MONTH, type PlanId } from "./plans";
+import { isFull } from "./quota";
 
 export type FamilyRow = {
   id: string;
@@ -18,6 +19,7 @@ export type FamilyView = FamilyRow & {
   limitBytes: number | null;
   fraction: number | null;
   overLimit: boolean;
+  full: boolean;
   overPeople: boolean;
 };
 
@@ -28,6 +30,7 @@ export function toFamilyView(row: FamilyRow): FamilyView {
     limitBytes,
     fraction: limitBytes === null ? null : row.usedBytes / limitBytes,
     overLimit: limitBytes !== null && row.usedBytes > limitBytes,
+    full: isFull(row.planId, row.usedBytes),
     overPeople: row.people > MAX_FAMILY_PEOPLE,
   };
 }

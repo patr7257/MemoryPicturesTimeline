@@ -39,6 +39,14 @@ describe("toFamilyView", () => {
     expect(v.fraction).toBeCloseTo(1.5, 5);
   });
 
+  it("is full at the limit but not over it", () => {
+    const v = toFamilyView(row({ usedBytes: 2 * GB }));
+    expect(v.full).toBe(true);
+    expect(v.overLimit).toBe(false);
+    expect(toFamilyView(row({ usedBytes: 2 * GB - 1 })).full).toBe(false);
+    expect(toFamilyView(row({ planId: "founder", usedBytes: 40 * GB })).full).toBe(false);
+  });
+
   it("has no limit and no fraction for founder", () => {
     const v = toFamilyView(row({ planId: "founder", usedBytes: 40 * GB }));
     expect(v.limitBytes).toBeNull();

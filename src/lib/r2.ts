@@ -7,7 +7,6 @@
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
-  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -87,20 +86,6 @@ export async function putObject(
       ContentType: contentType,
     }),
   );
-}
-
-// Size in bytes of one stored object. Null when it does not exist; any other
-// error throws, so a bad credential is never read as "missing".
-export async function objectSize(key: string): Promise<number | null> {
-  try {
-    const res = await getR2().send(new HeadObjectCommand({ Bucket: r2Bucket(), Key: key }));
-    if (res.ContentLength === undefined) throw new Error(`HEAD for ${key} gave no ContentLength`);
-    return res.ContentLength;
-  } catch (err) {
-    const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
-    if (e?.name === "NotFound" || e?.$metadata?.httpStatusCode === 404) return null;
-    throw err;
-  }
 }
 
 // Deletes up to 1000 keys in one call. Throws when the call fails or any key
