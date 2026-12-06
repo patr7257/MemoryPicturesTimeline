@@ -7,6 +7,7 @@ import { isSuperAdmin } from "@/lib/access-policy";
 import { PLANS_FOR_SALE, PLANS_VERIFIED, PRICING_ISSUE_URL } from "@/lib/plans";
 import {
   INCLUDED_FEATURES,
+  PAGE_TEXT,
   PAYER_LINE,
   PRICING_FAQ,
   PRICING_INTRO,
@@ -21,7 +22,7 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Plans",
+  title: PAGE_TEXT.title,
   robots: PLANS_VERIFIED ? { index: true, follow: true } : { index: false, follow: false },
 };
 
@@ -37,15 +38,15 @@ export default async function PricingPage() {
           role="note"
           className="mb-8 rounded-lg border border-border bg-accent px-4 py-3 text-sm text-accent-foreground"
         >
-          These numbers are placeholders and this page is hidden from everyone else.{" "}
+          {PAGE_TEXT.placeholderNotice}{" "}
           <a href={PRICING_ISSUE_URL} className="font-semibold underline underline-offset-4">
-            The pricing issue
+            {PAGE_TEXT.placeholderLink}
           </a>
         </p>
       ) : null}
 
       <header className="max-w-2xl">
-        <h1 className="font-hand text-5xl leading-tight text-balance sm:text-6xl">Plans</h1>
+        <h1 className="font-hand text-5xl leading-tight text-balance sm:text-6xl">{PAGE_TEXT.title}</h1>
         <p className="mt-3 text-lg text-muted-foreground text-pretty">
           {PRICING_INTRO}
         </p>
@@ -65,7 +66,7 @@ export default async function PricingPage() {
                   {plan.name}
                 </h2>
                 <p className="mt-4 text-4xl font-bold tabular-nums">{storageLabel(plan)}</p>
-                <p className="text-sm text-muted-foreground">of photos for the family</p>
+                <p className="text-sm text-muted-foreground">{PAGE_TEXT.planStorageNote}</p>
                 <p className="mt-6 text-lg font-semibold tabular-nums">{monthly}</p>
                 {yearly ? <p className="text-sm text-muted-foreground tabular-nums">{yearly}</p> : null}
               </section>
@@ -76,7 +77,7 @@ export default async function PricingPage() {
 
       <section aria-labelledby="included" className="mt-14 max-w-2xl">
         <h2 id="included" className="font-hand text-3xl">
-          Every plan includes
+          {PAGE_TEXT.includedHeading}
         </h2>
         <ul className="mt-4 space-y-2 pl-5 [list-style:disc] marker:text-primary">
           <li>{familySizeLine()}</li>
@@ -89,7 +90,7 @@ export default async function PricingPage() {
 
       <section aria-labelledby="faq" className="mt-14 max-w-2xl">
         <h2 id="faq" className="font-hand text-3xl">
-          Questions
+          {PAGE_TEXT.faqHeading}
         </h2>
         <dl className="mt-4 space-y-5">
           {PRICING_FAQ.map((item) => (
@@ -103,14 +104,14 @@ export default async function PricingPage() {
 
       <footer className="mt-14 max-w-2xl border-t border-border pt-6 text-sm text-muted-foreground">
         <p>
-          Plans are bought in the iPhone app, which is on its way.{" "}
+          {PAGE_TEXT.appLine}{" "}
           {viewer ? (
             <Link href="/timeline" className="underline underline-offset-4">
-              Back to the app
+              {PAGE_TEXT.backToApp}
             </Link>
           ) : (
             <Link href="/login" className="underline underline-offset-4">
-              Sign in
+              {PAGE_TEXT.signIn}
             </Link>
           )}
         </p>

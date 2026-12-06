@@ -4,6 +4,7 @@ import type { Viewer } from "./access-policy";
 import { MAX_FAMILY_PEOPLE, PLANS, PLANS_VERIFIED } from "./plans";
 import {
   INCLUDED_FEATURES,
+  PAGE_TEXT,
   PAYER_LINE,
   PRICING_FAQ,
   PRICING_INTRO,
@@ -48,6 +49,7 @@ describe("copy", () => {
     familySizeLine(),
     PRICING_INTRO,
     PAYER_LINE,
+    ...Object.values(PAGE_TEXT),
   ];
   const EM = String.fromCharCode(8212);
   const EN = String.fromCharCode(8211);

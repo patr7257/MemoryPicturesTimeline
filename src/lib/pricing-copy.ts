@@ -16,7 +16,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when the storage is full?",
-    a: "New photos cannot be added until there is room again or the family moves to a bigger plan. All the photos already there stay and stay visible.",
+    a: "New photos cannot be added until there is room again or the family moves to a bigger plan. All the photos already there stay and remain visible.",
   },
   {
     q: "What happens if a family stops paying?",
@@ -44,6 +44,19 @@ export function familySizeLine(): string {
 }
 
 export const PRICING_INTRO = "Pick how much room your family's photos have.";
+
+// Every other visible string on the page. The page holds no English literal of its own.
+export const PAGE_TEXT = {
+  title: "Plans",
+  planStorageNote: "of photos for the family",
+  includedHeading: "Every plan includes",
+  faqHeading: "Questions",
+  placeholderNotice: "These numbers are placeholders and this page is hidden from everyone else.",
+  placeholderLink: "The pricing issue",
+  appLine: "Plans will be bought in the iPhone app, which is on its way.",
+  backToApp: "Back to the app",
+  signIn: "Sign in",
+} as const;
 
 export const PAYER_LINE = "One person pays for the family";
 
