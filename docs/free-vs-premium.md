@@ -6,10 +6,14 @@ there is no entitlement system until Phase C of that roadmap.
 
 ## The model
 
-- **What is paid for**: a storage cap plus depth features. A free family gets
-  the whole core with a photo cap and the basic countries map. Premium lifts
-  the cap and adds the deeper features.
-- **Who pays**: the family owner. Members never pay.
+- **What is paid for**: storage. A family (the customer) has a plan with a storage size and
+  a cap on its people; the cap, the sizes and the prices are in
+  `src/lib/plans.ts` and are placeholders until the pricing issue is closed.
+  Whether a paid plan also unlocks the features marked Premium below is
+  undecided; the list is kept as the candidate split and nothing in it is
+  enforced.
+- **Who pays**: anyone in the family, once for the whole family. Nobody pays
+  per person.
 - **Lapsed premium**: the family goes read-only. Nothing is deleted without
   long notice.
 
@@ -21,7 +25,7 @@ Status: **built** (in the app today), **planned** (designed, not built),
 | Area | Feature | Status | Free | Premium |
 |---|---|---|---|---|
 | Core | Timeline, vacations, scrapbook vacation pages | built | yes | yes |
-| Core | Photo upload with date and GPS | built | up to the cap | large or unlimited |
+| Core | Photo upload with date and GPS | built | up to the plan's storage | up to the plan's storage |
 | Core | Captions, set date and location by hand | built | yes | yes |
 | Core | Notes on vacations and photos | built | yes | yes |
 | Family | Members, invites, passkey sign-in | built | yes | yes |
@@ -57,8 +61,7 @@ is charged for; nothing here is enforced in code yet.
 
 | Question | Notes |
 |---|---|
-| Size of the free photo cap | Photos or gigabytes. Storage cost is small (see the roadmap), so the cap is a reason to upgrade, not a cost control |
-| Premium cap | Unlimited, or a large fair-use number |
-| Price, billing period, free trial | Monthly and yearly, trial length |
-| The current family | For example a free "founder" family with everything unlocked |
+| Plan sizes, prices, yearly price, trial | Placeholders in `src/lib/plans.ts`; tracked in the pricing issue. The storage limit itself is enforced in code |
+| Do paid plans unlock features | Undecided: the Premium column above is the candidate list |
+| The current family | On the founder plan (no limit) today; what it gets when sales open is not settled |
 | Countries map without a family space | Could the free countries map work for one person before they add any photos |
