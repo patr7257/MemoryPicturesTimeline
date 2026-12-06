@@ -16,7 +16,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What happens when the storage is full?",
-    a: "New photos cannot be added until there is room again or the family moves to a bigger plan. Everything already there stays and stays visible.",
+    a: "New photos cannot be added until there is room again or the family moves to a bigger plan. All the photos already there stay and stay visible.",
   },
   {
     q: "What happens if a family stops paying?",
@@ -24,10 +24,10 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
   },
 ];
 
-// "2.0 GB" reads as "2 GB"; a plan without a limit says so.
+// A plan without a limit says so.
 export function storageLabel(plan: Plan): string {
   if (plan.storageBytes === null) return "No limit";
-  return formatBytes(plan.storageBytes).replace(/\.0 /, " ");
+  return formatBytes(plan.storageBytes);
 }
 
 export function monthlyLabel(plan: Plan): string | null {
@@ -43,13 +43,21 @@ export function familySizeLine(): string {
   return `Up to ${MAX_FAMILY_PEOPLE} people in a family`;
 }
 
-// Built features only (docs/free-vs-premium.md). The plans differ in storage and nothing else.
+export const PRICING_INTRO = "Pick how much room your family's photos have.";
+
+export const PAYER_LINE = "One person pays for the family";
+
+// Only what docs/free-vs-premium.md marks built AND free, worded so no line reads as a premium row.
 export const INCLUDED_FEATURES: string[] = [
-  "The whole app: the timeline, vacation pages and notes on every photo",
-  "Photo upload with date and place",
-  "The photo map, the globe and slideshows",
-  "Countries you have visited, filled in from your vacations",
+  "The timeline, vacations and scrapbook vacation pages",
+  "Notes on vacations and photos, and captions",
+  "Setting the date and place of a photo by hand",
+  "Tagging people, and filtering by family or person",
   "Sharing a vacation with people who were not on it",
   "Several families in one app, each private to its own people",
+  "A map of your photos and the vacation globe",
+  "A slideshow of your photos",
+  "A map of visited countries",
   "Sign-in with a passkey, no passwords",
+  "Installing the app on your home screen",
 ];

@@ -7,13 +7,18 @@ import { isSuperAdmin } from "@/lib/access-policy";
 import { PLANS_FOR_SALE, PLANS_VERIFIED, PRICING_ISSUE_URL } from "@/lib/plans";
 import {
   INCLUDED_FEATURES,
+  PAYER_LINE,
   PRICING_FAQ,
+  PRICING_INTRO,
   familySizeLine,
   monthlyLabel,
   pricingVisible,
   storageLabel,
   yearlyLabel,
 } from "@/lib/pricing-copy";
+
+// Placeholder prices must never be prerendered.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Plans",
@@ -42,8 +47,7 @@ export default async function PricingPage() {
       <header className="max-w-2xl">
         <h1 className="font-hand text-5xl leading-tight text-balance sm:text-6xl">Plans</h1>
         <p className="mt-3 text-lg text-muted-foreground text-pretty">
-          Every family gets the whole app. The plans differ in one thing only: how much room your
-          photos have.
+          {PRICING_INTRO}
         </p>
       </header>
 
@@ -76,7 +80,7 @@ export default async function PricingPage() {
         </h2>
         <ul className="mt-4 space-y-2 pl-5 [list-style:disc] marker:text-primary">
           <li>{familySizeLine()}</li>
-          <li>One person pays for the whole family</li>
+          <li>{PAYER_LINE}</li>
           {INCLUDED_FEATURES.map((f) => (
             <li key={f}>{f}</li>
           ))}
@@ -100,9 +104,15 @@ export default async function PricingPage() {
       <footer className="mt-14 max-w-2xl border-t border-border pt-6 text-sm text-muted-foreground">
         <p>
           Plans are bought in the iPhone app, which is on its way.{" "}
-          <Link href="/login" className="underline underline-offset-4">
-            Sign in
-          </Link>
+          {viewer ? (
+            <Link href="/timeline" className="underline underline-offset-4">
+              Back to the app
+            </Link>
+          ) : (
+            <Link href="/login" className="underline underline-offset-4">
+              Sign in
+            </Link>
+          )}
         </p>
       </footer>
     </main>

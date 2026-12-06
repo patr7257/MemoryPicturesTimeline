@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import type { Viewer } from "./access-policy";
-import { MAX_FAMILY_PEOPLE, PLANS, PLANS_FOR_SALE } from "./plans";
+import { MAX_FAMILY_PEOPLE, PLANS, PLANS_VERIFIED } from "./plans";
 import {
   INCLUDED_FEATURES,
+  PAYER_LINE,
   PRICING_FAQ,
+  PRICING_INTRO,
   familySizeLine,
   monthlyLabel,
   pricingVisible,
@@ -40,7 +42,13 @@ describe("pricingVisible", () => {
 });
 
 describe("copy", () => {
-  const all = [...PRICING_FAQ.flatMap((f) => [f.q, f.a]), ...INCLUDED_FEATURES, familySizeLine()];
+  const all = [
+    ...PRICING_FAQ.flatMap((f) => [f.q, f.a]),
+    ...INCLUDED_FEATURES,
+    familySizeLine(),
+    PRICING_INTRO,
+    PAYER_LINE,
+  ];
   const EM = String.fromCharCode(8212);
   const EN = String.fromCharCode(8211);
 
@@ -52,6 +60,14 @@ describe("copy", () => {
     for (const t of all) {
       expect(t.includes(EM)).toBe(false);
       expect(t.includes(EN)).toBe(false);
+    }
+  });
+
+  it("promises nothing about features either way", () => {
+    for (const t of all) {
+      for (const w of ["whole app", "projector", "on this day", "3d", "wishlist", "everything"]) {
+        expect(t.toLowerCase().includes(w)).toBe(false);
+      }
     }
   });
 
@@ -70,6 +86,11 @@ describe("copy", () => {
     expect(monthlyLabel(PLANS.plus)).toBe("19 kr a month");
     expect(yearlyLabel(PLANS.plus)).toBeNull();
     expect(yearlyLabel({ ...PLANS.plus, yearlyDkk: 190 })).toBe("190 kr a year");
-    expect(PLANS_FOR_SALE.length).toBe(3);
+  });
+});
+
+describe("PLANS_VERIFIED", () => {
+  it("stays false until the pricing issue is closed by hand", () => {
+    expect(PLANS_VERIFIED).toBe(false);
   });
 });
