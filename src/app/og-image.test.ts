@@ -9,6 +9,7 @@ vi.mock("next/font/google", () => ({
 }));
 vi.mock("sonner", () => ({ Toaster: () => null }));
 vi.mock("@/components/push/PushBridge", () => ({ PushBridge: () => null }));
+vi.mock("@/components/auth/AppLinkListener", () => ({ AppLinkListener: () => null }));
 vi.mock("./globals.css", () => ({}));
 
 const dir = __dirname;
