@@ -48,7 +48,7 @@ export function familyChangeAllowed(
   nextIds: readonly string[],
   max: number = MAX_FAMILY_PEOPLE,
 ): boolean {
-  if (nextIds.length <= max) return true;
+  if (new Set(nextIds).size <= max) return true;
   const current = new Set(currentIds);
   return nextIds.every((id) => current.has(id));
 }

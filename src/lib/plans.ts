@@ -45,7 +45,8 @@ const MB = KB * 1024;
 
 export function formatBytes(n: number): string {
   if (n < KB) return `${n} B`;
-  if (n < MB) return `${Math.round(n / KB)} KB`;
-  if (n < GB) return `${Math.round(n / MB)} MB`;
+  // Floor, so a size just under a unit never reads as "1024" of the smaller one.
+  if (n < MB) return `${Math.floor(n / KB)} KB`;
+  if (n < GB) return `${Math.floor(n / MB)} MB`;
   return `${(n / GB).toFixed(1)} GB`;
 }
