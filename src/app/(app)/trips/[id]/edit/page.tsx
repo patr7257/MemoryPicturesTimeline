@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { families as familiesTable } from "@/db/schema";
 import { getViewer } from "@/lib/access";
 import { getViewerFamilies } from "@/lib/family-queries";
+import { homeFamilyLabel } from "@/lib/home-family";
 import { getTripPageData } from "@/lib/photo-queries";
 import { getTagTargets, getTripSharing } from "@/lib/share-queries";
 
@@ -21,7 +22,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
     getTagTargets(viewer, data.people.map((p) => p.id)),
     getTripSharing(viewer, data.trip),
     getViewerFamilies(viewer),
-    // The trip is already visible to the viewer; this reads only its own home family.
+    // The name goes to the form only through homeFamilyLabel, never for a family the viewer is not in.
     data.trip.familyId
       ? getDb().query.families.findFirst({ where: eq(familiesTable.id, data.trip.familyId) })
       : undefined,
@@ -56,7 +57,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
           taggedIds={data.people.map((p) => p.id)}
           sharing={sharing}
           families={families}
-          homeFamily={homeRow ? { id: homeRow.id, name: homeRow.name } : null}
+          homeFamily={homeFamilyLabel(viewer, homeRow ? { id: homeRow.id, name: homeRow.name } : null)}
         />
       </section>
     </div>

@@ -1,16 +1,38 @@
 import type { Viewer } from "./access-policy";
 import { isSuperAdmin } from "./access-policy";
 import { isUuid } from "./family-admin";
-import { MAX_FAMILY_PEOPLE } from "./plans";
+import { MAX_FAMILY_PEOPLE } from "./family-cap";
 
 // Super admin: any family. Member: only a family in viewer.familyIds.
 export function canPickHomeFamily(v: Viewer, familyId: string): boolean {
   return isSuperAdmin(v) || v.familyIds.includes(familyId);
 }
 
+export type HomeFamilyLabel =
+  | { kind: "none" }
+  | { kind: "own"; id: string; name: string }
+  | { kind: "other" };
+
+// What the edit form may show of a vacation's home family: the name only to a
+// super admin or a member of that family, otherwise just that it is another one.
+export function homeFamilyLabel(v: Viewer, family: { id: string; name: string } | null): HomeFamilyLabel {
+  if (family === null) return { kind: "none" };
+  if (isSuperAdmin(v) || v.familyIds.includes(family.id)) {
+    return { kind: "own", id: family.id, name: family.name };
+  }
+  return { kind: "other" };
+}
+
+// Moving a vacation to another home family: free while it has none, otherwise
+// only for a super admin or someone in the current home family.
+export function canMoveHomeFamily(v: Viewer, currentFamilyId: string | null): boolean {
+  return currentFamilyId === null || isSuperAdmin(v) || v.familyIds.includes(currentFamilyId);
+}
+
 export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
 export const NO_FAMILY_ADMIN = "Create a family first on the Family page";
 export const NOT_YOUR_FAMILY = "Pick one of your own families";
+export const CANNOT_MOVE_HOME = "Only someone in this vacation's home family or a super admin can move it";
 export const FAMILY_HAS_VACATIONS = "Move or delete this family's vacations first";
 export const FAMILY_FULL = `A family can have at most ${MAX_FAMILY_PEOPLE} people`;
 

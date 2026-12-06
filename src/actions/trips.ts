@@ -13,7 +13,7 @@ import { fail, type ActionResult } from "@/lib/action-result";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { isUuid } from "@/lib/family-admin";
 import { getPersonFacts } from "@/lib/family-queries";
-import { decideHomeFamily } from "@/lib/home-family";
+import { CANNOT_MOVE_HOME, canMoveHomeFamily, decideHomeFamily } from "@/lib/home-family";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
@@ -152,10 +152,14 @@ export type UpdateTripInput = {
 
 export async function updateTrip(input: UpdateTripInput): Promise<void> {
   const viewer = await getViewer();
-  await requireManagedTrip(viewer, input.id);
+  const current = await requireManagedTrip(viewer, input.id);
   const db = getDb();
   const patch: Partial<typeof trips.$inferInsert> = {};
   if (input.familyId !== undefined) {
+    // Only a change is checked: saving with the same home family always works.
+    if (input.familyId !== current.familyId && !canMoveHomeFamily(viewer, current.familyId ?? null)) {
+      throw new AccessError(CANNOT_MOVE_HOME);
+    }
     const home = await homeFamilyFor(viewer, input.familyId);
     if (!home.ok) throw new AccessError(home.error);
     patch.familyId = home.familyId;

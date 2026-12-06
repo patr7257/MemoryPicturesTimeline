@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SELECT_CLASS } from "@/components/vacations/HomeFamilySelect";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
+import type { HomeFamilyLabel } from "@/lib/home-family";
 import { needsSomeone, outsideFamilies } from "@/lib/share-rules";
 import type { TripSharing } from "@/lib/share-queries";
 import { ShareWithPeople } from "./ShareWithPeople";
@@ -46,9 +47,9 @@ export function EditTripForm({
   taggedIds: string[];
   sharing?: TripSharing;
   families?: PickerFamily[];
-  // The vacation's home family (null while it has none). The name is shown
-  // read-only when it is not one of the viewer's own families.
-  homeFamily?: { id: string; name: string } | null;
+  // The vacation's home family as the viewer may see it (see homeFamilyLabel).
+  // Shown read-only when it is not one of the viewer's own families.
+  homeFamily?: HomeFamilyLabel;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -59,11 +60,14 @@ export function EditTripForm({
   const [description, setDescription] = useState(trip.description ?? "");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>(taggedIds);
-  const originalHomeId = homeFamily?.id ?? "";
+  const originalHomeId = homeFamily?.kind === "own" ? homeFamily.id : "";
   const [homeId, setHomeId] = useState(originalHomeId);
   const ownFamilies = families ?? [];
-  // A home family outside the viewer's families cannot be changed here.
-  const homeLocked = originalHomeId !== "" && !ownFamilies.some((f) => f.id === originalHomeId);
+  // A home family outside the viewer's families cannot be changed here, and
+  // then familyId is never submitted.
+  const homeLocked =
+    homeFamily?.kind === "other" ||
+    (originalHomeId !== "" && !ownFamilies.some((f) => f.id === originalHomeId));
   // Already tagged people outside the viewer's families stay removable.
   const alsoOnIds = families ? outsideFamilies(taggedIds, families) : undefined;
 
@@ -148,7 +152,7 @@ export function EditTripForm({
               Home family
             </span>
             <p aria-labelledby="home-family-label" className="text-sm">
-              {homeFamily?.name}
+              {homeFamily?.kind === "own" ? homeFamily.name : "Another family"}
             </p>
           </>
         ) : (

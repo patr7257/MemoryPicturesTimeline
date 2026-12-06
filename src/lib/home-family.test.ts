@@ -9,7 +9,9 @@ import {
   canPickHomeFamily,
   decideHomeFamily,
   familiesOverCap,
+  canMoveHomeFamily,
   familyChangeAllowed,
+  homeFamilyLabel,
   planHomeFamilies,
 } from "./home-family";
 
@@ -21,6 +23,39 @@ const viewer = (over: Partial<Viewer> = {}): Viewer => ({
   personId: "p-1",
   familyIds: [],
   ...over,
+});
+
+describe("homeFamilyLabel", () => {
+  const fam = { id: "a", name: "Hansen" };
+  it("shows the name to a member of the family", () => {
+    expect(homeFamilyLabel(viewer({ familyIds: ["a"] }), fam)).toEqual({ kind: "own", id: "a", name: "Hansen" });
+  });
+  it("hides the name from a member outside the family", () => {
+    const label = homeFamilyLabel(viewer({ familyIds: ["b"] }), fam);
+    expect(label).toEqual({ kind: "other" });
+    expect(JSON.stringify(label)).not.toContain("Hansen");
+  });
+  it("shows the name to a super admin", () => {
+    expect(homeFamilyLabel(viewer({ role: "super_admin" }), fam)).toEqual({ kind: "own", id: "a", name: "Hansen" });
+  });
+  it("is none without a home family", () => {
+    expect(homeFamilyLabel(viewer({ familyIds: ["a"] }), null)).toEqual({ kind: "none" });
+  });
+});
+
+describe("canMoveHomeFamily", () => {
+  it("allows anyone while the vacation has no home family", () => {
+    expect(canMoveHomeFamily(viewer(), null)).toBe(true);
+  });
+  it("allows a member of the current home family", () => {
+    expect(canMoveHomeFamily(viewer({ familyIds: ["a", "b"] }), "a")).toBe(true);
+  });
+  it("refuses a member outside the current home family", () => {
+    expect(canMoveHomeFamily(viewer({ familyIds: ["b"] }), "a")).toBe(false);
+  });
+  it("allows a super admin whatever the home family", () => {
+    expect(canMoveHomeFamily(viewer({ role: "super_admin" }), "a")).toBe(true);
+  });
 });
 
 describe("canPickHomeFamily", () => {
