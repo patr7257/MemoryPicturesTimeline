@@ -113,6 +113,7 @@ export async function POST(req: Request): Promise<Response> {
       width: processed.width,
       height: processed.height,
       blurhash: processed.blurhash,
+      bytes: original.length + processed.thumb400.length + processed.thumb1200.length,
       takenAt: meta.takenAt,
       scannedAt: meta.scannedAt,
       lat,

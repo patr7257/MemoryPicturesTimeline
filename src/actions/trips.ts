@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { families, tripPeople, trips, tripShares } from "@/db/schema";
+import { families, photos, tripPeople, trips, tripShares } from "@/db/schema";
 import { findVisibleTrip, getViewer, tripAudienceUserIds } from "@/lib/access";
 import { validateLatLng } from "@/lib/photo-location";
 import { AccessError, canManageTrip, type Viewer } from "@/lib/access-policy";
@@ -16,7 +16,11 @@ import { getPersonFacts } from "@/lib/family-queries";
 import { decideHomeFamily } from "@/lib/home-family";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
+import { deleteObjects, r2Configured } from "@/lib/r2";
 import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
+
+// deleteObjects takes at most 1000 keys per call.
+const R2_DELETE_BATCH = 1000;
 
 const GENERIC = "Something went wrong. Try again.";
 
@@ -271,7 +275,27 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
 
 export async function deleteTrip(tripId: string): Promise<void> {
   await requireManagedTrip(await getViewer(), tripId);
-  // Photo rows cascade; R2 objects become orphans (cheap, swept later).
-  await getDb().delete(trips).where(eq(trips.id, tripId));
+  const db = getDb();
+  // The keys must be read before the delete: the photo rows cascade with the vacation.
+  const rows = await db
+    .select({ original: photos.r2KeyOriginal, k400: photos.r2Key400, k1200: photos.r2Key1200 })
+    .from(photos)
+    .where(eq(photos.tripId, tripId));
+  const keys = rows.flatMap((r) => [r.original, r.k400, r.k1200]);
+  await db.delete(trips).where(eq(trips.id, tripId));
+
+  // Storage is best effort: an orphaned object is cheap, a failed action that
+  // already removed the rows is not. Log the vacation id only.
+  if (r2Configured()) {
+    for (let i = 0; i < keys.length; i += R2_DELETE_BATCH) {
+      try {
+        await deleteObjects(keys.slice(i, i + R2_DELETE_BATCH));
+      } catch (err) {
+        console.error("[trips] storage delete failed for trip", tripId, err instanceof Error ? err.name : "error");
+      }
+    }
+  } else if (keys.length > 0) {
+    console.error("[trips] storage not configured, objects left for trip", tripId);
+  }
   revalidatePath("/", "layout");
 }
