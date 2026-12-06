@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -33,6 +34,8 @@ export const families = pgTable("families", {
     .primaryKey()
     .default(sql`gen_random_uuid()`),
   name: text("name").notNull().unique(),
+  // A plan id from src/lib/plans.ts. It decides how much the family may store.
+  plan: text("plan").notNull().default("free"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -68,6 +71,9 @@ export const trips = pgTable("trips", {
   // The member who created the trip: always sees it and may manage it
   // (src/lib/access-policy.ts). Null only when that login was removed.
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+  // The home family: its storage holds this vacation's photos. It never
+  // decides who sees the vacation. Null only for a vacation not placed yet.
+  familyId: uuid("family_id").references(() => families.id, { onDelete: "restrict" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -101,6 +107,9 @@ export const photos = pgTable("photos", {
   locationInferred: boolean("location_inferred").notNull().default(false),
   // Short description written by the uploader or a super admin.
   caption: text("caption"),
+  // Stored size: the original plus both resized copies. Null until measured
+  // (pnpm backfill:photo-bytes).
+  bytes: bigint("bytes", { mode: "number" }),
   uploaderId: text("uploader_id")
     .notNull()
     .references(() => user.id),

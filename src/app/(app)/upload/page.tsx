@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { getViewer } from "@/lib/access";
+import { isSuperAdmin } from "@/lib/access-policy";
 import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
 import { getVisibleTripOptions } from "@/lib/queries";
 import { countUnsorted } from "@/lib/unsorted-queries";
@@ -25,7 +26,9 @@ export default async function UploadPage() {
           </Link>
         </p>
       )}
-      <UploadForm trips={tripOptions} people={people} viewerPersonId={viewer.personId} families={families} />
+      <UploadForm trips={tripOptions} people={people} viewerPersonId={viewer.personId} families={families}
+        isSuperAdmin={isSuperAdmin(viewer)}
+      />
     </main>
   );
 }

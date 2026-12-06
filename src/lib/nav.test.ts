@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeSection, NAV_TABS, viewerInitial } from "./nav";
+import { activeSection, ADMIN_TAB, desktopTabs, NAV_TABS, viewerInitial } from "./nav";
 
 describe("activeSection", () => {
   it("treats / as the timeline", () => {
@@ -23,6 +23,7 @@ describe("activeSection", () => {
     expect(activeSection("/settings")).toBe("settings");
     expect(activeSection("/notifications")).toBe("settings");
     expect(activeSection("/countries")).toBe("countries");
+    expect(activeSection("/admin")).toBe("admin");
   });
 
   it("counts every trip page as vacations", () => {
@@ -71,6 +72,28 @@ describe("NAV_TABS", () => {
   it("puts Countries directly after Map", () => {
     const i = NAV_TABS.findIndex((t) => t.key === "map");
     expect(NAV_TABS[i + 1]).toEqual({ key: "countries", href: "/countries", label: "Countries" });
+  });
+});
+
+describe("desktopTabs", () => {
+  it("adds the admin tab before Settings for a super admin only", () => {
+    expect(desktopTabs("super_admin").map((t) => t.key)).toEqual([
+      "timeline",
+      "vacations",
+      "upload",
+      "map",
+      "countries",
+      "family",
+      "admin",
+      "settings",
+    ]);
+    expect(desktopTabs("super_admin")).toContain(ADMIN_TAB);
+    expect(ADMIN_TAB).toEqual({ key: "admin", href: "/admin", label: "Admin" });
+  });
+
+  it("leaves the tabs unchanged for a member", () => {
+    expect(desktopTabs("member")).toBe(NAV_TABS);
+    expect(NAV_TABS.some((t) => t.key === "admin")).toBe(false);
   });
 });
 

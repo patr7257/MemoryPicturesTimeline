@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { FamiliesTab } from "@/components/family/FamiliesTab";
+import type { StorageInfo } from "@/lib/family-storage";
 import { PeopleTab } from "@/components/family/PeopleTab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { initialFamilyTab, type FamilyTab } from "@/lib/family-admin";
@@ -20,6 +21,7 @@ export function FamilyAdmin({
   colors,
   viewerEmail,
   invitePersonId,
+  storage,
 }: {
   families: FamilyWithMembers[];
   people: AdminPerson[];
@@ -27,6 +29,7 @@ export function FamilyAdmin({
   colors: Record<string, string>;
   viewerEmail: string;
   invitePersonId: string | null;
+  storage: Record<string, StorageInfo>;
 }) {
   const hasInvite = invitePersonId !== null;
   const [tab, setTab] = useState<FamilyTab>(() => initialFamilyTab("", hasInvite));
@@ -55,7 +58,7 @@ export function FamilyAdmin({
           </TabsTrigger>
         </TabsList>
         <TabsContent value="families" className="pt-4">
-          <FamiliesTab families={families} people={people} colors={colors} />
+          <FamiliesTab families={families} people={people} colors={colors} storage={storage} />
         </TabsContent>
         <TabsContent value="people" className="pt-4">
           <PeopleTab

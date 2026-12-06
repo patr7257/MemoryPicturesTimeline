@@ -12,6 +12,7 @@ import type { PersonRef } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import type { PickerFamily } from "./PeoplePicker";
+import { HomeFamilySelect, initialHomeFamilyId } from "./HomeFamilySelect";
 import { VacationFields } from "./VacationFields";
 
 export type VacationFormProps = {
@@ -25,9 +26,10 @@ export type VacationFormProps = {
   // starts from the default selection, or the viewer's own person when that is
   // empty (see initialTagged).
   families?: PickerFamily[];
+  isSuperAdmin?: boolean;
 };
 
-export function VacationForm({ people, viewerPersonId, onCreated, onCancel, families }: VacationFormProps) {
+export function VacationForm({ people, viewerPersonId, onCreated, onCancel, families, isSuperAdmin }: VacationFormProps) {
   const byFamily = families !== undefined && families.length > 0;
   const [draft, setDraft] = useState(() =>
     byFamily
@@ -41,6 +43,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
         }
       : emptyDraft(viewerPersonId),
   );
+  const [familyId, setFamilyId] = useState(() => initialHomeFamilyId(families));
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -53,6 +56,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
     setBusy(true);
     try {
       const res = await createTrip({
+        familyId,
         title: draft.title,
         startDate: draft.startDate,
         endDate: draft.endDate || null,
@@ -79,6 +83,13 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
+      <HomeFamilySelect
+        families={families}
+        value={familyId}
+        onChange={setFamilyId}
+        disabled={busy}
+        isSuperAdmin={isSuperAdmin}
+      />
       <VacationFields
         value={draft}
         onChange={setDraft}
@@ -99,7 +110,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
             Cancel
           </Button>
         )}
-        <Button type="submit" disabled={busy || needsSomeone(draft.personIds)} className="h-11 md:h-8">
+        <Button type="submit" disabled={busy || !familyId || needsSomeone(draft.personIds)} className="h-11 md:h-8">
           {busy && <Loader2 className="animate-spin" />}
           Create vacation
         </Button>
