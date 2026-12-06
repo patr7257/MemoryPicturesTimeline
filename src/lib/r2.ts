@@ -49,13 +49,17 @@ export function r2Configured(): boolean {
 export async function presignPut(
   key: string,
   contentType: string,
+  contentLength: number,
 ): Promise<string> {
+  // ContentLength becomes a signed content-length header, so a PUT of any
+  // other size is refused by R2.
   return getSignedUrl(
     getR2(),
     new PutObjectCommand({
       Bucket: r2Bucket(),
       Key: key,
       ContentType: contentType,
+      ContentLength: contentLength,
     }),
     { expiresIn: 600 },
   );

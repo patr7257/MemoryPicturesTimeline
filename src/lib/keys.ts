@@ -30,6 +30,11 @@ export function keyBelongsToPhoto(key: unknown, photoId: unknown): boolean {
   return exts.some((ext) => key === `originals/${photoId}.${ext}`);
 }
 
+// What one stored photo weighs: the original plus both thumbnails.
+export function storedBytes(original: Buffer, thumb400: Buffer, thumb1200: Buffer): number {
+  return original.length + thumb400.length + thumb1200.length;
+}
+
 export function thumbKey(photoId: string, size: 400 | 1200): string {
   return `thumbs/${photoId}-${size}.webp`;
 }

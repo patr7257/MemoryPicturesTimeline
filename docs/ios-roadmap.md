@@ -18,7 +18,11 @@ check it live before relying on it).
 |---|---|
 | Shell | Capacitor around the existing Next.js app, no native rewrite |
 | Path | Phase A: internal TestFlight loading the live site. Later: public paid App Store app with a bundled interface |
-| Customers | Many families. Anyone can start a family space, pay, and invite relatives |
+| Customers | Many families. The family is the customer: it has a plan, a cap on its people (`src/lib/plans.ts`), and anyone in it can be the one who pays. No layer above the family |
+| What is sold | Storage. Each vacation has one home family whose storage holds its photos (built: see `CLAUDE.md`) |
+| First testers | Patrick only, internal TestFlight group |
+| Signing | Reuse the fastlane match repo of EndoMonday (one certificate for both apps) |
+| Push in the first shell | None. The home-screen web app keeps its alerts; native push comes with the bundled app |
 | Sign-in | Passkeys (Face ID) and email magic link only. No Google, so Sign in with Apple is not required (guideline 4.8) |
 | Payments | In-app auto-renewable subscription (In-App Purchase), via RevenueCat |
 | Seller | Enkeltmandsvirksomhed (CVR) on the existing Individual Apple Developer account, same account as EndoMonday |
@@ -28,11 +32,9 @@ check it live before relying on it).
 
 | Question | Notes |
 |---|---|
-| Family testers in Phase A: internal or external TestFlight group? | Internal testers must be users of the App Store Connect team (each needs an Apple ID invited with a role). External group: public link or email invite, up to 10,000, but the first build of each version passes Beta App Review |
-| Reuse the EndoMonday match repo for signing? | An account has a small limit on distribution certificates. One match repo with one certificate for both apps avoids minting another. VERIFY WHEN RUN |
-| Push inside the Phase A app? | Web Push does not work inside a Capacitor WKWebView. Either the family keeps the home-screen PWA for push, or Phase A adds native APNs (copy EndoMonday:`apps/server/src/apns/`) |
-| Subscription prices, cap sizes, free trial | Model decided (free tier with a photo cap, premium adds storage and depth features): see `docs/free-vs-premium.md`. Storage cost is small (R2: 0.015 USD per GB-month, egress free; about 0.15 USD a month for 20 GB beyond the free tier), so price on value, not cost |
-| What happens to the current family when sign-up opens | E.g. a free "founder" family, migrated as the first space |
+| Subscription prices, plan sizes, free trial | Placeholders in `src/lib/plans.ts`, tracked in the pricing issue. Storage cost is small (R2: 0.015 USD per GB-month, egress free), so price on value, not cost |
+| Do paid plans unlock features as well as storage | Undecided: see `docs/free-vs-premium.md` |
+| What happens to the current family when sign-up opens | The current families are on the founder plan (no limit) today. What they get when sales open is not settled |
 | Brand and domain for a product sold to strangers | Today `memories.patrickrobel.dk`. A new domain later means new AASA hosts, passkey rpID and magic-link host: decide before Phase C |
 | What a lapsed subscription does | Recommended: read-only, never delete photos without long notice |
 
@@ -122,8 +124,10 @@ Ordered by dependency. Each ships with its tests.
 1. **Multi-tenancy** (largest change). Today there is no family or tenant id
    anywhere; visibility is per trip, `members.email` is unique across the
    whole database, and super admins (env) see every trip.
-   - New `families` table; `family_id` on `people`, `trips`, `members`;
-     comments, photos and push follow through trips and members.
+   - Built: the existing `families` table is the customer, and every
+     vacation has a home family (`trips.family_id`). Still open: people and
+     members are not owned by one family (a person can be in several), which
+     open sign-up has to settle.
    - Per-family owner and admin roles replace the global `SUPER_ADMIN_EMAILS`
      for content; a separate platform-admin notion for support.
    - Every lookup in `src/lib/access.ts` and every unscoped read (all members,
@@ -135,11 +139,11 @@ Ordered by dependency. Each ships with its tests.
    - Migration: the current family becomes the first space.
 2. **Open sign-up and onboarding**: create a family, invite relatives by
    email. Today login is allowlist-only (`members`, env lists).
-3. **Storage accounting and quotas**: a bytes column per photo, usage per
-   family, quota enforced at presign with a signed content length (today the
-   30 MB limit is only what the client declares). Delete R2 objects when a
-   vacation is deleted (today they are orphaned) and add an orphan sweeper
-   for failed deletes and never-finalized uploads.
+3. **Storage accounting and quotas**: built (a size per photo, usage per
+   family, the limit enforced at presign with a signed content length and
+   again at finalize, stored files deleted with a vacation, a report-only
+   storage audit). Still open: a sweeper that removes the orphans the audit
+   finds, and "Sort later" and moving photos counting against a limit.
 4. **Bundled interface (static export)** for guideline 4.2. Pattern:
    EndoMonday:`apps/web/next.config.ts` (`APP_TARGET` switch: export for the
    app, standalone for the web) and EndoMonday:`apps/web/scripts/check-app-export.mjs`.
@@ -166,8 +170,8 @@ Ordered by dependency. Each ships with its tests.
    today. Needs short-lived signed URLs or a signed token in the query.
    Not solved in EndoMonday (no image-heavy content). NOT YET SEEN
 7. **Subscriptions**: RevenueCat (`@revenuecat/purchases-capacitor`; free up
-   to 2,500 USD monthly tracked revenue, then 1%). VERIFY WHEN RUN. The family
-   owner pays, members are free. Entitlement mirrored server-side from
+   to 2,500 USD monthly tracked revenue, then 1%). VERIFY WHEN RUN. Anyone in the
+   family can pay, once for the family; nobody pays per person. Entitlement mirrored server-side from
    RevenueCat webhooks, so the web app of a paying family is unlocked too
    (guideline 3.1.3(b): fine as long as In-App Purchase is offered in the
    app). Restore Purchases button. No buy buttons or links to other payment

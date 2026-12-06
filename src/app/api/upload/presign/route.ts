@@ -1,6 +1,9 @@
-import { getViewerOrNull } from "@/lib/access";
+import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { ACCEPTED_MIMES, MAX_UPLOAD_BYTES, originalKey } from "@/lib/keys";
 import { presignPut, r2Configured } from "@/lib/r2";
+import { STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { parseUploadTarget } from "@/lib/upload-target";
+import { quotaFactsForFamily } from "@/lib/usage-queries";
 
 // Every refusal is logged: a rejected upload must leave a trace on the server.
 function reject(status: number, error: string, context: Record<string, unknown>): Response {
@@ -20,9 +23,20 @@ export async function POST(req: Request): Promise<Response> {
     filename?: string;
     contentType?: string;
     size?: number;
+    tripId?: string;
+    sortLater?: boolean;
   } | null;
-  if (!body?.contentType || typeof body.size !== "number") {
+  if (!body?.contentType || typeof body.size !== "number" || !Number.isInteger(body.size) || body.size <= 0) {
     return reject(400, "Bad request", { user, contentType: body?.contentType ?? null, size: body?.size ?? null });
+  }
+  const target = parseUploadTarget(body);
+  if (!target) {
+    // An old tab left open during a deploy does not send the target yet.
+    return reject(400, "This page is out of date. Reload it and try again.", {
+      user,
+      contentType: body.contentType,
+      size: body.size,
+    });
   }
   const context = { user, contentType: body.contentType, size: body.size };
   if (body.contentType === "image/heic" || body.contentType === "image/heif") {
@@ -39,8 +53,17 @@ export async function POST(req: Request): Promise<Response> {
     return reject(413, "Photo is larger than 30 MB", context);
   }
 
+  // Sort later is not metered. A vacation is, by its home family's plan.
+  if (target.kind === "trip") {
+    const trip = await findVisibleTrip(viewer, target.tripId);
+    if (!trip) return reject(404, "Trip not found", { ...context, trip: target.tripId });
+    if (!uploadAllowed(await quotaFactsForFamily(trip.familyId), body.size)) {
+      return reject(413, STORAGE_FULL, { ...context, trip: trip.id });
+    }
+  }
+
   const photoId = crypto.randomUUID();
   const key = originalKey(photoId, body.contentType);
-  const url = await presignPut(key, body.contentType);
+  const url = await presignPut(key, body.contentType, body.size);
   return Response.json({ photoId, key, url });
 }

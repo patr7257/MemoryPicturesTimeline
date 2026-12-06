@@ -224,6 +224,45 @@ multi-tenancy work.
   (`src/lib/use-app-version-gate.ts`) and show "A new version is ready"
   (`UpdateBanner`), or reload by themselves while hidden and idle. Anything
   holding work a reload would lose sets `data-unsaved-work` on its root.
+- **The family is the customer**: a family pays for storage, not for seats
+  or (so far) features. Every vacation has one home family
+  (`trips.family_id`), picked on create and changeable on the edit form;
+  it decides whose storage holds the photos and never who sees the vacation.
+  Rules in `src/lib/home-family.ts` (pure, tested): a member picks only a
+  family they are in, a super admin any; a member in no family cannot create
+  a vacation. A family holds at most `MAX_FAMILY_PEOPLE` people
+  (`familiesOverCap`; one above the cap may only shrink). `deleteFamily`
+  refuses while the family is home to a vacation. A null `family_id` means
+  "not placed yet" and exists only for vacations older than this rule;
+  `pnpm backfill:home-family` places the clear ones (dry run; writes only
+  with `BACKFILL_HOME_FAMILY_APPLY=1`), the rest are placed on `/admin`.
+- **Plans and the storage limit**: every number (plan sizes, prices, the
+  people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
+  into copy. `families.plan` holds a plan id; the existing families are on
+  `founder` (no limit). `PLANS_VERIFIED` stays false until the pricing
+  issue is closed by hand: while false `/pricing` is a 404 for everyone
+  but a super admin. `photos.bytes` is the stored size (original plus both
+  resized copies, set at finalize; `pnpm backfill:photo-bytes` fills old
+  rows, dry run unless `BACKFILL_PHOTO_BYTES_APPLY=1`). A family's usage is
+  the sum over the photos of its home vacations
+  (`src/lib/usage-queries.ts`); unsorted photos and unplaced vacations
+  count for no family. Presign and finalize both refuse an upload that
+  would pass the plan's limit (`src/lib/quota.ts`); presign signs the
+  declared content length. A refused original is left in storage on
+  purpose (deleting it could erase a photo a retry is still storing), and a
+  full family stays fully readable. `deleteTrip` removes the stored files
+  of its photos, except photos moved out meanwhile
+  (`src/lib/trip-delete.ts`).
+- **Admin** (`/admin`): super admins only (anyone else gets a 404), built
+  for a desktop. Usage and storage per family, plan select, vacations
+  without a home family, unmeasured and unsorted photos, weekly activity in
+  Copenhagen time. Reads in `src/lib/admin-queries.ts` (the one place that
+  reads across all families, behind the admin check), decisions in
+  `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
+  in `src/actions/admin.ts`. A member sees only their own families'
+  storage, on `/family` (`src/lib/family-storage.ts`).
+  `pnpm storage:audit` compares the bucket with the database and deletes
+  nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal
   (`[upload] ... rejected`), and the phone posts its own failures to
   `/api/upload/report` (`[upload] client failure`). Read them with

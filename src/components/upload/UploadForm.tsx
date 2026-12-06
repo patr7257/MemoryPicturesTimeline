@@ -7,6 +7,7 @@ import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-rea
 import { toast } from "sonner";
 
 import { createTrip } from "@/actions/trips";
+import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
@@ -27,6 +28,7 @@ import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
+import { HomeFamilySelect, initialHomeFamilyId } from "@/components/vacations/HomeFamilySelect";
 import { VacationFields } from "@/components/vacations/VacationFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,12 +65,14 @@ export function UploadForm({
   people,
   viewerPersonId,
   families,
+  isSuperAdmin,
 }: {
   trips: TripOption[];
   people: PersonRef[];
   viewerPersonId: string | null;
   // The viewer's families: with some, "Who was here" asks for the family first.
   families?: PickerFamily[];
+  isSuperAdmin?: boolean;
 }) {
   const router = useRouter();
   const ready = useScriptReady();
@@ -79,6 +83,7 @@ export function UploadForm({
       ? { ...emptyDraft(null), personIds: initialTagged(families ?? [], people.map((p) => p.id), viewerPersonId) }
       : emptyDraft(viewerPersonId),
   );
+  const [familyId, setFamilyId] = useState(() => initialHomeFamilyId(families));
   // The vacation created during this upload, so the select can show it.
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
@@ -133,9 +138,14 @@ export function UploadForm({
       toast.error(problem);
       return null;
     }
+    if (!familyId) {
+      toast.error(byFamily ? "Pick the home family first." : isSuperAdmin ? NO_FAMILY_ADMIN : NO_FAMILY);
+      return null;
+    }
     try {
       const res = await withTimeout("create-trip", () =>
         createTrip({
+          familyId,
           title: draft.title,
           startDate: draft.startDate,
           endDate: draft.endDate || null,
@@ -204,6 +214,7 @@ export function UploadForm({
               filename: state.file.name,
               contentType: state.file.type,
               size: state.file.size,
+              ...(targetTripId === SORT_LATER ? { sortLater: true } : { tripId: targetTripId }),
             }),
             signal,
           }),
@@ -259,6 +270,8 @@ export function UploadForm({
         throw new Error("original missing");
       }
       if (!finalizeRes.ok) {
+        // Refused for size: the original is kept on purpose, but the retry starts at presign again.
+        if (status === 413) patchFile(index, { photoId: undefined, key: undefined });
         fromServer = await serverError(finalizeRes);
         throw new Error("finalize refused");
       }
@@ -355,7 +368,14 @@ export function UploadForm({
         <Label htmlFor="trip">Vacation</Label>
         <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} allowSortLater />
         {tripId === "new" && (
-          <div className="rounded-lg border bg-card p-4">
+          <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
+            <HomeFamilySelect
+              families={families}
+              value={familyId}
+              onChange={setFamilyId}
+              disabled={busy}
+              isSuperAdmin={isSuperAdmin}
+            />
             <VacationFields
               value={draft}
               onChange={setDraft}

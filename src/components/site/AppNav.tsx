@@ -13,6 +13,7 @@ import {
   Plane,
   Plus,
   Settings,
+  ShieldCheck,
   Upload,
   UserRound,
   Users,
@@ -30,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { activeSection, NAV_TABS, viewerInitial, type NavSection } from "@/lib/nav";
+import { activeSection, desktopTabs, viewerInitial, type NavSection } from "@/lib/nav";
 import type { Role } from "@/lib/access-policy";
 import { cn } from "@/lib/utils";
 
@@ -43,6 +44,7 @@ const ICONS: Record<Exclude<NavSection, "account">, LucideIcon> = {
   map: MapPin,
   countries: Globe,
   family: Users,
+  admin: ShieldCheck,
   settings: Settings,
 };
 
@@ -75,7 +77,7 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
           </Link>
 
           <nav aria-label="Main" className="ml-auto hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1">
-            {NAV_TABS.map((tab) => {
+            {desktopTabs(viewer.role).map((tab) => {
               const Icon = ICONS[tab.key];
               const active = section === tab.key;
               const primary = tab.key === "upload";

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq, inArray, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { session, user } from "@/db/auth-schema";
@@ -19,6 +19,7 @@ import { getAdminOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { sendInviteEmail } from "@/lib/email";
 import { cleanFamilyName, cleanIds, isUuid } from "@/lib/family-admin";
+import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familiesOverCap } from "@/lib/home-family";
 import {
   buildLoginUrl,
   isSelfLockout,
@@ -42,6 +43,33 @@ const HAS_LOGIN = "Remove their login on the People tab first";
 function pgCode(err: unknown): string | undefined {
   const e = err as { code?: string; cause?: { code?: string } };
   return e?.cause?.code ?? e?.code;
+}
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+// Locks the family rows (ordered by id, so two admins cannot deadlock) until the
+// transaction ends: a second admin's cap check then waits and sees our members.
+// Returns the ids that exist.
+async function lockFamilies(tx: Tx, ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await tx
+    .select({ id: families.id })
+    .from(families)
+    .where(inArray(families.id, ids))
+    .orderBy(asc(families.id))
+    .for("update");
+  return rows.map((r) => r.id);
+}
+
+// The current member ids of each family, read inside the transaction.
+async function membersOf(tx: Tx, familyIds: string[]): Promise<Map<string, string[]>> {
+  const rows = await tx
+    .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
+    .from(familyPeople)
+    .where(inArray(familyPeople.familyId, familyIds));
+  const map = new Map<string, string[]>(familyIds.map((id) => [id, []]));
+  for (const r of rows) map.get(r.familyId)?.push(r.personId);
+  return map;
 }
 
 const refresh = () => revalidatePath("/", "layout");
@@ -100,10 +128,14 @@ export async function deleteFamily(id: string): Promise<ActionResult> {
   if (!(await getAdminOrNull())) return fail(NOT_ADMIN);
   if (!isUuid(id)) return { ok: true };
   try {
-    await getDb().delete(families).where(eq(families.id, id));
+    const db = getDb();
+    const home = await db.select({ id: trips.id }).from(trips).where(eq(trips.familyId, id)).limit(1);
+    if (home.length > 0) return fail(FAMILY_HAS_VACATIONS);
+    await db.delete(families).where(eq(families.id, id));
     refresh();
     return { ok: true };
-  } catch {
+  } catch (err) {
+    if (pgCode(err) === "23503") return fail(FAMILY_HAS_VACATIONS);
     return fail(GENERIC);
   }
 }
@@ -118,11 +150,15 @@ export async function setFamilyPeople(
   if (!isUuid(familyId) || !ids) return fail("That family or person no longer exists");
   try {
     const ok = await getDb().transaction(async (tx) => {
-      const fam = await tx.query.families.findFirst({ where: eq(families.id, familyId) });
-      if (!fam) return false;
+      if ((await lockFamilies(tx, [familyId])).length === 0) return false;
       if (ids.length > 0) {
         const found = await tx.select({ id: people.id }).from(people).where(inArray(people.id, ids));
         if (found.length !== ids.length) return false;
+      }
+      const now = await membersOf(tx, [familyId]);
+      const over = familiesOverCap([{ familyId, currentIds: now.get(familyId) ?? [], nextIds: ids }]);
+      if (over.length > 0) return "full" as const;
+      if (ids.length > 0) {
         await tx
           .insert(familyPeople)
           .values(ids.map((personId) => ({ familyId, personId })))
@@ -135,6 +171,7 @@ export async function setFamilyPeople(
       }
       return true;
     });
+    if (ok === "full") return fail(FAMILY_FULL);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };
@@ -159,6 +196,17 @@ export async function addPerson(input: {
     const taken = await db.select({ color: people.color }).from(people);
     const color = firstFreeColorKey(taken.map((r) => r.color));
     const id = await db.transaction(async (tx) => {
+      if (familyIds.length > 0) {
+        await lockFamilies(tx, familyIds);
+        const now = await membersOf(tx, familyIds);
+        const over = familiesOverCap(
+          familyIds.map((familyId) => {
+            const currentIds = now.get(familyId) ?? [];
+            return { familyId, currentIds, nextIds: [...currentIds, "new-person"] };
+          }),
+        );
+        if (over.length > 0) return null;
+      }
       const [row] = await tx.insert(people).values({ name, color }).returning({ id: people.id });
       if (familyIds.length > 0) {
         await tx
@@ -167,6 +215,7 @@ export async function addPerson(input: {
       }
       return row.id;
     });
+    if (id === null) return fail(FAMILY_FULL);
     refresh();
     return { ok: true, id };
   } catch (err) {
@@ -313,11 +362,16 @@ export async function setPersonFamilies(
       const person = await tx.query.people.findFirst({ where: eq(people.id, personId) });
       if (!person) return false;
       if (ids.length > 0) {
-        const found = await tx
-          .select({ id: families.id })
-          .from(families)
-          .where(inArray(families.id, ids));
+        const found = await lockFamilies(tx, ids);
         if (found.length !== ids.length) return false;
+        const now = await membersOf(tx, ids);
+        const over = familiesOverCap(
+          ids.map((familyId) => {
+            const currentIds = now.get(familyId) ?? [];
+            return { familyId, currentIds, nextIds: [...currentIds, personId] };
+          }),
+        );
+        if (over.length > 0) return "full" as const;
         await tx
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))
@@ -330,6 +384,7 @@ export async function setPersonFamilies(
       }
       return true;
     });
+    if (ok === "full") return fail(FAMILY_FULL);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };

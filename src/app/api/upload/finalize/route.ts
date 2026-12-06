@@ -6,9 +6,11 @@ import { getDb } from "@/db";
 import { photos, trips } from "@/db/schema";
 import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import { processOriginal } from "@/lib/images";
-import { keyBelongsToPhoto, thumbKey } from "@/lib/keys";
+import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
 import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
+import { finalizeLimitStep, STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { quotaFactsForFamily } from "@/lib/usage-queries";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { fillTripLocations } from "@/lib/fill-locations";
 import { reverseGeocode } from "@/lib/geocode";
@@ -63,9 +65,8 @@ export async function POST(req: Request): Promise<Response> {
 
   // Idempotent: a retry after a half-completed finalize returns the row that
   // already exists (r2_key_original is UNIQUE).
-  const existing = await db.query.photos.findFirst({
-    where: eq(photos.r2KeyOriginal, body.key),
-  });
+  const findExisting = () => db.query.photos.findFirst({ where: eq(photos.r2KeyOriginal, body.key!) });
+  const existing = await findExisting();
   if (existing) {
     if (existing.tripId !== tripId || existing.uploaderId !== viewer.userId) {
       return reject(400, "Bad key", context);
@@ -79,6 +80,24 @@ export async function POST(req: Request): Promise<Response> {
   } catch {
     // The PUT to R2 never landed; the client must re-upload from presign.
     return reject(410, "Original not found in storage, upload again", context);
+  }
+
+  // Checked again here: presign cannot know what other uploads are in flight.
+  if (trip && !uploadAllowed(await quotaFactsForFamily(trip.familyId), original.length)) {
+    // A retry can pass the check above while the first request is still
+    // storing this photo. Look again before refusing.
+    const stored = await findExisting();
+    const step = finalizeLimitStep({ allowed: false, rowExists: Boolean(stored) });
+    if (step === "return-existing" && stored) {
+      if (stored.tripId !== tripId || stored.uploaderId !== viewer.userId) {
+        return reject(400, "Bad key", context);
+      }
+      return Response.json({ photo: stored, existed: true });
+    }
+    // The refused original is left in storage on purpose: a request still
+    // processing this photo may be about to store its row, and a deleted
+    // original cannot be brought back. pnpm storage:audit lists leftovers.
+    return reject(413, STORAGE_FULL, context);
   }
 
   let processed: Awaited<ReturnType<typeof processOriginal>>;
@@ -113,6 +132,7 @@ export async function POST(req: Request): Promise<Response> {
       width: processed.width,
       height: processed.height,
       blurhash: processed.blurhash,
+      bytes: storedBytes(original, processed.thumb400, processed.thumb1200),
       takenAt: meta.takenAt,
       scannedAt: meta.scannedAt,
       lat,

@@ -5,16 +5,23 @@ import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { tripPeople, trips, tripShares } from "@/db/schema";
+import { families, photos, tripPeople, trips, tripShares } from "@/db/schema";
 import { findVisibleTrip, getViewer, tripAudienceUserIds } from "@/lib/access";
 import { validateLatLng } from "@/lib/photo-location";
 import { AccessError, canManageTrip, type Viewer } from "@/lib/access-policy";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
+import { isUuid } from "@/lib/family-admin";
 import { getPersonFacts } from "@/lib/family-queries";
+import { CANNOT_MOVE_HOME, canMoveHomeFamily, decideHomeFamily } from "@/lib/home-family";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
+import { deleteObjects, r2Configured } from "@/lib/r2";
+import { keysSafeToDelete } from "@/lib/trip-delete";
 import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
+
+// deleteObjects takes at most 1000 keys per call.
+const R2_DELETE_BATCH = 1000;
 
 const GENERIC = "Something went wrong. Try again.";
 
@@ -41,8 +48,19 @@ async function requireManagedTrip(viewer: Viewer, tripId: string) {
   return trip;
 }
 
+// The home family for a create or an edit: the family must exist and the
+// viewer must be allowed to pick it (decideHomeFamily).
+async function homeFamilyFor(viewer: Viewer, familyId: unknown) {
+  const exists =
+    isUuid(familyId) &&
+    !!(await getDb().query.families.findFirst({ where: eq(families.id, familyId) }));
+  return decideHomeFamily(viewer, familyId, exists);
+}
+
 export type CreateTripInput = {
   title: string;
+  // The family whose storage holds the photos. It never decides who sees the vacation.
+  familyId: string;
   startDate: string; // yyyy-mm-dd
   endDate?: string | null;
   locationName?: string | null;
@@ -63,6 +81,9 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
   let id: string;
   let personIds: string[];
   try {
+    const home = await homeFamilyFor(viewer, input.familyId);
+    if (!home.ok) return fail(home.error);
+
     // Every tag is new here: each must be someone the viewer may tag. A
     // refusal writes nothing.
     const requested = input.personIds ?? [];
@@ -81,6 +102,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
           locationName: input.locationName?.trim() || null,
           description: input.description?.trim() || null,
           createdBy: viewer.userId,
+          familyId: home.familyId,
         })
         .returning({ id: trips.id });
       if (personIds.length > 0) {
@@ -125,12 +147,23 @@ export type UpdateTripInput = {
   lat?: number | null;
   lng?: number | null;
   coverPhotoId?: string | null;
+  familyId?: string;
 };
 
 export async function updateTrip(input: UpdateTripInput): Promise<void> {
-  await requireManagedTrip(await getViewer(), input.id);
+  const viewer = await getViewer();
+  const current = await requireManagedTrip(viewer, input.id);
   const db = getDb();
   const patch: Partial<typeof trips.$inferInsert> = {};
+  // Only a change is checked: saving with the same home family is a no-op.
+  if (input.familyId !== undefined && input.familyId !== current.familyId) {
+    if (!canMoveHomeFamily(viewer, current.familyId ?? null)) {
+      throw new AccessError(CANNOT_MOVE_HOME);
+    }
+    const home = await homeFamilyFor(viewer, input.familyId);
+    if (!home.ok) throw new AccessError(home.error);
+    patch.familyId = home.familyId;
+  }
   if (input.title !== undefined) {
     const t = input.title.trim();
     if (!t) throw new Error("Title cannot be empty");
@@ -247,7 +280,37 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
 
 export async function deleteTrip(tripId: string): Promise<void> {
   await requireManagedTrip(await getViewer(), tripId);
-  // Photo rows cascade; R2 objects become orphans (cheap, swept later).
-  await getDb().delete(trips).where(eq(trips.id, tripId));
+  const db = getDb();
+  // The keys must be read before the delete: the photo rows cascade with the vacation.
+  const rows = await db
+    .select({ id: photos.id, original: photos.r2KeyOriginal, k400: photos.r2Key400, k1200: photos.r2Key1200 })
+    .from(photos)
+    .where(eq(photos.tripId, tripId));
+  const collected = rows.map((r) => ({ photoId: r.id, keys: [r.original, r.k400, r.k1200] }));
+  await db.delete(trips).where(eq(trips.id, tripId));
+
+  // A photo moved to another vacation since the read survived the cascade: keep its files.
+  const survivors =
+    collected.length > 0
+      ? await db
+          .select({ id: photos.id })
+          .from(photos)
+          .where(inArray(photos.id, collected.map((c) => c.photoId)))
+      : [];
+  const keys = keysSafeToDelete(collected, new Set(survivors.map((s) => s.id)));
+
+  // Storage is best effort: an orphaned object is cheap, a failed action that
+  // already removed the rows is not. Log the vacation id only.
+  if (r2Configured()) {
+    for (let i = 0; i < keys.length; i += R2_DELETE_BATCH) {
+      try {
+        await deleteObjects(keys.slice(i, i + R2_DELETE_BATCH));
+      } catch (err) {
+        console.error("[trips] storage delete failed for trip", tripId, err instanceof Error ? err.name : "error");
+      }
+    }
+  } else if (keys.length > 0) {
+    console.error("[trips] storage not configured, objects left for trip", tripId);
+  }
   revalidatePath("/", "layout");
 }
