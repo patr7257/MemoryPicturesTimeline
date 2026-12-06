@@ -12,7 +12,9 @@
     "verify": "pnpm build && pnpm check-types && pnpm test",
     "test:scripts": "node --test scripts/*.test.mjs",
     "backfill:visited": "node --import tsx scripts/backfill-visited.mjs",
-    "backfill:photo-bytes": "node scripts/backfill-photo-bytes.mjs",    "fill-locations": "node --import tsx scripts/fill-locations.mjs",
+    "backfill:photo-bytes": "node scripts/backfill-photo-bytes.mjs",
+    "backfill:home-family": "node --import tsx scripts/backfill-home-family.mjs",
+    "fill-locations": "node --import tsx scripts/fill-locations.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "auth:generate": "npx @better-auth/cli generate --config src/lib/auth.ts --output src/db/auth-schema.ts"
