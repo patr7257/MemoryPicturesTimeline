@@ -103,9 +103,10 @@ public class MemoriesCastPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func endSession(_ call: CAPPluginCall) {
+        // true also stops the page on the TV, for every phone connected to it.
+        let stopTv = call.getBool("stopTv") ?? true
         DispatchQueue.main.async {
-            // true: also stops the page on the TV when another phone is connected to it.
-            self.context.sessionManager.endSessionAndStopCasting(true)
+            self.context.sessionManager.endSessionAndStopCasting(stopTv)
             call.resolve()
         }
     }
@@ -228,11 +229,12 @@ public class MemoriesCastPlugin: CAPPlugin, CAPBridgedPlugin {
 extension MemoriesCastPlugin: GCKSessionManagerListener {
     public func sessionManager(_ sessionManager: GCKSessionManager, didStart session: GCKCastSession) {
         attach(to: session)
-        // A page that never opens its channel is of no use: end it, so the site gets an answer.
+        // Without a channel this phone cannot use the page: leave, so the site gets an answer. The
+        // page is not stopped, someone else may be using it.
         guard let started = channel, !channelUp else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) {
             if self.channel === started, !self.channelUp {
-                self.context.sessionManager.endSessionAndStopCasting(true)
+                self.context.sessionManager.endSessionAndStopCasting(false)
             }
         }
     }

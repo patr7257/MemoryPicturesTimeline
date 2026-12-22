@@ -41,6 +41,13 @@ test("only the events, results and state fields of the contract are sent", () =>
   }
 });
 
+test("the TV page is stopped only when the site asks for it", () => {
+  assert.ok(protocol.includes("endSession({ stopTv })"));
+  assert.ok(swift.includes('call.getBool("stopTv")'));
+  const passed = [...swift.matchAll(/endSessionAndStopCasting\((\w+)\)/g)].map((m) => m[1]).sort();
+  assert.deepEqual(passed, ["false", "stopTv"]);
+});
+
 test("Info.plist lets iOS look for the receiver", () => {
   assert.ok(plist.includes("<string>_googlecast._tcp</string>"));
   assert.ok(plist.includes(`<string>_${constant("CAST_APP_ID")}._googlecast._tcp</string>`));
