@@ -15,6 +15,7 @@ import { Play, Plane, Search, SearchX, X } from "lucide-react";
 import type { TimelineYear } from "@/lib/queries";
 import type { FilterFamily, ResolvedFilter, filterQuery } from "@/lib/person-filter";
 import { searchYears } from "@/lib/trip-search";
+import { CastButton } from "@/components/cast/CastButton";
 import { GlobeOfMemories } from "@/components/globe/GlobeOfMemories";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { Button } from "@/components/ui/button";
@@ -135,6 +136,7 @@ export function TimelineView({
             <Play />
             Play slideshow
           </Button>
+          <CastButton />
         </div>
       </TimelineHeader>
 

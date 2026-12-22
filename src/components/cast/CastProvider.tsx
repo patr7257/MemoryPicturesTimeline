@@ -1,0 +1,214 @@
+"use client";
+
+// Casting for every signed-in page: finds the sender (browser or iPhone app),
+// keeps the session, and collects what the current page shows. The decisions
+// are in src/lib/cast/remote-core.ts. Without `allowed` nothing is loaded and
+// useCast() is null, so no cast control renders anywhere.
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { toast } from "sonner";
+
+import { CastHelp } from "@/components/cast/CastHelp";
+import { CastRemote } from "@/components/cast/CastRemote";
+import { isAppShell } from "@/lib/app-shell";
+import { createAppSender, type CastBridge } from "@/lib/cast/app-sender";
+import { createBrowserSender, type CastWindow } from "@/lib/cast/browser-sender";
+import type { CastControl, CastPassResponse, CastShow, CastView } from "@/lib/cast/protocol";
+import {
+  browserCanCast,
+  createCastSession,
+  pickView,
+  type CastSession,
+  type CastSnapshot,
+  type ViewEntry,
+} from "@/lib/cast/remote-core";
+import type { CastPlatform, CastSender } from "@/lib/cast/sender";
+
+export type CastApi = {
+  platform: CastPlatform;
+  snapshot: CastSnapshot;
+  connecting: boolean;
+  connect(): void;
+  stop(): void;
+  play(show: CastShow): void;
+  control(action: CastControl): void;
+  openRemote(): void;
+};
+
+type Register = (id: string, view: CastView | null) => void;
+
+const ApiContext = createContext<CastApi | null>(null);
+const ViewContext = createContext<Register | null>(null);
+
+export const useCast = () => useContext(ApiContext);
+
+// What the current page shows on the TV. Pages without a view leave it alone.
+export function useCastView(view: CastView | null) {
+  const register = useContext(ViewContext);
+  const id = useId();
+  const key = view ? JSON.stringify(view) : null;
+  useEffect(() => {
+    register?.(id, key ? (JSON.parse(key) as CastView) : null);
+  }, [register, id, key]);
+  useEffect(() => () => register?.(id, null), [register, id]);
+}
+
+export const PROBLEMS: Record<NonNullable<CastSnapshot["problem"]>, string> = {
+  pass: "Could not reach Memories to start casting. Trying again.",
+  not_found: "The TV could not open that. It may no longer be shared with you.",
+  load_failed: "The TV could not load that. Check its internet connection.",
+  send: "The TV did not get that. Try again.",
+};
+
+async function fetchPass(): Promise<CastPassResponse> {
+  const res = await fetch("/api/cast/pass", { method: "POST" });
+  if (!res.ok) throw new Error(`cast pass ${res.status}`);
+  return (await res.json()) as CastPassResponse;
+}
+
+// One per page load: Google's framework and the app's plugin are set up once.
+let senderPromise: Promise<CastSender | null> | null = null;
+
+function findSender(): Promise<CastSender | null> {
+  senderPromise ??= (async () => {
+    if (isAppShell(window as never)) {
+      return createAppSender((window as unknown as { Capacitor?: CastBridge }).Capacitor);
+    }
+    if (!browserCanCast(navigator.userAgent)) return null;
+    return createBrowserSender(window as unknown as CastWindow);
+  })().catch(() => null);
+  return senderPromise;
+}
+
+const TICK_MS = 5_000;
+const none = () => () => {};
+
+export function CastProvider({ allowed, children }: { allowed: boolean; children: React.ReactNode }) {
+  const [active, setActive] = useState<{ session: CastSession; sender: CastSender } | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const views = useRef(new Map<string, CastView>());
+  const sessionRef = useRef<CastSession | null>(null);
+
+  const currentView = useCallback(() => {
+    const entries: ViewEntry[] = Array.from(views.current, ([id, view]) => ({ id, view }));
+    return pickView(entries);
+  }, []);
+  const register = useCallback<Register>(
+    (id, view) => {
+      if (view) views.current.set(id, view);
+      else if (!views.current.delete(id)) return;
+      sessionRef.current?.setView(currentView());
+    },
+    [currentView],
+  );
+
+  useEffect(() => {
+    if (!allowed) return;
+    let gone = false;
+    let cleanup = () => {};
+    void findSender().then((sender) => {
+      if (!sender || gone) return;
+      const session = createCastSession({ sender, fetchPass, now: Date.now });
+      sessionRef.current = session;
+      session.setView(currentView());
+      const offState = sender.subscribeState(session.setSender);
+      const offMessage = sender.subscribeMessage(session.receive);
+      const timer = window.setInterval(session.tick, TICK_MS);
+      const visible = () => {
+        if (document.visibilityState === "visible") session.refresh();
+      };
+      document.addEventListener("visibilitychange", visible);
+      cleanup = () => {
+        offState();
+        offMessage();
+        window.clearInterval(timer);
+        document.removeEventListener("visibilitychange", visible);
+        sessionRef.current = null;
+      };
+      setActive({ session, sender });
+    });
+    return () => {
+      gone = true;
+      cleanup();
+      setActive(null);
+    };
+  }, [allowed, currentView]);
+
+  const snapshot = useSyncExternalStore(
+    active?.session.subscribe ?? none,
+    () => active?.session.getSnapshot() ?? null,
+    () => null,
+  );
+
+  // A slideshow found on (re)connecting opens the remote, once.
+  const hasShow = !!snapshot?.tv?.show;
+  const [seenShow, setSeenShow] = useState(false);
+  if (hasShow !== seenShow) {
+    setSeenShow(hasShow);
+    if (hasShow) setRemoteOpen(true);
+  }
+
+  const problem = snapshot?.problem ?? null;
+  useEffect(() => {
+    if (problem) toast.error(PROBLEMS[problem], { id: "cast" });
+  }, [problem]);
+
+  const api = useMemo<CastApi | null>(() => {
+    if (!active || !snapshot) return null;
+    const { session, sender } = active;
+    return {
+      platform: sender.platform,
+      snapshot,
+      connecting,
+      connect() {
+        setConnecting(true);
+        sender
+          .requestSession()
+          .then((result) => {
+            if (result === "no_devices") setHelpOpen(true);
+          })
+          .catch(() => toast.error("Could not connect to the TV. Try again.", { id: "cast" }))
+          .finally(() => setConnecting(false));
+      },
+      stop() {
+        setRemoteOpen(false);
+        void session.stop();
+      },
+      play(show) {
+        session.play(show);
+        setRemoteOpen(true);
+      },
+      control: session.control,
+      openRemote: () => setRemoteOpen(true),
+    };
+  }, [active, snapshot, connecting]);
+
+  return (
+    <ViewContext.Provider value={register}>
+      <ApiContext.Provider value={api}>
+        {children}
+        {api && (
+          <>
+            <CastRemote
+              api={api}
+              open={remoteOpen && api.snapshot.sender.connected}
+              onOpenChange={setRemoteOpen}
+            />
+            <CastHelp platform={api.platform} open={helpOpen} onOpenChange={setHelpOpen} />
+          </>
+        )}
+      </ApiContext.Provider>
+    </ViewContext.Provider>
+  );
+}
