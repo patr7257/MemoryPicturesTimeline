@@ -505,6 +505,18 @@ describe("closing", () => {
     expect(of("close")).toHaveLength(1);
   });
 
+  it("keeps the message up when the pass runs out mid-show, and closes 30 minutes later", () => {
+    play(3);
+    leave("a");
+    wait(12 * 60 * MIN);
+    expect(screen().name).toBe("message");
+    expect(of("close")).toEqual([]);
+    wait(30 * MIN - 1);
+    expect(of("close")).toEqual([]);
+    wait(1);
+    expect(of("close")).toHaveLength(1);
+  });
+
   it("closes a page no phone ever used", () => {
     state = core.init("tv", now);
     wait(30 * MIN);

@@ -120,6 +120,8 @@
 
   function expire(s, effects) {
     if (s.passOver || !s.pass) return;
+    // A show that was running counts as idle from now, not from when it began.
+    if (running(s)) s.idleSince = s.lastNow;
     s.passOver = true;
     s.pass = null;
     s.passExpiresAt = null;
