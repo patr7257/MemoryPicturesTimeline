@@ -4,7 +4,7 @@ import { photoImageResponse } from "@/lib/image-response";
 import { r2Configured } from "@/lib/r2";
 
 // The image proxy for the TV: a pass instead of a session, no originals and no
-// unsorted photos.
+// unsorted photos. Nothing may keep a copy: the pass can end at any time.
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string; size: string }> },
@@ -17,5 +17,5 @@ export async function GET(
   if (!size) return castJson({ error: "Bad size" }, 400);
   const found = await findCastPhoto(caster.viewer, id);
   if (!found) return castJson({ error: "Not found" }, 404);
-  return photoImageResponse(found.photo, size);
+  return photoImageResponse(found.photo, size, "private, no-store");
 }
