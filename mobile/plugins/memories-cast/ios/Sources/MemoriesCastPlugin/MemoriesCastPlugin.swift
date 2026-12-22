@@ -272,7 +272,7 @@ extension MemoriesCastPlugin: GCKDiscoveryManagerListener {
 }
 
 extension MemoriesCastPlugin: GCKGenericChannelDelegate {
-    public func castChannel(_ channel: GCKGenericChannel, didReceiveTextMessage message: String, withNamespace protocolNamespace: String) {
+    public func cast(_ channel: GCKGenericChannel, didReceiveTextMessage message: String, withNamespace protocolNamespace: String) {
         notifyListeners("castMessage", data: ["message": message])
     }
 
