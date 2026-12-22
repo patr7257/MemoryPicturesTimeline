@@ -1,64 +1,68 @@
 # HANDOVER.md
 
-## Date, branch, PR, CI
+## Scope
 
-2026-11-21, branch `main` (push to main = Dokploy production deploy, watch
-paths cover src/public/package/Dockerfile/drizzle). The families release went
-in through one pull request. The repo has no CI workflows: the gate is
-`pnpm verify` run locally. Live at `https://memories.patrickrobel.dk`
-(`/version.json` shows the commit).
+Launching Memories as a paid iPhone app: Patrick's company with a CVR number,
+the business setup at Apple, and the product changes a public paid app needs.
+Long view with status markers: `docs/ios-roadmap.md` (Phases B, C and D).
+Facts a session needs: `CLAUDE.md`.
 
 ## TLDR of session outcome
 
-- **Families**: people are grouped into families, set up by super admins on
-  `/family`. A member sees only the people and country maps of their own
-  families, and the vacations they created, are tagged on or had shared with
-  them. Design: `docs/superpowers/specs/2026-11-21-families-design.md`. The
-  facts a session needs are in `CLAUDE.md` (Families, Tagging and sharing,
-  Filter, Person colours, Auto-visited, Countries).
-- **One filter** (family chips, then names) on timeline, map, vacations,
-  slideshow and countries. No "Everyone".
-- **Countries**: globe colour glitch fixed (the shapes file needed unwrapping
-  at the antimeridian, which also fixed the server putting the far north in
-  Russia), hover tint, a tap only opens the card, several people in one view
-  with a colour each, countries filled in from vacations.
-- **`/family`** replaces `/people` and `/members`; **`/settings`** (gear icon)
-  holds Alerts. The old routes redirect.
-- **Archive import**: old vacations back to 2000 were created with photos and
-  video stills from two USB drives. Each such vacation has a note saying
-  which folder or DVD and which minutes its pictures came from.
-- **Database**: migration applied (families, family links, vacation shares,
-  person colour). The two families, the colours and the first auto-visited
-  marks are in place.
+- **Done**: signing in inside the iPhone app. The passkey and the sign-in mail
+  both work on Patrick's iPhone.
+- **Done**: text fields no longer make an iPhone zoom in (every field is 16px
+  on touch screens).
+- **Done, not proven on a real TV**: casting to Chromecast and Google TV from
+  the iPhone app and from Chrome. The button shows for super admins only.
+- **Done, not yet seen against Apple**: the TestFlight tester step adds a
+  tester Apple refuses to assign, and never fails an uploaded build.
+- **Not started**: the company, the paid-app setup at Apple, and everything in
+  Phase C that is not marked built.
+- **Not started**: notifications in the iPhone app (native push).
 
 ## Prioritized next steps
 
-1. Have one family member who is not a super admin sign in and confirm what
-   they see: only their own family on `/family`, in the filters and on
-   `/countries`; no vacation they are not tagged on or shared into.
-2. Invites: on `/family`, People tab, use Resend for the members who never
-   signed in, and click Resend on your own row once to confirm the invite
-   mail itself arrives (sign-in mail is proven, the invite template is not).
-3. Check the guesses from the archive import and correct them in the app:
-   places and dates of the video vacations (no date on the tapes), the
-   Campingferie 2001 place (set to Harzen from the footage), and whether
-   every tagged person was really on each old vacation (the four ski trips
-   from the action camera are corrected to Patrick only).
-4. Add photos to the vacations that have none yet; their notes say where to
-   look.
-5. Carried over: fix the doubtful backfilled photo locations by hand with the
-   place pencil (`pnpm fill-locations` reports what is left), and find out
-   whose uploads lose GPS (per-uploader query in the Neon SQL editor).
-6. iOS app: the plan from family web app to paid App Store app is in
-   `docs/ios-roadmap.md` (decisions, phases A to D, open decisions,
-   accountant questions). Start with its open decisions, then Phase A.
-7. Parked ideas: a fade when a country is marked, the share image layout,
-   bulk "set location for selected photos", place search in the picker
-   (Photon), HEIC via client-side conversion, video, regions and cities for
-   the countries map, a committed script for importing from an archive folder
-   (this session used one-off scripts that were not kept).
+1. Company first, with Patrick, one step at a time: read the live rules on
+   `https://virk.dk` and `https://skat.dk`, settle the open questions in
+   Phase B and the accountant list in the roadmap, then register the
+   enkeltmandsvirksomhed with MitID. Only Patrick can submit it. Settle early:
+   company name, address (it becomes public), industry code, start date, moms.
+2. Business bank account or a separate account, as Apple's payout form needs.
+3. App Store Connect, Business: Paid Apps Agreement, bank, tax forms, Small
+   Business Program, trader status under the Digital Services Act (address,
+   phone and email become public; verification can take weeks, so start it
+   the day the CVR exists). EndoMonday shares the account and is declared
+   non-trader: decide what the change means for it.
+4. Settle the plan numbers (GitHub issue 18) and the decisions below, then flip
+   `PLANS_VERIFIED`.
+5. Brainstorm and write the design for the paid app, in rounds. Suggested
+   order: open sign-up and family ownership, bundled interface with bearer
+   sign-in (with signed image URLs), account and family deletion with data
+   export, subscriptions through RevenueCat, native push and native photo
+   picker, then the store listing and review notes.
+6. Test casting on a real TV with the four tests in
+   `docs/superpowers/specs/2026-12-22-chromecast-design.md`. For that, register
+   the device in the Cast console (its Cast serial number, 15 minutes wait, a
+   restart). Then publish the receiver and set `CAST_OPEN_TO_EVERYONE` to true.
+7. Native notifications: APNs with EndoMonday `apps/server/src/apns/` as the
+   reference, Web Push kept for browsers. `push_subscriptions` needs a platform
+   and token shape; the prune logic in `src/lib/push/send.ts` is the seam.
+   Brainstorm first.
+8. Smaller leftovers: harden `src/components/auth/AppLinkListener.tsx` (a
+   module-level in-flight set, read the handled list again just before
+   recording); a test for the `updateTrip` home family wiring; keyboard focus
+   is lost after the Cast "No TV found" dialog closes; the TV page has no
+   handwriting font of its own; at 1280 px a super admin's avatar overlaps
+   "Admin" in the top bar.
 
 ## Verbatim resume commands
+
+Start an iPhone build from main (signs and uploads to TestFlight):
+
+```powershell
+cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; $env:GH_CONFIG_DIR = "C:\Users\pr\.config\gh-personal"; gh workflow run ios.yml -R patr7257/MemoryPicturesTimeline --ref main; Remove-Item Env:\GH_CONFIG_DIR
+```
 
 ```powershell
 cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm dev
@@ -69,55 +73,72 @@ cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm verify
 ```
 
 ```powershell
-cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm backfill:visited
+cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm storage:audit
 ```
 
-## Gotchas discovered this session
+## Gotchas discovered
 
-- An editor that has `.env` open writes its own older copy back over any tool
-  that changes the file. Close the file (or save from the editor) before
-  blaming the tool.
-- `scripts\push-dokploy-env.ps1` replaces the whole production env from the
-  local `.env` and makes a new auth secret, which signs everyone out. Run it
-  only on purpose, and only when the local file has every key.
-- A vacation's own place (`trips.lat`, `trips.lng`) is the spot of the first
-  GPS photo ever uploaded to it and can be wrong on a vacation that has
-  photos. Auto-visited therefore uses it only when a vacation has no located
-  photo.
-- `world-atlas` 50m shapes are stitched across the antimeridian and cut open
-  at the pole. Anything that draws or tests points against them must go
-  through `src/lib/antimeridian.ts` first.
-- To run the app's TypeScript modules from plain Node (a one-off check
-  against the database): `node --import tsx`, plus a stub for the
-  `server-only` import. Do not add the `react-server` condition: `next`
-  modules then fail to load.
-- `pnpm exec next typegen` regenerates the typed routes without a full build
-  when `pnpm check-types` fails on a new route's href.
-- Raw `pg` writes a JavaScript Date in the machine's time zone. A camera wall
-  clock goes in as text (`'2012-05-17 10:00:00'`), never as a Date.
-- Old cameras lie: one camera in the archive ran a year behind for two
-  years, and action cameras reset their clock. Check a folder's dates against
-  its name before trusting EXIF.
-- A fresh worktree that was moved needs `CI=true pnpm install` (a plain
-  install aborts without a terminal).
-- Still true from earlier: production Next.js hides the message of an error
-  thrown in a server action (return `{ ok: false, error }`), a Turbopack
-  build can crash with "failed to receive message" (rerun `pnpm verify`), and
-  `pnpm dev` rewrites `next-env.d.ts` (never commit it).
+- GitHub often has no arm64 Mac free: the job waits 15 minutes and fails
+  without a single step. The repository variable `IOS_RUNNER` is therefore
+  `macos-15-intel`.
+- iOS gives no way to tell "local network permission refused" from "no TV
+  here", so the app's Cast button always shows for whoever may cast.
+- A Cast receiver that is not published is found only by devices registered in
+  the Cast console.
+- The sign-in screen says "on its way" for any address. When no mail comes,
+  look for `magic-link request for non-family email dropped` in the service log.
+- An iPhone app build and the site are deployed separately: the app loads the
+  live site, so a change to the Cast contract must keep older app builds
+  working.
+- Claude Code's auto mode refuses writes to the production database
+  (`pnpm db:migrate`, any script with an apply flag). Hand Patrick the line;
+  read-only queries and dry runs are allowed.
+- A family created on `/family` starts on the Free plan. Set it to Founder
+  on `/admin` until plans are sold.
+- `src/app/og-image.test.ts` imports the root layout and stubs every
+  component it mounts. A new component in `src/app/layout.tsx` needs a stub.
+- Vitest does not resolve the `@/` alias: use relative imports in files that
+  are unit tested directly.
+- A client component must not import `src/lib/plans.ts` (it carries the
+  prices). The people cap lives in `src/lib/family-cap.ts`.
+- The iPhone workflow builds on every push to a pull request that carries
+  the label `ios-build` (macOS minutes). Remove the label when not building.
+- The signing repo is shared with EndoMonday, which is live in the App
+  Store. This repo's deploy key there is read-only. A new capability (push,
+  in-app purchase) changes the profile: that needs a temporary write key plus
+  the repository variable `MATCH_READONLY=false` for one run, both removed
+  afterwards.
+- iOS reads the site association file from Apple's CDN when the app is
+  installed. Check
+  `https://app-site-association.cdn-apple.com/a/v1/memories.patrickrobel.dk`
+  after changing it, then install a fresh build.
+- The App Store Connect version record is 1.0; the build's marketing version
+  comes from `mobile/package.json` (1.0.0). They must match before a build
+  can be attached to the store version: unverified whether 1.0.0 matches 1.0.
+- A refused upload (family full) keeps the uploaded original in storage on
+  purpose; `pnpm storage:audit` lists such leftovers.
+- `scripts\push-dokploy-env.ps1` replaces the whole production env and signs
+  everyone out; `pnpm dev` rewrites `next-env.d.ts` (never commit it).
 
 ## Open decisions waiting on Patrick
 
-- Free vs premium: the split in `docs/free-vs-premium.md` is confirmed. Still
-  to settle before anything is charged: the questions at its end (cap size,
-  price, trial, the current family).
-- A committed, tested script for importing photos and video stills from an
-  archive folder: build it, yes or no?
-- Carried over: bulk location setting for many photos, build it, yes or no?
-  Place search in the location picker (sends the typed text to Photon by
-  komoot), add it, yes or no?
+- Company name, and home address or another address as the public one?
+- Company form: enkeltmandsvirksomhed (the roadmap's choice) or ApS?
+- Do paid plans unlock features as well as storage, yes or no?
+- Plan sizes and prices: keep the placeholders (2 GB free, 50 GB at 19 kr,
+  500 GB at 59 kr) or change them? Yearly price and trial?
+- What do the current families get when sales open: founder plan for good?
+- Brand and domain for strangers: keep `memories.patrickrobel.dk` or a new
+  domain? A new one changes passkeys, so decide before open sign-up.
+- Minimum iOS version 17.0, fine or lower?
+- Delete the leftover branch `chore/copy-apple-secrets-once` in the
+  EndoMonday repo, yes or no?
+- A script for importing from an archive folder, bulk location setting, place
+  search in the location picker: build each, yes or no?
 
 ## Environment state
 
-- No dev server running, no Docker containers, no extra worktrees.
-- All feature branches are merged and deleted, local and remote.
+- No dev server and no Docker container of this project is needed or running.
 - One Dokploy schedule on the memories app ("on-this-day push").
+- A Google Cast developer account exists on Patrick's personal Google account,
+  with the receiver FamilyMemories, unpublished and without test devices.
