@@ -65,6 +65,16 @@ export async function getViewerOrNull(): Promise<Viewer | null> {
   return session ? toViewer(session.user) : null;
 }
 
+// For the TV (/api/cast), which has a pass instead of a session. The same check
+// as a login: null when the user is gone or may no longer sign in.
+export async function viewerForUserId(userId: string): Promise<Viewer | null> {
+  const [row] = await getDb()
+    .select({ id: userTable.id, email: userTable.email, name: userTable.name })
+    .from(userTable)
+    .where(eq(userTable.id, userId));
+  return row ? toViewer(row) : null;
+}
+
 // Server actions that must not throw: the viewer when super admin, else null.
 export async function getAdminOrNull(): Promise<Viewer | null> {
   const viewer = await getViewerOrNull();
