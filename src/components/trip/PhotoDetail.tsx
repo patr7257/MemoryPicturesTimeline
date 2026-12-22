@@ -15,6 +15,8 @@ import { useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 
 import { deletePhoto } from "@/actions/photos";
+import { CastButton } from "@/components/cast/CastButton";
+import { usePhotoCastView } from "@/components/cast/useCastPageViews";
 import { PostcardBack, type PostcardBackState } from "@/components/trip/PostcardBack";
 import { PostcardFront } from "@/components/trip/PostcardFront";
 import {
@@ -83,6 +85,7 @@ export function PhotoDetail({
   const open = index !== null && index >= 0 && index < photos.length;
   const photo = open ? photos[index] : null;
   const reduced = useReducedMotion() ?? false;
+  usePhotoCastView(photo?.id ?? null);
 
   const [face, setFace] = useState<Face>("front");
   const [wasOpen, setWasOpen] = useState(open);
@@ -280,12 +283,15 @@ export function PhotoDetail({
               <p className="rounded-full bg-white/10 px-3 py-1 text-xs text-white">
                 {index + 1} / {photos.length}
               </p>
-              <DialogClose
-                render={<Button variant="ghost" className={iconBtn} />}
-                aria-label="Close photo"
-              >
-                <X className="size-5" />
-              </DialogClose>
+              <div className="ml-auto flex items-center gap-2">
+                <CastButton iconOnly className={cn(iconBtn, "px-0 md:h-11 md:px-0")} />
+                <DialogClose
+                  render={<Button variant="ghost" className={iconBtn} />}
+                  aria-label="Close photo"
+                >
+                  <X className="size-5" />
+                </DialogClose>
+              </div>
             </div>
 
             <div

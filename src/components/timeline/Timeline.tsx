@@ -7,6 +7,8 @@ import { useMemo, useRef } from "react";
 import { MotionConfig, motion, useScroll, useSpring } from "motion/react";
 import { Camera, MapPin } from "lucide-react";
 
+import { useTimelineCastView } from "@/components/cast/useCastPageViews";
+
 import type { TimelineYear } from "@/lib/queries";
 import { formatTripDates } from "@/lib/dates";
 import { rotationFor } from "@/lib/scrapbook";
@@ -24,6 +26,8 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
   const beam = useSpring(scrollYProgress, { stiffness: 60, damping: 20 });
   const yearList = useMemo(() => years.map((y) => y.year), [years]);
   const spy = useYearSpy(yearList);
+  const tripIds = useMemo(() => years.flatMap((y) => y.trips.map((t) => t.id)), [years]);
+  useTimelineCastView(ref, tripIds);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -70,6 +74,7 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
                 return (
                   <article
                     key={trip.id}
+                    data-trip-id={trip.id}
                     className={`relative mb-14 pl-12 sm:mb-16 sm:pl-14 md:w-1/2 md:pl-0 ${
                       left ? "md:pr-12 md:text-right" : "md:ml-auto md:pl-12"
                     }`}

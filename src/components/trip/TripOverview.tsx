@@ -10,6 +10,9 @@ import { useState } from "react";
 import { ImagePlus } from "lucide-react";
 import Link from "next/link";
 
+import { CastButton } from "@/components/cast/CastButton";
+import { useCastView } from "@/components/cast/CastProvider";
+
 import { CommentThread } from "@/components/comments/CommentThread";
 import { PhotoDayRow } from "@/components/trip/PhotoDayRow";
 import { PhotoDetail } from "@/components/trip/PhotoDetail";
@@ -53,6 +56,8 @@ export function TripOverview({
     initialPhotoId && serverPhotos.some((p) => p.id === initialPhotoId) ? initialPhotoId : null,
   );
 
+  useCastView({ kind: "vacation", tripId });
+
   const groups = groupPhotosByDay(photos, startDate);
   const ordered = groups.flatMap((g) => g.photos);
   const openIndex = openId ? ordered.findIndex((p) => p.id === openId) : -1;
@@ -71,6 +76,9 @@ export function TripOverview({
 
   return (
     <div className="flex flex-col gap-10">
+      <div className="-mb-6 flex justify-end empty:hidden">
+        <CastButton />
+      </div>
       {photos.length === 0 ? (
         <div className="flex flex-col items-center gap-4 py-12 text-center">
           <p className="font-hand text-3xl text-muted-foreground">No photos here yet.</p>
