@@ -286,4 +286,5 @@ jobs:
             echo "::notice::TESTFLIGHT_TESTER is not set: the internal group and tester were skipped"
             exit 0
           fi
-          node scripts/ios-setup.mjs < /dev/null
+          node scripts/ios-setup.mjs < /dev/null \
+            || echo "::warning::The tester was not added to the internal group (see the log above). The build itself is uploaded."
