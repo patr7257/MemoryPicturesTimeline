@@ -35,10 +35,17 @@ describe("photoImageResponse", () => {
   it("sets the caching it is asked for, also when the file is missing", async () => {
     const res = await photoImageResponse(photo, "400", "private, no-store");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-    send.mockRejectedValue(new Error("NoSuchKey"));
+    send.mockRejectedValue(Object.assign(new Error("gone"), { name: "NoSuchKey" }));
     const missing = await photoImageResponse(photo, "400", "private, no-store");
     expect(missing.status).toBe(404);
     expect(missing.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("tells the TV to try again when storage itself fails, so the show does not skip", async () => {
+    send.mockRejectedValue(new Error("connect ETIMEDOUT"));
+    const res = await photoImageResponse(photo, "400", "private, no-store");
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
   });
 
   it("picks the 1200 copy for 1200", async () => {
