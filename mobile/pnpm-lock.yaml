@@ -17,6 +17,9 @@ importers:
       '@capacitor/ios':
         specifier: 8.6.3
         version: 8.6.3(@capacitor/core@8.6.3)
+      memories-cast:
+        specifier: link:./plugins/memories-cast
+        version: link:plugins/memories-cast
     devDependencies:
       '@capacitor/cli':
         specifier: 8.6.3

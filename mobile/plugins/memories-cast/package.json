@@ -1,0 +1,11 @@
+{
+  "name": "memories-cast",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Google Cast for the Memories iPhone app. Contract: src/lib/cast/protocol.ts",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}
