@@ -81,10 +81,10 @@ Chromecast dongle.
 ### The Cast button
 
 - **Browser:** shows only when a Cast device can be reached.
-- **iPhone app:** iOS cannot look for devices before the local network permission
-  is given, and that question comes on the first tap. So the button shows until
-  the person has answered, and after that only when a device is found. With the
-  permission refused, a tap explains where to turn it on.
+- **iPhone app:** always shows for people who may cast. iOS asks for the local
+  network permission on the first tap, and a refused permission cannot be told
+  from no TV in reach, so hiding the button would leave no way to explain it. A
+  tap that finds nothing explains where to turn the permission on.
 - **Until casting is proven on a real TV and published:** super admins only, on
   both platforms. The site is live in every installed app, so a hidden receiver
   alone would not hide the button on an iPhone. One constant in the code opens
@@ -110,16 +110,38 @@ tested with Vitest. The page and the SDK are a thin layer around it.
 
 Namespace `urn:x-cast:dk.patrickrobel.memories`, JSON, with a version number.
 
-- Phone to TV: `hello` (pass), `show` (timeline, vacation or photo, ids only),
+- Phone to TV: `hello` (pass, and whether it was automatic), `show` (timeline, vacation or photo, ids only),
   `play` (slideshow kind, scope, settings, seed), `control` (pause, resume,
   next, previous, replay, stop), `status` (ask for the state).
 - TV to phone: `state` (view, slide position and count, current photo id,
   playing, ended, pass expiry) after every change and on request; `error`.
 
-The page keeps one active phone, the one that sent the latest `hello`. A second
-phone that connects takes over; content loaded with the first pass is dropped,
-and state goes only to the active phone. Reconnecting the same person keeps a
-running slideshow.
+The page keeps one active phone and sends state only to that one. A `hello` is
+automatic when it comes from a resumed session, a page load or a renewed pass; it
+is not when the person just picked the TV or pressed Take over. Once the pass is
+checked:
+
+- The same person is always accepted, and a running slideshow is kept.
+- Another person who asked for it takes over; content loaded with the first pass
+  is dropped.
+- Another person's automatic `hello` is accepted only when there is no slideshow
+  and no active phone is connected. Otherwise nothing changes on the TV.
+
+A phone that is refused, replaced, or sends anything else while another phone is
+active is told `taken_over`. Its remote closes and its bar reads "Someone else is
+using <device name>", with Take over and Stop casting. Stop casting then only
+disconnects that phone; it stops the TV page only for the phone that is using it.
+
+The active phone is obeyed while its renewed pass is checked, and a check that
+fails on the network leaves the old pass in use until it runs out.
+
+### When the network drops
+
+A slide is skipped only when its photo is gone (404) or cannot be decoded. When
+nothing comes back, or the server fails, the TV keeps what is on the screen and
+tries again after 1 second, doubling to 30, until the pass runs out. The same goes
+for a slideshow list or a view that did not load. When every photo is gone the
+slideshow ends.
 
 ### The pass
 
