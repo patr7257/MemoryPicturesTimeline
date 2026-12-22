@@ -39,6 +39,13 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Take a photo to add to a vacation</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_googlecast._tcp</string>
+		<string>_946FD569._googlecast._tcp</string>
+	</array>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Find your TV to show your photos on it</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos to add to a vacation</string>
 	<key>UIApplicationSceneManifest</key>

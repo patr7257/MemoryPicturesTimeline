@@ -118,6 +118,11 @@ jobs:
           $PB -c "Add :NSCameraUsageDescription string Take a photo to add to a vacation" $P
           $PB -c "Delete :NSPhotoLibraryUsageDescription" $P || true
           $PB -c "Add :NSPhotoLibraryUsageDescription string Choose photos to add to a vacation" $P
+          # Google Cast (mobile/plugins/memories-cast): without these iOS finds no TV.
+          $PB -c "Add :NSLocalNetworkUsageDescription string Find your TV to show your photos on it" $P
+          $PB -c "Add :NSBonjourServices array" $P
+          $PB -c "Add :NSBonjourServices:0 string _googlecast._tcp" $P
+          $PB -c "Add :NSBonjourServices:1 string _946FD569._googlecast._tcp" $P
           # The custom URL scheme memories:// (the fallback for the "Open in the app" button).
           $PB -c "Delete :CFBundleURLTypes" $P || true
           $PB -c "Add :CFBundleURLTypes array" $P
