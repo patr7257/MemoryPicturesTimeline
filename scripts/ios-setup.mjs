@@ -257,7 +257,9 @@ export function maskText(text, email) {
  * very likely exists team-wide already (a person who tests another app), so it is looked up first and
  * only added to the group; it is created only when not found. The App Store Connect calls come in as
  * `findApp`, `findGroup(app)`, `createGroup(app)`, `findTester(email)` (the tester or null),
- * `addToGroup(group, tester)` (answers "added" or "already") and `createInGroup(group, tester)`.
+ * `addToGroup(group, tester)` (answers "added", "already" or "refused") and
+ * `createInGroup(group, tester)`. Apple refuses some existing testers with 409 "Tester(s) cannot be
+ * assigned"; those go through the create call with the group, as in EndoMonday.
  * Idempotent. The address only ever reaches `log` masked.
  */
 export async function syncTesters({
@@ -278,8 +280,8 @@ export async function syncTesters({
 		log(`Created internal group ${INTERNAL_GROUP}.`);
 	}
 	const existing = await findTester(tester.email);
-	if (existing) {
-		const outcome = await addToGroup(group, existing);
+	const outcome = existing ? await addToGroup(group, existing) : "refused";
+	if (outcome !== "refused") {
 		log(
 			outcome === "already"
 				? `${maskEmail(tester.email)} is already in ${INTERNAL_GROUP}.`
@@ -355,7 +357,7 @@ export async function runTesters({ token, tester, fetchImpl = fetch, log }) {
 					return "added";
 				} catch (error) {
 					if (error.status !== 409) throw error;
-					// A conflict: already a member counts as success, anything else is an error.
+					// A conflict: already a member counts as success, anything else is a refusal.
 					const members = await call(
 						"GET",
 						`/v1/betaGroups/${group.id}/betaTesters?limit=200`,
@@ -363,7 +365,7 @@ export async function runTesters({ token, tester, fetchImpl = fetch, log }) {
 					if ((members.data ?? []).some((t) => t.id === existing.id)) {
 						return "already";
 					}
-					throw error;
+					return "refused";
 				}
 			},
 			createInGroup: (group, member) =>

@@ -191,7 +191,13 @@ const TESTER = {
  * A fake App Store Connect behind fetch for the testers phase. `testers` are the team's existing
  * beta testers, `members` the ids already in the group. Every call is recorded as "METHOD route".
  */
-function fakeFetch({ testers = [], members = [], group = true, failAddWith } = {}) {
+function fakeFetch({
+	testers = [],
+	members = [],
+	group = true,
+	failAddWith,
+	failCreateWith,
+} = {}) {
 	const calls = [];
 	const state = { testers: [...testers], members: [...members], group };
 	const json = (status, body) =>
@@ -233,6 +239,7 @@ function fakeFetch({ testers = [], members = [], group = true, failAddWith } = {
 			return json(204);
 		}
 		if (method === "POST" && u.pathname === "/v1/betaTesters") {
+			if (failCreateWith) return json(failCreateWith.status, failCreateWith.body);
 			state.testers.push({ id: "T-new", attributes: body.data.attributes });
 			return json(201, { data: { id: "T-new" } });
 		}
@@ -280,12 +287,27 @@ test("testers: a tester already in the group (409) counts as success", async () 
 	assert.match(run.lines.at(-1), /^DONE\./);
 });
 
-test("testers: a 409 when the tester is not in the group is still an error", async () => {
+test("testers: a 409 when the tester is not in the group falls back to creating them in it", async () => {
+	const fake = fakeFetch({
+		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
+		failAddWith: {
+			status: 409,
+			body: { errors: [{ code: "X", detail: "Tester(s) cannot be assigned" }] },
+		},
+	});
+	const run = runWith(fake);
+	await run.done;
+	assert.ok(fake.calls.includes("POST /v1/betaTesters"));
+	assert.match(run.lines.at(-1), /^DONE\./);
+});
+
+test("testers: when creating them in the group fails too, it is an error", async () => {
 	const fake = fakeFetch({
 		testers: [{ id: "T1", attributes: { email: TESTER.email } }],
 		failAddWith: { status: 409, body: { errors: [{ code: "X", detail: "other conflict" }] } },
+		failCreateWith: { status: 409, body: { errors: [{ code: "Y", detail: "still no" }] } },
 	});
-	await assert.rejects(runWith(fake).done, /answered 409/);
+	await assert.rejects(runWith(fake).done, /POST \/v1\/betaTesters answered 409: Y/);
 });
 
 test("testers: an unknown tester is created in the group, and the group when missing", async () => {
