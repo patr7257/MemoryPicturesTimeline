@@ -30,6 +30,9 @@ export const RENEW_UNDER_MS = 6 * 60 * 60_000;
 // Never two passes closer than this, whatever the TV or the clock says.
 export const HELLO_GAP_MS = 10_000;
 
+// A slideshow the TV has not reported by then is not coming.
+export const START_LIMIT_MS = 25_000;
+
 export function needsRenewal(passExpiresAt: string | null, now: number): boolean {
   if (!passExpiresAt) return false;
   const expires = Date.parse(passExpiresAt);
@@ -73,15 +76,28 @@ export type CastSnapshot = {
   tv: CastState | null;
   // A slideshow was asked for and the TV has not reported it yet.
   starting: boolean;
-  problem: "pass" | "not_found" | "load_failed" | "send" | null;
+  // Another phone uses the TV: nothing is sent until takeOver().
+  takenOver: boolean;
+  problem: "pass" | "not_found" | "load_failed" | "send" | "taken_over" | null;
 };
+
+// Asked for, or on the TV with its list of slides still loading.
+export function isStarting({ starting, tv }: CastSnapshot): boolean {
+  return starting || tv?.show?.count === 0;
+}
 
 export function createCastSession(deps: {
   sender: Pick<CastSender, "send" | "endSession">;
   fetchPass: () => Promise<CastPassResponse>;
   now: () => number;
 }) {
-  let snapshot: CastSnapshot = { sender: NOT_CASTING, tv: null, starting: false, problem: null };
+  let snapshot: CastSnapshot = {
+    sender: NOT_CASTING,
+    tv: null,
+    starting: false,
+    takenOver: false,
+    problem: null,
+  };
   const listeners = new Set<() => void>();
   let view: CastView | null = null;
   let sentView: string | null = null;
@@ -89,7 +105,13 @@ export function createCastSession(deps: {
   // whether a slideshow is running.
   let synced = false;
   let pendingPlay: CastShow | null = null;
+  let playedAt = 0;
   let helloAt = -Infinity;
+  // The device picker is open, or has just connected.
+  let picking = false;
+  // The person chose this TV, and it has not accepted the phone yet. Without
+  // this a hello is automatic and never takes the TV from someone else.
+  let chosen = false;
   // Bumped on every connect and disconnect, to drop late answers.
   let connection = 0;
 
@@ -104,12 +126,14 @@ export function createCastSession(deps: {
     try {
       await deps.sender.send({ v: CAST_PROTOCOL_VERSION, ...body } as ToTv);
     } catch {
-      set({ problem: "send" });
+      pendingPlay = null;
+      set({ starting: false, problem: "send" });
     }
   }
 
   async function hello() {
-    if (!snapshot.sender.connected || deps.now() - helloAt < HELLO_GAP_MS) return;
+    if (!snapshot.sender.connected || snapshot.takenOver) return;
+    if (deps.now() - helloAt < HELLO_GAP_MS) return;
     helloAt = deps.now();
     const mine = connection;
     let pass: string;
@@ -119,9 +143,9 @@ export function createCastSession(deps: {
       if (mine === connection) set({ problem: "pass" });
       return;
     }
-    if (mine !== connection) return;
+    if (mine !== connection || snapshot.takenOver) return;
     if (snapshot.problem === "pass") set({ problem: null });
-    await send({ type: "hello", pass });
+    await send({ type: "hello", pass, auto: !chosen });
     await send({ type: "status" });
   }
 
@@ -140,6 +164,7 @@ export function createCastSession(deps: {
     sentView = null;
     pendingPlay = null;
     helloAt = -Infinity;
+    chosen = false;
   }
 
   function playNow(show: CastShow) {
@@ -157,6 +182,12 @@ export function createCastSession(deps: {
     },
     getSnapshot: () => snapshot,
 
+    // Around the device picker: a connection made meanwhile was the person's
+    // choice. Set to false when the picker closed without one.
+    setPicking(on: boolean) {
+      picking = on;
+    },
+
     setSender(next: CastSenderState) {
       const was = snapshot.sender.connected;
       if (was === next.connected) {
@@ -164,8 +195,11 @@ export function createCastSession(deps: {
         return;
       }
       reset();
-      set({ sender: next, tv: null, starting: false, problem: null });
-      if (next.connected) void hello();
+      set({ sender: next, tv: null, starting: false, takenOver: false, problem: null });
+      if (!next.connected) return;
+      chosen = picking;
+      picking = false;
+      void hello();
     },
 
     receive(message: FromTv) {
@@ -174,6 +208,11 @@ export function createCastSession(deps: {
         if (message.code === "pass_invalid") {
           synced = false;
           void hello();
+        } else if (message.code === "taken_over") {
+          synced = false;
+          chosen = false;
+          pendingPlay = null;
+          set({ takenOver: true, tv: null, starting: false, problem: null });
         } else {
           pendingPlay = null;
           set({ starting: false, problem: message.code });
@@ -184,8 +223,9 @@ export function createCastSession(deps: {
       const hadShow = !!snapshot.tv?.show;
       const wasSynced = synced;
       synced = tv.passExpiresAt !== null;
-      set({ tv, starting: tv.show ? false : snapshot.starting, problem: null });
+      set({ tv, starting: tv.show ? false : snapshot.starting, takenOver: false, problem: null });
       if (!synced) return;
+      chosen = false;
       if (pendingPlay) playNow(pendingPlay);
       // Just connected, or the slideshow was stopped: show the current page.
       else if (!tv.show && (!wasSynced || hadShow)) {
@@ -202,6 +242,11 @@ export function createCastSession(deps: {
 
     play(show: CastShow) {
       if (!snapshot.sender.connected) return;
+      if (snapshot.takenOver) {
+        set({ problem: "taken_over" });
+        return;
+      }
+      playedAt = deps.now();
       set({ starting: true, problem: null });
       if (synced) playNow(show);
       else pendingPlay = show;
@@ -217,17 +262,34 @@ export function createCastSession(deps: {
 
     // The page is visible again: ask what the TV is doing.
     refresh() {
-      void send({ type: "status" });
+      if (synced) void send({ type: "status" });
+      else void hello();
     },
 
-    // Called every few seconds: retries an unanswered hello, renews an old pass.
+    // The person wants the TV someone else is using.
+    takeOver() {
+      if (!snapshot.sender.connected) return;
+      set({ takenOver: false, problem: null });
+      sentView = null;
+      chosen = true;
+      helloAt = -Infinity;
+      void hello();
+    },
+
+    // Called every few seconds: retries an unanswered hello, renews an old pass,
+    // gives up on a slideshow that never started.
     tick() {
+      if (snapshot.starting && deps.now() - playedAt >= START_LIMIT_MS) {
+        pendingPlay = null;
+        set({ starting: false, problem: "send" });
+      }
       if (!synced || needsRenewal(snapshot.tv?.passExpiresAt ?? null, deps.now())) void hello();
     },
 
     async stop() {
       try {
-        await deps.sender.endSession();
+        // Until the TV has answered this phone, someone else may be using it.
+        await deps.sender.endSession({ stopTv: snapshot.tv !== null });
       } catch {
         set({ problem: "send" });
       }

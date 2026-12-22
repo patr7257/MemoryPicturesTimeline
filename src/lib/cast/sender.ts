@@ -18,8 +18,8 @@ export type CastSender = {
   subscribeMessage(listener: (message: FromTv) => void): () => void;
   requestSession(): Promise<SessionResult>;
   send(message: ToTv): Promise<void>;
-  // Also stops the TV page.
-  endSession(): Promise<void>;
+  // stopTv also stops the TV page; without it only this phone leaves.
+  endSession(options: { stopTv: boolean }): Promise<void>;
 };
 
 export const NOT_CASTING: CastSenderState = {

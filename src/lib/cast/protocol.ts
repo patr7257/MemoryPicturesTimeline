@@ -40,7 +40,10 @@ export type CastShow = {
 export type CastControl = "pause" | "resume" | "next" | "previous" | "replay" | "stop";
 
 export type ToTv = { v: 1 } & (
-  | { type: "hello"; pass: string }
+  // auto: false only when the person just picked this TV or pressed "Take over";
+  // true for a resumed session, a page load or a renewal. An automatic hello
+  // never takes the TV from someone else.
+  | { type: "hello"; pass: string; auto: boolean }
   | { type: "show"; view: CastView }
   | { type: "play"; show: CastShow }
   | { type: "control"; action: CastControl }
@@ -67,7 +70,8 @@ export type CastState = {
 
 export type FromTv = { v: 1 } & (
   | { type: "state"; state: CastState }
-  | { type: "error"; code: "pass_invalid" | "not_found" | "load_failed" }
+  // taken_over: another phone is using the TV, and this one is not obeyed.
+  | { type: "error"; code: "pass_invalid" | "not_found" | "load_failed" | "taken_over" }
 );
 
 // ---- HTTP. Every read sends "Authorization: Bearer <pass>". ----
@@ -110,7 +114,8 @@ export type CastSlideshowResponse = { slides: CastSlide[] };
 export const CAST_PLUGIN = "MemoriesCast";
 // Native methods: getState(): CastSenderState; requestSession():
 // { result: "connected" | "cancelled" | "no_devices" }; send({ message }) (a
-// JSON string); endSession() (also stops the TV page).
+// JSON string); endSession({ stopTv }) (true also stops the TV page, false only
+// disconnects this phone).
 // Native events: "castState" (CastSenderState), "castMessage" ({ message }).
 export type CastSenderState = {
   // Discovery has started before, so iOS has asked for the local network.

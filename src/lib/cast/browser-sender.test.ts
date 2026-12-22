@@ -60,7 +60,9 @@ describe("the browser sender", () => {
     const sender = (await createBrowserSender(f.win))!;
     f.context.requestSession.mockRejectedValueOnce("cancel");
     expect(await sender.requestSession()).toBe("cancelled");
-    await sender.endSession();
-    expect(f.context.endCurrentSession).toHaveBeenCalledWith(true);
+    await sender.endSession({ stopTv: true });
+    expect(f.context.endCurrentSession).toHaveBeenLastCalledWith(true);
+    await sender.endSession({ stopTv: false });
+    expect(f.context.endCurrentSession).toHaveBeenLastCalledWith(false);
   });
 });

@@ -43,4 +43,6 @@ it("talks to the plugin by its names", async () => {
   expect(await sender!.requestSession()).toBe("no_devices");
   await sender!.send({ v: 1, type: "status" });
   expect(nativePromise).toHaveBeenCalledWith("MemoriesCast", "send", { message: '{"v":1,"type":"status"}' });
+  await sender!.endSession({ stopTv: false });
+  expect(nativePromise).toHaveBeenLastCalledWith("MemoriesCast", "endSession", { stopTv: false });
 });

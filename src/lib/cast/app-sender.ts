@@ -76,8 +76,8 @@ export async function createAppSender(bridge: CastBridge | undefined): Promise<C
     async send(message) {
       await call("send", { message: JSON.stringify(message) });
     },
-    async endSession() {
-      await call("endSession");
+    async endSession({ stopTv }) {
+      await call("endSession", { stopTv });
     },
   };
 }

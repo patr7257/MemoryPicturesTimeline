@@ -130,9 +130,9 @@ export async function createBrowserSender(win: CastWindow): Promise<CastSender |
       const error = await session.sendMessage(CAST_NAMESPACE, JSON.stringify(message));
       if (error) throw new Error(String(error));
     },
-    async endSession() {
-      // true: stop the TV page, do not only disconnect.
-      context.endCurrentSession(true);
+    async endSession({ stopTv }) {
+      // "Should the receiver application be stopped or just disconnected."
+      context.endCurrentSession(stopTv);
     },
   };
 }

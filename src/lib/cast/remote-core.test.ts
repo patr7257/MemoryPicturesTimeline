@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import type { CastSenderState, CastShow, CastState, CastView, ToTv } from "./protocol";
 import {
   HELLO_GAP_MS,
+  START_LIMIT_MS,
   browserCanCast,
   createCastSession,
+  isStarting,
   mayShowButton,
   nearestToMiddle,
   needsRenewal,
@@ -43,11 +45,15 @@ function setup() {
   const sent: ToTv[] = [];
   let now = NOW;
   let passes = 0;
-  let ended = 0;
+  const ended: { stopTv: boolean }[] = [];
+  let offline = false;
   const session = createCastSession({
     sender: {
-      send: async (m) => void sent.push(m),
-      endSession: async () => void (ended += 1),
+      send: async (m) => {
+        if (offline) throw new Error("not connected");
+        sent.push(m);
+      },
+      endSession: async (options) => void ended.push(options),
     },
     fetchPass: async () => ({ pass: `pass${++passes}`, expiresAt: inHours(12) }),
     now: () => now,
@@ -56,7 +62,10 @@ function setup() {
     session,
     sent,
     types: () => sent.map((m) => m.type),
-    ended: () => ended,
+    ended,
+    goOffline: () => (offline = true),
+    hellos: () => sent.flatMap((m) => (m.type === "hello" ? [m.auto] : [])),
+    takenOver: () => session.receive({ v: 1, type: "error", code: "taken_over" }),
     later: (ms: number) => (now += ms),
     state: (patch?: Partial<CastState>) => session.receive({ v: 1, type: "state", state: tv(patch) }),
     flush: () => new Promise((r) => setTimeout(r, 0)),
@@ -98,7 +107,7 @@ describe("connecting", () => {
     t.session.setSender(connected);
     await t.flush();
     expect(t.types()).toEqual(["hello", "status"]);
-    expect(t.sent[0]).toEqual({ v: 1, type: "hello", pass: "pass1" });
+    expect(t.sent[0]).toEqual({ v: 1, type: "hello", pass: "pass1", auto: true });
   });
 
   it("shows the current page when the TV runs no show", async () => {
@@ -224,10 +233,133 @@ describe("the pass", () => {
   });
 });
 
-it("stops casting through the sender", async () => {
-  const t = await connectedSetup();
-  await t.session.stop();
-  expect(t.ended()).toBe(1);
+describe("starting a slideshow", () => {
+  it("is over when the message could not be sent", async () => {
+    const t = await connectedSetup();
+    t.state();
+    t.goOffline();
+    t.session.play(show);
+    await t.flush();
+    expect(t.session.getSnapshot()).toMatchObject({ starting: false, problem: "send" });
+  });
+
+  it("is over after 25 seconds without an answer, and does not start later", async () => {
+    const t = await connectedSetup();
+    t.session.play(show);
+    t.later(START_LIMIT_MS - 1);
+    t.session.tick();
+    expect(t.session.getSnapshot().starting).toBe(true);
+    t.later(1);
+    t.session.tick();
+    expect(START_LIMIT_MS).toBe(25_000);
+    expect(t.session.getSnapshot()).toMatchObject({ starting: false, problem: "send" });
+    t.state();
+    expect(t.types()).not.toContain("play");
+  });
+
+  it("counts a list that is still loading on the TV as starting", async () => {
+    const t = await connectedSetup();
+    t.state({ show: { ...running, count: 0 } });
+    expect(isStarting(t.session.getSnapshot())).toBe(true);
+    t.state({ show: running });
+    expect(isStarting(t.session.getSnapshot())).toBe(false);
+  });
+});
+
+describe("who may take over", () => {
+  it("only a phone that just picked the TV says so, until the TV has accepted it", async () => {
+    const t = setup();
+    t.session.setPicking(true);
+    t.session.setSender(connected);
+    await t.flush();
+    t.later(HELLO_GAP_MS);
+    t.session.tick();
+    await t.flush();
+    expect(t.hellos()).toEqual([false, false]);
+    t.later(HELLO_GAP_MS);
+    t.state({ passExpiresAt: inHours(1) });
+    await t.flush();
+    expect(t.hellos()).toEqual([false, false, true]);
+    // The phone was locked and comes back by itself.
+    t.session.setSender(idle);
+    t.session.setSender(connected);
+    await t.flush();
+    expect(t.hellos().at(-1)).toBe(true);
+  });
+
+  it("a cancelled picker leaves nothing behind", async () => {
+    const t = setup();
+    t.session.setPicking(true);
+    t.session.setPicking(false);
+    t.session.setSender(connected);
+    await t.flush();
+    expect(t.hellos()).toEqual([true]);
+  });
+
+  it("goes quiet once taken over", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.takenOver();
+    expect(t.session.getSnapshot()).toMatchObject({ takenOver: true, tv: null, starting: false });
+    t.sent.length = 0;
+    t.later(HELLO_GAP_MS);
+    t.session.tick();
+    t.session.refresh();
+    t.session.setView(vacation);
+    t.session.play(show);
+    await t.flush();
+    expect(t.sent).toEqual([]);
+    expect(t.session.getSnapshot()).toMatchObject({ starting: false, problem: "taken_over" });
+  });
+
+  it("does not send a renewal that was on its way when it was taken over", async () => {
+    const t = await connectedSetup();
+    t.later(HELLO_GAP_MS);
+    t.state({ passExpiresAt: inHours(1) });
+    t.takenOver();
+    await t.flush();
+    expect(t.hellos()).toEqual([true]);
+  });
+
+  it("takes the TV back at once when asked to", async () => {
+    const t = await connectedSetup();
+    t.takenOver();
+    t.session.takeOver();
+    await t.flush();
+    expect(t.hellos()).toEqual([true, false]);
+    t.state();
+    expect(t.session.getSnapshot()).toMatchObject({ takenOver: false });
+  });
+
+  it("asks with a hello, not a status, while the TV has not accepted it", async () => {
+    const t = await connectedSetup();
+    t.sent.length = 0;
+    t.session.refresh();
+    await t.flush();
+    expect(t.sent).toEqual([]);
+    t.later(HELLO_GAP_MS);
+    t.session.refresh();
+    await t.flush();
+    expect(t.types()).toEqual(["hello", "status"]);
+  });
+});
+
+describe("stop casting", () => {
+  it("stops the TV page this phone is using", async () => {
+    const t = await connectedSetup();
+    t.state();
+    await t.session.stop();
+    expect(t.ended).toEqual([{ stopTv: true }]);
+  });
+
+  it("only leaves while someone else uses the TV, or may do", async () => {
+    const t = await connectedSetup();
+    await t.session.stop();
+    t.state();
+    t.takenOver();
+    await t.session.stop();
+    expect(t.ended).toEqual([{ stopTv: false }, { stopTv: false }]);
+  });
 });
 
 describe("what the phone shows", () => {

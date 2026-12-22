@@ -39,6 +39,7 @@ export type CastApi = {
   connecting: boolean;
   connect(): void;
   stop(): void;
+  takeOver(): void;
   play(show: CastShow): void;
   control(action: CastControl): void;
   openRemote(): void;
@@ -67,6 +68,7 @@ export const PROBLEMS: Record<NonNullable<CastSnapshot["problem"]>, string> = {
   not_found: "The TV could not open that. It may no longer be shared with you.",
   load_failed: "The TV could not load that. Check its internet connection.",
   send: "The TV did not get that. Try again.",
+  taken_over: "Someone else is using the TV. Choose Take over first.",
 };
 
 async function fetchPass(): Promise<CastPassResponse> {
@@ -159,6 +161,8 @@ export function CastProvider({ allowed, children }: { allowed: boolean; children
     if (hasShow) setRemoteOpen(true);
   }
 
+  if (snapshot?.takenOver && remoteOpen) setRemoteOpen(false);
+
   const problem = snapshot?.problem ?? null;
   useEffect(() => {
     if (problem) toast.error(PROBLEMS[problem], { id: "cast" });
@@ -173,18 +177,24 @@ export function CastProvider({ allowed, children }: { allowed: boolean; children
       connecting,
       connect() {
         setConnecting(true);
+        session.setPicking(true);
         sender
           .requestSession()
           .then((result) => {
+            if (result !== "connected") session.setPicking(false);
             if (result === "no_devices") setHelpOpen(true);
           })
-          .catch(() => toast.error("Could not connect to the TV. Try again.", { id: "cast" }))
+          .catch(() => {
+            session.setPicking(false);
+            toast.error("Could not connect to the TV. Try again.", { id: "cast" });
+          })
           .finally(() => setConnecting(false));
       },
       stop() {
         setRemoteOpen(false);
         void session.stop();
       },
+      takeOver: session.takeOver,
       play(show) {
         session.play(show);
         setRemoteOpen(true);

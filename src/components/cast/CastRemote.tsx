@@ -13,6 +13,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { isStarting } from "@/lib/cast/remote-core";
 import { imgUrl } from "@/lib/img-url";
 
 export function CastRemote({
@@ -25,7 +26,8 @@ export function CastRemote({
   onOpenChange: (open: boolean) => void;
 }) {
   const { snapshot } = api;
-  const show = snapshot.starting ? null : (snapshot.tv?.show ?? null);
+  const starting = isStarting(snapshot);
+  const show = starting ? null : (snapshot.tv?.show ?? null);
   const step = "size-14 rounded-full";
 
   return (
@@ -62,7 +64,7 @@ export function CastRemote({
             />
           ) : (
             <p role="status" className="text-center text-sm text-muted-foreground">
-              {snapshot.starting
+              {starting
                 ? "Starting the slideshow..."
                 : snapshot.problem
                   ? PROBLEMS[snapshot.problem]
@@ -114,7 +116,7 @@ export function CastRemote({
           </div>
         )}
 
-        {(show || snapshot.starting) && (
+        {(show || starting) && (
           <Button
             type="button"
             variant="outline"
