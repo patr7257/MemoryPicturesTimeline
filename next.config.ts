@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/**": ["./node_modules/.pnpm/@img+sharp-libvips-linux-x64@*/node_modules/@img/sharp-libvips-linux-x64/**/*"],
   },
+  // The TV page is plain files in public/cast, served at /cast (the address
+  // registered for the Cast receiver).
+  async rewrites() {
+    return [{ source: "/cast", destination: "/cast/index.html" }];
+  },
   async headers() {
     return [
       // Pages and the manifest always revalidate so a Home Screen app never

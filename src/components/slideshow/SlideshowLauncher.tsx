@@ -4,8 +4,11 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Minus, Play, Plus } from "lucide-react";
 
+import { CastButton } from "@/components/cast/CastButton";
+import { useCast } from "@/components/cast/CastProvider";
 import { SlideshowPlayer } from "@/components/slideshow/SlideshowPlayer";
 import { Button } from "@/components/ui/button";
+import type { CastShow } from "@/lib/cast/protocol";
 import { Slider } from "@/components/ui/slider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -39,14 +42,19 @@ const VACATION_KIND_HINT =
 // (getSlideshowPhotos returns them that way); this component only shuffles.
 // With `vacations` (getSlideshowVacations) the launcher also offers the
 // vacation slideshow; without it (a single vacation's page) it is a photo
-// slideshow only.
+// slideshow only. While casting, Start plays on the TV, which reads `scope`
+// itself.
 export function SlideshowLauncher({
   photos,
   vacations,
+  scope,
 }: {
   photos: SlideshowPhoto[];
   vacations?: SlideshowVacation[];
+  scope: CastShow["scope"];
 }) {
+  const cast = useCast();
+  const onTv = cast?.snapshot.sender.connected ? cast : null;
   const [settings, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
   const [queue, setQueue] = useState<SlideshowPhoto[] | null>(null);
   const [screenQueue, setScreenQueue] = useState<VacationScreen[] | null>(null);
@@ -91,6 +99,18 @@ export function SlideshowLauncher({
   }
 
   function start() {
+    if (onTv) {
+      onTv.play({
+        kind: isVacation ? "vacation" : "photo",
+        scope,
+        order: settings.order,
+        vacationShow: settings.vacationShow,
+        showInfo: settings.showInfo,
+        seconds,
+        seed: settings.order === "shuffle" ? crypto.getRandomValues(new Uint32Array(1))[0] : 0,
+      });
+      return;
+    }
     scrollY.current = window.scrollY;
     if (isVacation && vacations) {
       const seed = settings.order === "shuffle" ? crypto.getRandomValues(new Uint32Array(1))[0] : 0;
@@ -152,7 +172,10 @@ export function SlideshowLauncher({
   return (
     <>
       <section className="space-y-7 rounded-xl border border-border bg-card p-5 sm:p-7">
-        <h2 className="font-hand text-3xl">Set up your slideshow</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-hand text-3xl">Set up your slideshow</h2>
+          <CastButton />
+        </div>
 
         {vacations && (
           <Choice
@@ -168,7 +191,8 @@ export function SlideshowLauncher({
           />
         )}
 
-        {!isVacation && (
+        {/* The TV always uses the plain fade. */}
+        {!isVacation && !onTv && (
           <Choice
             legend="Style"
             name="slideshow-style"
@@ -269,7 +293,8 @@ export function SlideshowLauncher({
             disabled={isVacation && plannedScreens.length === 0}
             onClick={start}
           >
-            <Play /> Start slideshow
+            <Play />{" "}
+            {onTv ? `Play on ${onTv.snapshot.sender.deviceName ?? "the TV"}` : "Start slideshow"}
           </Button>
         </div>
       </section>

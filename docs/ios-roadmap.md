@@ -66,13 +66,14 @@ expire after 90 days, so CI uploads a fresh one on a schedule or on demand.
    so cookies work.
    - Passkeys: WebAuthn in a WKWebView on the real rpID host should work once
      the app has the `webcredentials:memories.patrickrobel.dk` entitlement and
-     the site serves an AASA file. NOT YET SEEN. Fallback: the native
-     `@capgo/capacitor-passkey` plugin (PROVEN in EndoMonday).
+     the site serves an AASA file. PROVEN on Patrick's iPhone (live site in
+     the shell). The bundled app of Phase C is another origin and needs the
+     native `@capgo/capacitor-passkey` plugin (PROVEN in EndoMonday).
    - Magic link: today the mail link opens in Mail or Safari, so the session
      lands in Safari, not the app. Fix: mail link on a dedicated path
      (`/app/link?token=`) matched as a universal link, plus an "Open in the
-     app" button on a custom URL scheme as a fallback. PROVEN via the button;
-     the direct universal link is NOT YET SEEN (Apple CDN lag).
+     app" button on a custom URL scheme as a fallback. PROVEN: a sign-in mail
+     opened on the phone signs in inside the TestFlight app.
 7. **AASA file**: a route handler serving
    `/.well-known/apple-app-site-association` (webcredentials plus applinks on
    `/app/link` only, Team ID from env). Pattern:

@@ -1,0 +1,268 @@
+/* The TV page. Old Chromecast browsers: plain selectors and hex colours only,
+   layout by absolute positioning. The colours are globals.css in hex. */
+html {
+  /* 20px on a 1080p screen: everything below is in rem. */
+  font-size: 1.85vh;
+}
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #f8f2e5;
+  color: #433126;
+  font-family: "Nunito", "Segoe UI", Roboto, sans-serif;
+  cursor: none;
+}
+p,
+h1,
+h2 {
+  margin: 0;
+}
+
+#stage,
+.layer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+}
+.layer {
+  background: #f8f2e5;
+  opacity: 0;
+  transition: opacity 0.9s ease-in-out;
+}
+.layer.on {
+  opacity: 1;
+}
+.layer.dark {
+  background: #1c1612;
+  color: #ffffff;
+}
+/* The 5 percent margin a TV may cut off. */
+.safe {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  bottom: 5%;
+  left: 5%;
+}
+
+/* The handwriting look of the app, from whatever the TV has. */
+.hand {
+  font-family: "Caveat", "Segoe Script", Georgia, serif;
+}
+.name,
+.message {
+  position: absolute;
+  top: 40%;
+  left: 10%;
+  right: 10%;
+  text-align: center;
+}
+.name {
+  font-size: 7rem;
+}
+.message {
+  font-size: 2.6rem;
+  line-height: 1.4;
+}
+
+.one-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.title {
+  font-size: 3rem;
+  line-height: 1.2;
+}
+.sub {
+  font-size: 1.5rem;
+  line-height: 1.4;
+  color: #736355;
+}
+.dark .sub {
+  color: #d9d2ca;
+}
+
+.photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* A blurred copy behind an uncropped photo. */
+.backdrop {
+  position: absolute;
+  top: -10%;
+  left: -10%;
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  opacity: 0.4;
+  filter: blur(40px);
+}
+.missing {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: #e1d8c9;
+}
+.dark .missing {
+  background: #2e2723;
+}
+
+/* Text over a photo. */
+.strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 34%;
+  overflow: hidden;
+  padding: 4rem 8% 5vh;
+  text-align: center;
+  text-shadow: 0 1px 3px #000000;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.6) 60%, rgba(0, 0, 0, 0));
+}
+.strip .trip {
+  font-size: 1.2rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9d2ca;
+}
+.strip .line {
+  font-size: 2.4rem;
+  line-height: 1.25;
+}
+.strip .caption {
+  font-size: 1.6rem;
+  max-height: 2.8em;
+  line-height: 1.4;
+  overflow: hidden;
+}
+.strip .comment {
+  font-size: 1.3rem;
+  line-height: 1.4;
+}
+
+/* Vacation screens and the vacation view: header, photo tiles, note. */
+.head {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 6.6rem;
+}
+.head .title,
+.head .sub {
+  margin-right: 10rem;
+}
+.part {
+  position: absolute;
+  top: 2rem;
+  right: 0;
+}
+.tiles {
+  position: absolute;
+  top: 7.4rem;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.with-note .tiles {
+  bottom: 9.4rem;
+}
+.tile {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 0.4rem;
+}
+.note {
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 0;
+  height: 6rem;
+  padding: 1rem 1.6rem;
+  border-radius: 0.6rem;
+  background: #fdfcf7;
+  color: #433126;
+}
+.note p {
+  max-height: 6rem;
+  overflow: hidden;
+  font-size: 1.45rem;
+  line-height: 2rem;
+  white-space: pre-line;
+}
+
+/* The timeline: polaroids, the neighbours smaller at the sides. */
+.card {
+  position: absolute;
+  background: #fdfcf7;
+  box-shadow: 0 0.6rem 2rem rgba(67, 49, 38, 0.18);
+  border-radius: 0.3rem;
+}
+.card .cover {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 1rem;
+  overflow: hidden;
+}
+.card .text {
+  position: absolute;
+  left: 1.2rem;
+  right: 1.2rem;
+  bottom: 0.8rem;
+  text-align: center;
+}
+.card .cover .photo {
+  object-fit: cover;
+}
+.card.main {
+  top: 2%;
+  left: 24%;
+  width: 52%;
+  height: 96%;
+}
+.card.main .cover {
+  bottom: 11.4rem;
+}
+.card.side {
+  top: 22%;
+  width: 20%;
+  height: 56%;
+  opacity: 0.7;
+}
+.card.side .cover {
+  bottom: 6rem;
+}
+.card.side .title {
+  font-size: 2rem;
+}
+.card.prev {
+  left: 0;
+}
+.card.next {
+  right: 0;
+}
+.tape {
+  position: absolute;
+  top: -1rem;
+  left: 38%;
+  width: 24%;
+  height: 2.2rem;
+  background: #edd6ab;
+  opacity: 0.85;
+}

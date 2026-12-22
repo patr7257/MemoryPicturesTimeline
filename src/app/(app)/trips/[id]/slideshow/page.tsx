@@ -22,7 +22,7 @@ export default async function TripSlideshowPage({
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6">
-      <SlideshowLauncher photos={photos} />
+      <SlideshowLauncher photos={photos} scope={{ tripId: id }} />
     </div>
   );
 }

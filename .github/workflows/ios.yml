@@ -118,6 +118,11 @@ jobs:
           $PB -c "Add :NSCameraUsageDescription string Take a photo to add to a vacation" $P
           $PB -c "Delete :NSPhotoLibraryUsageDescription" $P || true
           $PB -c "Add :NSPhotoLibraryUsageDescription string Choose photos to add to a vacation" $P
+          # Google Cast (mobile/plugins/memories-cast): without these iOS finds no TV.
+          $PB -c "Add :NSLocalNetworkUsageDescription string Find your TV to show your photos on it" $P
+          $PB -c "Add :NSBonjourServices array" $P
+          $PB -c "Add :NSBonjourServices:0 string _googlecast._tcp" $P
+          $PB -c "Add :NSBonjourServices:1 string _946FD569._googlecast._tcp" $P
           # The custom URL scheme memories:// (the fallback for the "Open in the app" button).
           $PB -c "Delete :CFBundleURLTypes" $P || true
           $PB -c "Add :CFBundleURLTypes array" $P
@@ -281,4 +286,5 @@ jobs:
             echo "::notice::TESTFLIGHT_TESTER is not set: the internal group and tester were skipped"
             exit 0
           fi
-          node scripts/ios-setup.mjs < /dev/null
+          node scripts/ios-setup.mjs < /dev/null \
+            || echo "::warning::The tester was not added to the internal group (see the log above). The build itself is uploaded."

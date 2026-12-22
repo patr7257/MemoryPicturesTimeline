@@ -209,6 +209,24 @@ multi-tenancy work.
   must differ inside the shell asks `isAppShell(window)`; the push service
   worker is not registered there. No `@capacitor/*` package is a dependency
   of the web app.
+- **Casting to a TV** (Chromecast, Google TV): the TV opens the plain page
+  `public/cast/` at `/cast` (no React or Tailwind, old-browser syntax; logic
+  in `core.js`, pure and tested) and reads its content itself from
+  `/api/cast` with a 12-hour read-only pass (`src/lib/cast/pass.ts`). The
+  pass works nowhere else, and every read resolves the viewer again. No
+  unsorted photo and no original goes there. Message contract:
+  `src/lib/cast/protocol.ts`, mirrored by the TV page and by the iPhone
+  plugin `mobile/plugins/memories-cast` (its `contract.test.mjs` compares
+  them). Senders: Google's web SDK in Chromium, the plugin in the iPhone app.
+  Slideshows run on the TV, so the phone may lock; browsing never replaces a
+  running show, and only a deliberate tap takes the TV from someone else.
+  `CAST_OPEN_TO_EVERYONE` stays false (super admins only) until casting is
+  proven on a real TV and the receiver (`946FD569`) is published at
+  `https://cast.google.com/publish`. Design:
+  `docs/superpowers/specs/2026-12-22-chromecast-design.md`.
+- **Text fields on phones**: `globals.css` sets every input, textarea and
+  select to 16px on touch screens, outside any layer. Below 16px an iPhone
+  zooms in on focus and the app cannot zoom out.
 - **Web Push**: push-only worker `public/sw.js` (NO fetch handler, NO caching,
   path is permanent, served `no-cache` via `next.config.ts`; skipWaiting +
   clients.claim). Code in `src/lib/push/` (type registry in `registry.ts`),

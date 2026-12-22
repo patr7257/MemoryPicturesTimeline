@@ -43,7 +43,12 @@ export default async function SlideshowPage({
         <PeopleFilter pathname="/slideshow" resolved={resolved} families={families} />
       </div>
 
-      <SlideshowLauncher key={effective?.join(",") ?? "all"} photos={photos} vacations={vacations} />
+      <SlideshowLauncher
+        key={effective?.join(",") ?? "all"}
+        photos={photos}
+        vacations={vacations}
+        scope={{ personIds: effective ?? [] }}
+      />
     </main>
   );
 }
