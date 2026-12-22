@@ -10,6 +10,8 @@
 
   var END_CLOSE_MS = 10 * 60 * 1000;
   var IDLE_CLOSE_MS = 30 * 60 * 1000;
+  var RETRY_FIRST_MS = 1000;
+  var RETRY_MAX_MS = 30 * 1000;
   var EXPIRED_TEXT = "Open Memories on your phone to continue";
 
   function copy(source, changes) {
@@ -31,11 +33,12 @@
       passExpiresAt: null,
       viewerKey: null,
       passOver: false,
-      // A hello being checked, with the messages that came after it.
-      pending: null,
+      // The hellos being checked by sender, each with the messages after it.
+      pending: {},
       // What the phone last asked to see, and what was fetched for it.
       view: null,
       viewRequest: 0,
+      viewRetry: null,
       content: null,
       show: null,
       requests: 0,
@@ -88,7 +91,24 @@
     effects.push({ type: "send", senderId: senderId, message: { v: 1, type: "error", code: code } });
   }
 
-  function fetchView(s, effects) {
+  // The wait after a load that did not come through: 1 s, doubling to 30 s.
+  function later(s, last) {
+    var tries = last ? last.tries + 1 : 0;
+    var wait = Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * Math.pow(2, tries));
+    return { tries: tries, at: s.lastNow + wait };
+  }
+
+  function due(s, retry) {
+    return !!retry && s.lastNow >= retry.at;
+  }
+
+  // Under way again: not due until it has failed once more.
+  function trying(retry) {
+    return { tries: retry.tries, at: Infinity };
+  }
+
+  function fetchView(s, effects, retry) {
+    s.viewRetry = retry || null;
     s.viewRequest = ++s.requests;
     effects.push({ type: "fetchView", requestId: s.viewRequest, view: s.view });
   }
@@ -103,8 +123,9 @@
     s.passOver = true;
     s.pass = null;
     s.passExpiresAt = null;
+    s.viewRetry = null;
     // The slide is loaded again, with the next pass, before its timer runs.
-    if (s.show) s.show = copy(s.show, { ready: false, visit: s.show.visit + 1 });
+    if (s.show) s.show = copy(s.show, { ready: false, retry: null, visit: s.show.visit + 1 });
     sendError(s, effects, s.active, "pass_invalid");
   }
 
@@ -115,6 +136,7 @@
       direction: direction,
       ended: false,
       ready: false,
+      retry: null,
       elapsed: 0,
       visit: s.show.visit + 1,
     });
@@ -129,7 +151,7 @@
   }
 
   function end(s) {
-    s.show = copy(s.show, { ended: true, ready: false, endedAt: s.lastNow });
+    s.show = copy(s.show, { ended: true, ready: false, retry: null, endedAt: s.lastNow });
   }
 
   function step(s, direction) {
@@ -150,7 +172,7 @@
     if (action === "stop") {
       s.show = null;
       s.content = null;
-      if (s.view) fetchView(s, effects);
+      if (s.view && !s.passOver) fetchView(s, effects);
     } else if (action === "pause" || action === "resume") {
       s.show = copy(s.show, { playing: action === "resume" });
     } else if (action === "next") {
@@ -176,6 +198,7 @@
         direction: 1,
         visit: 0,
         ready: false,
+        retry: null,
         elapsed: 0,
         playing: true,
         ended: false,
@@ -195,38 +218,69 @@
     s.senders[senderId] = true;
     s.noPhoneSince = null;
     if (message.type === "hello") {
-      var queue = s.pending && s.pending.senderId === senderId ? s.pending.queue : [];
-      s.pending = { senderId: senderId, pass: message.pass, requestId: ++s.requests, queue: queue };
-      effects.push({ type: "checkPass", requestId: s.pending.requestId, pass: message.pass });
+      var hello = {
+        senderId: senderId,
+        pass: message.pass,
+        auto: message.auto !== false,
+        requestId: ++s.requests,
+        queue: s.pending[senderId] ? s.pending[senderId].queue : [],
+      };
+      s.pending = copy(s.pending);
+      s.pending[senderId] = hello;
+      effects.push({ type: "checkPass", requestId: hello.requestId, pass: hello.pass });
       return false;
     }
-    if (s.pending && s.pending.senderId === senderId) {
-      s.pending = copy(s.pending, { queue: s.pending.queue.concat([message]) });
+    // The active phone is obeyed at once, also while its next pass is checked.
+    if (senderId !== s.active) {
+      var waiting = s.pending[senderId];
+      if (waiting) {
+        s.pending = copy(s.pending);
+        s.pending[senderId] = copy(waiting, { queue: waiting.queue.concat([message]) });
+      } else {
+        // With nobody using the TV there is no one to have taken over.
+        sendError(s, effects, senderId, s.active ? "taken_over" : "pass_invalid");
+      }
       return false;
     }
-    if (senderId !== s.active) return false;
     command(s, effects, message);
     return message.type === "status";
   }
 
   function onMe(s, effects, event) {
-    var pending = s.pending;
-    if (!pending || event.requestId !== pending.requestId) return false;
-    s.pending = null;
+    var pending = null;
+    Object.keys(s.pending).forEach(function (id) {
+      if (s.pending[id].requestId === event.requestId) pending = s.pending[id];
+    });
+    if (!pending) return false;
+    s.pending = copy(s.pending);
+    delete s.pending[pending.senderId];
+    var renewal = pending.senderId === s.active;
     if (event.status !== 200) {
-      sendError(s, effects, pending.senderId, event.status === 401 ? "pass_invalid" : "load_failed");
+      if (event.status === 401) sendError(s, effects, pending.senderId, "pass_invalid");
+      // A renewal that could not be checked: the old pass still works.
+      else if (!renewal || s.passOver) sendError(s, effects, pending.senderId, "load_failed");
       return false;
     }
     var other = s.viewerKey !== null && s.viewerKey !== event.viewerKey;
     var wasOver = s.passOver;
+    // Only someone who asks for it takes the TV from another person. The same
+    // phone with another person signed in takes it from nobody.
+    if (other && pending.auto && !renewal && (s.show || s.senders[s.active])) {
+      sendError(s, effects, pending.senderId, "taken_over");
+      return false;
+    }
     if (other) {
       s.view = null;
       s.viewRequest = 0;
+      s.viewRetry = null;
       s.content = null;
       s.show = null;
       effects.push({ type: "drop" });
     }
-    if (s.active !== pending.senderId) s.lastSent = null;
+    if (!renewal) {
+      sendError(s, effects, s.active, "taken_over");
+      s.lastSent = null;
+    }
     s.active = pending.senderId;
     s.pass = pending.pass;
     s.passExpiresAt = event.expiresAt;
@@ -243,19 +297,38 @@
   function onSlides(s, effects, event) {
     if (!s.show || event.requestId !== s.show.requestId) return;
     if (event.status === 200 && event.slides && event.slides.length) {
-      s.show = copy(s.show, { slides: event.slides });
+      s.show = copy(s.show, { slides: event.slides, retry: null });
       return;
     }
-    s.show = null;
-    var missing = event.status === 200 || event.status === 404;
-    sendError(s, effects, s.active, missing ? "not_found" : "load_failed");
-    if (s.view) fetchView(s, effects);
+    // Asked for again with the next pass.
+    if (s.passOver) return;
+    if (event.status === 200 || event.status === 404) {
+      s.show = null;
+      sendError(s, effects, s.active, "not_found");
+      if (s.view) fetchView(s, effects);
+      return;
+    }
+    s.show = copy(s.show, { retry: later(s, s.show.retry) });
+    if (!s.show.retry.tries) sendError(s, effects, s.active, "load_failed");
   }
 
   function onView(s, effects, event) {
     if (event.requestId !== s.viewRequest || !s.view) return;
-    if (event.status === 200) s.content = { view: s.view, data: event.data };
-    else sendError(s, effects, s.active, event.status === 404 ? "not_found" : "load_failed");
+    if (event.status === 200) {
+      s.viewRetry = null;
+      s.content = { view: s.view, data: event.data, requestId: event.requestId, visit: 0, retry: null };
+    } else if (event.status === 404) {
+      s.viewRetry = null;
+      sendError(s, effects, s.active, "not_found");
+    } else if (!s.passOver) {
+      s.viewRetry = later(s, s.viewRetry);
+      if (!s.viewRetry.tries) sendError(s, effects, s.active, "load_failed");
+    }
+  }
+
+  // Names one attempt at putting a slide or a view on the screen.
+  function tokenOf(shown) {
+    return shown.requestId + ":" + shown.visit;
   }
 
   // A report about the slide on screen, not one that has already left it.
@@ -263,11 +336,17 @@
     return !!s.show && !!s.show.slides && !s.show.ended && token === tokenOf(s.show);
   }
 
-  function tokenOf(show) {
-    return show.requestId + ":" + show.visit;
+  function currentView(s, token) {
+    return !s.show && !!s.content && token === tokenOf(s.content);
   }
 
-  function onFailed(s) {
+  // Only a slide that is gone is skipped. Anything else is a network that will
+  // come back: the last slide stays up and this one is tried again.
+  function onFailed(s, missing) {
+    if (!missing) {
+      s.show = copy(s.show, { retry: later(s, s.show.retry) });
+      return;
+    }
     var failed = copy(s.show.failed);
     failed[s.show.index] = true;
     s.show = copy(s.show, { failed: failed });
@@ -282,8 +361,22 @@
     else end(s);
   }
 
+  function retryDue(s, effects) {
+    if (s.show) {
+      if (!due(s, s.show.retry)) return;
+      s.show = copy(s.show, { retry: trying(s.show.retry) });
+      if (s.show.slides) s.show = copy(s.show, { visit: s.show.visit + 1 });
+      else fetchSlides(s, effects);
+    } else if (due(s, s.viewRetry)) {
+      fetchView(s, effects, trying(s.viewRetry));
+    } else if (s.content && due(s, s.content.retry)) {
+      s.content = copy(s.content, { visit: s.content.visit + 1, retry: trying(s.content.retry) });
+    }
+  }
+
   function onTick(s, effects) {
     if (s.passExpiresAt && s.lastNow >= Date.parse(s.passExpiresAt)) expire(s, effects);
+    if (!s.passOver) retryDue(s, effects);
     if (running(s) && s.show.ready && s.show.elapsed >= s.show.config.seconds * 1000) step(s, 1);
     if (s.noPhoneSince === null || running(s) || s.closed) return;
     var ended = !!s.show && s.show.ended && !s.passOver;
@@ -323,9 +416,13 @@
     } else if (event.type === "unauthorized") {
       if (event.pass === s.pass) expire(s, effects);
     } else if (event.type === "slideReady") {
-      if (current(s, event.token)) s.show = copy(s.show, { ready: true });
+      if (current(s, event.token)) s.show = copy(s.show, { ready: true, retry: null });
+      else if (currentView(s, event.token)) s.content = copy(s.content, { retry: null });
     } else if (event.type === "slideFailed") {
-      if (current(s, event.token)) onFailed(s);
+      if (current(s, event.token)) onFailed(s, event.missing);
+      else if (currentView(s, event.token) && !event.missing) {
+        s.content = copy(s.content, { retry: later(s, s.content.retry) });
+      }
     } else if (event.type === "tick") {
       onTick(s, effects);
     }
@@ -355,7 +452,12 @@
       };
     }
     if (s.content) {
-      return { name: s.content.view.kind, view: s.content.view, data: s.content.data };
+      return {
+        name: s.content.view.kind,
+        token: tokenOf(s.content),
+        view: s.content.view,
+        data: s.content.data,
+      };
     }
     return { name: "idle" };
   }

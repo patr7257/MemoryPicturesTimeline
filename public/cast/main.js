@@ -140,7 +140,8 @@
 
   var images = {};
 
-  // Resolves to a blob URL, or null when the image cannot be had.
+  // Resolves to { url }, or without one: { missing } is true when the image is
+  // gone, false when it may well come through later.
   function image(key) {
     var entry = images[key];
     if (entry) return entry.promise;
@@ -148,10 +149,10 @@
     entry.promise = read("/api/cast/img/" + key, true).then(function (result) {
       if (result.status !== 200 || entry.dead) {
         if (images[key] === entry) delete images[key];
-        return null;
+        return { url: null, missing: result.status === 404 };
       }
       entry.url = URL.createObjectURL(result.body);
-      return entry.url;
+      return { url: entry.url, missing: false };
     });
     return entry.promise;
   }
@@ -198,31 +199,36 @@
     var layer = el(null, "div", "layer " + (className || ""));
     layer.keys = [];
     layer.loads = [];
+    // The loads that count: photos, not the blurred copies behind them.
+    layer.photos = [];
     return layer;
   }
 
-  // An <img> in the layer; the layer waits for it. Resolves to true when shown.
+  // An <img> in the layer; the layer waits for it. Its load resolves to "shown",
+  // "missing" (gone or broken for good) or "stuck" (worth another try).
   function picture(layer, parent, id, size, className) {
     var key = imageKey(id, size);
     var img = el(parent, "img", className);
     img.alt = "";
     layer.keys.push(key);
-    var load = image(key).then(function (url) {
+    var load = image(key).then(function (got) {
       return new Promise(function (resolve) {
-        function failed() {
+        function failed(result) {
           if (img.parentNode) img.parentNode.removeChild(img);
-          resolve(false);
+          resolve(result);
         }
-        if (!url) return failed();
+        if (!got.url) return failed(got.missing ? "missing" : "stuck");
         img.onload = function () {
-          resolve(true);
+          resolve("shown");
         };
-        img.onerror = failed;
-        img.src = url;
+        img.onerror = function () {
+          failed("missing");
+        };
+        img.src = got.url;
       });
     });
     layer.loads.push(load);
-    return load;
+    if (className === "photo") layer.photos.push(load);
   }
 
   // A tile that stays a plain box when its photo cannot load.
@@ -234,7 +240,7 @@
     node.style.height = box[3] + "%";
     el(node, "div", "missing");
     if (size > 400) picture(layer, node, id, 400, "backdrop");
-    return picture(layer, node, id, size, "photo");
+    picture(layer, node, id, size, "photo");
   }
 
   // Where 1 to 4 photos sit, as the app's vacation slideshow lays them out.
@@ -269,10 +275,10 @@
     });
   }
 
-  // One photo full screen. Resolves to false when it cannot load.
+  // One photo full screen.
   function fullPhoto(layer, photo) {
     picture(layer, layer, photo.id, 400, "backdrop");
-    return picture(layer, el(layer, "div", "safe"), photo.id, 1200, "photo");
+    picture(layer, el(layer, "div", "safe"), photo.id, 1200, "photo");
   }
 
   function card(layer, parent, trip, role) {
@@ -291,8 +297,7 @@
     }
   }
 
-  // Builds a screen as a layer. For a slide, layer.ok resolves to false when
-  // nothing of it could load.
+  // Builds a screen as a layer.
   function build(screen) {
     var layer;
     var safe;
@@ -334,7 +339,7 @@
       infoStrip(layer, screen.data.photo, false, screen.view.showInfo);
     } else if (screen.slide.kind === "photo") {
       layer = newLayer("dark");
-      layer.ok = fullPhoto(layer, screen.slide.photo);
+      fullPhoto(layer, screen.slide.photo);
       if (screen.showInfo) infoStrip(layer, screen.slide.photo, screen.showTripTitle, true);
     } else {
       var slide = screen.slide.screen;
@@ -345,11 +350,8 @@
       if (slide.parts > 1) el(safe, "p", "part sub", slide.part + " of " + slide.parts);
       var grid = el(safe, "div", "tiles");
       var boxes = slideBoxes(slide.photos.length);
-      var loads = slide.photos.map(function (item, i) {
-        return tile(layer, grid, item.id, 1200, boxes[i]);
-      });
-      layer.ok = Promise.all(loads).then(function (results) {
-        return results.indexOf(true) >= 0;
+      slide.photos.forEach(function (item, i) {
+        tile(layer, grid, item.id, 1200, boxes[i]);
       });
       if (note) el(el(safe, "div", "note"), "p", "", note);
     }
@@ -379,7 +381,8 @@
   function render() {
     var screen = core.screen(state);
     if (screen.name === "loading") return;
-    var key = screen.name === "slide" ? "slide " + screen.token : JSON.stringify(screen);
+    // Runs on every tick, so never by comparing what is in the screen.
+    var key = screen.name + " " + (screen.token || screen.text || "");
     if (key === shownKey) return;
     shownKey = key;
     // A screen still loading never gets shown.
@@ -390,13 +393,16 @@
     stage.appendChild(layer);
     preload.forEach(image);
     prune();
-    Promise.all([layer.ok, Promise.all(layer.loads)]).then(function (results) {
+    Promise.all([Promise.all(layer.photos), Promise.all(layer.loads)]).then(function (results) {
       if (incoming !== layer) return;
       incoming = null;
-      if (results[0] === false) {
-        // Keep the last slide up and move on.
+      var stuck = results[0].indexOf("stuck") >= 0;
+      var some = results[0].indexOf("shown") >= 0;
+      // A slide waits until all of it can be had; a view shows what it has.
+      if (screen.name === "slide" ? stuck || !some : stuck && !some) {
+        // The last screen stays up. core.js skips this one or tries it again.
         remove(layer);
-        dispatch({ type: "slideFailed", token: screen.token });
+        dispatch({ type: "slideFailed", token: screen.token, missing: !stuck });
         return;
       }
       // Reading a size makes the browser start the fade from transparent.
@@ -407,7 +413,8 @@
         while (layer.parentNode && stage.firstChild !== layer) remove(stage.firstChild);
         prune();
       }, FADE_MS);
-      if (screen.name === "slide") dispatch({ type: "slideReady", token: screen.token });
+      if (stuck) dispatch({ type: "slideFailed", token: screen.token, missing: false });
+      else if (screen.token) dispatch({ type: "slideReady", token: screen.token });
     });
   }
 

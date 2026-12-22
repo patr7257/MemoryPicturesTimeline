@@ -33,9 +33,9 @@ const screen = () => core.screen(state);
 function msg(senderId: string, body: Record<string, unknown>) {
   return dispatch({ type: "message", senderId, message: { v: 1, ...body } as ToTv });
 }
-function hello(senderId: string, viewerKey: string, pass = "p-" + viewerKey) {
+function hello(senderId: string, viewerKey: string, pass = "p-" + viewerKey, auto = false) {
   dispatch({ type: "senderConnected", senderId });
-  msg(senderId, { type: "hello", pass });
+  msg(senderId, { type: "hello", pass, auto });
   const check = of("checkPass")[0];
   return () =>
     dispatch({ type: "me", requestId: check.requestId, status: 200, viewerKey, expiresAt: EXPIRES });
@@ -63,7 +63,9 @@ function play(n: number, senderId = "a") {
   dispatch({ type: "slides", requestId: fetch.requestId, status: 200, slides: slides(n) });
 }
 const ready = () => dispatch({ type: "slideReady", token: screen().token });
-const fail = () => dispatch({ type: "slideFailed", token: screen().token });
+const fail = () => dispatch({ type: "slideFailed", token: screen().token, missing: true });
+const drop = () => dispatch({ type: "slideFailed", token: screen().token, missing: false });
+const takenOver = (to: string) => ({ to, message: { v: 1, type: "error", code: "taken_over" } });
 function wait(ms: number) {
   now += ms;
   return dispatch({ type: "tick" });
@@ -97,7 +99,7 @@ describe("pass", () => {
     hello("a", "anna")();
     play(3);
     dispatch({ type: "senderConnected", senderId: "x" });
-    msg("x", { type: "hello", pass: "forged" });
+    msg("x", { type: "hello", pass: "forged", auto: false });
     dispatch({ type: "me", requestId: of("checkPass")[0].requestId, status: 401 });
     expect(sent()).toEqual([{ to: "x", message: { v: 1, type: "error", code: "pass_invalid" } }]);
     expect(screen().name).toBe("slide");
@@ -120,6 +122,40 @@ describe("pass", () => {
     dispatch({ type: "unauthorized", pass: "old" });
     expect(screen().name).toBe("idle");
     expect(state.pass).toBe("new");
+  });
+
+  it("obeys the active phone at once while its renewed pass is checked", () => {
+    hello("a", "anna")();
+    play(3);
+    const ok = hello("a", "anna", "new", true);
+    msg("a", { type: "control", action: "next" });
+    expect(screen().index).toBe(1);
+    msg("a", { type: "status" });
+    expect(lastState()?.show).toMatchObject({ index: 1 });
+    ok();
+    expect(state.pass).toBe("new");
+    expect(screen().index).toBe(1);
+  });
+
+  it("keeps a valid pass, quietly, when the renewal could not be checked", () => {
+    hello("a", "anna", "old")();
+    play(3);
+    hello("a", "anna", "new", true);
+    dispatch({ type: "me", requestId: of("checkPass")[0]?.requestId ?? state.requests, status: 0 });
+    expect(sent()).toEqual([]);
+    expect(state.pass).toBe("old");
+    expect(screen().name).toBe("slide");
+  });
+
+  it("reads nothing without a pass when the show is stopped after it ran out", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    play(3);
+    dispatch({ type: "unauthorized", pass: state.pass });
+    msg("a", { type: "control", action: "stop" });
+    expect(of("fetchView")).toEqual([]);
+    hello("a", "anna", "new")();
+    expect(of("fetchView")).toHaveLength(1);
   });
 
   it("ends the pass at its expiry time", () => {
@@ -148,6 +184,42 @@ describe("views", () => {
     dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 404 });
     expect(screen()).toMatchObject({ name: "vacation" });
     expect(sent()[0].message).toEqual({ v: 1, type: "error", code: "not_found" });
+  });
+
+  it("retries a view that failed to load, says so once, and stops for a new one", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 0 });
+    expect(sent()[0].message).toEqual({ v: 1, type: "error", code: "load_failed" });
+    wait(999);
+    expect(of("fetchView")).toEqual([]);
+    wait(1);
+    const again = of("fetchView")[0];
+    expect(again.view.tripId).toBe("t1");
+    dispatch({ type: "view", requestId: again.requestId, status: 503 });
+    expect(sent()).toEqual([]);
+    wait(1999);
+    expect(of("fetchView")).toEqual([]);
+    wait(1);
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 200, data: { n: 1 } });
+    expect(screen()).toMatchObject({ name: "vacation", data: { n: 1 } });
+    wait(MIN);
+    expect(of("fetchView")).toEqual([]);
+  });
+
+  it("builds a view again when its images did not come through", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 200, data: {} });
+    const token = screen().token;
+    drop();
+    expect(screen().token).toBe(token);
+    wait(1000);
+    expect(screen().token).not.toBe(token);
+    ready();
+    const shown = screen().token;
+    wait(MIN);
+    expect(screen().token).toBe(shown);
   });
 
   it("remembers browsing during a show without changing the screen; stop goes there", () => {
@@ -232,14 +304,134 @@ describe("slideshow timer", () => {
     expect(screen().index).toBe(1);
   });
 
-  it("ends, without looping, when every slide fails", () => {
+  it("waits out a network drop on the same slide, 1 s doubling to 30 s", () => {
+    ready();
+    wait(5000);
+    const gaps: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      const token = screen().token;
+      drop();
+      let gap = 0;
+      while (screen().token === token && gap < MIN) {
+        wait(250);
+        gap += 250;
+      }
+      gaps.push(gap / 1000);
+      expect(screen()).toMatchObject({ name: "slide", index: 1 });
+    }
+    expect(gaps).toEqual([1, 2, 4, 8, 16, 30, 30, 30]);
+    ready();
+    wait(5000);
+    expect(screen().index).toBe(2);
+    // The next drop starts from the short wait again.
+    const token = screen().token;
+    drop();
+    wait(1000);
+    expect(screen().token).not.toBe(token);
+  });
+
+  it("keeps trying until the pass runs out, also with the phone gone", () => {
+    leave("a");
+    for (let i = 0; i < 60; i++) {
+      drop();
+      wait(10 * MIN);
+      expect(of("close")).toEqual([]);
+      expect(screen()).toMatchObject({ name: "slide", index: 0 });
+    }
+    wait(2 * 60 * MIN);
+    expect(screen().name).toBe("message");
+  });
+
+  it("ends, without looping, when every slide is gone", () => {
     for (let i = 0; i < 3; i++) fail();
     expect(screen().name).toBe("end");
     expect(lastState()?.show).toMatchObject({ ended: true, playing: false });
   });
 });
 
+describe("the slideshow list", () => {
+  beforeEach(() => {
+    hello("a", "anna")();
+    msg("a", { type: "play", show });
+  });
+
+  it("is asked for again after a network failure", () => {
+    dispatch({ type: "slides", requestId: of("fetchSlides")[0].requestId, status: 0 });
+    expect(sent()).toContainEqual({ to: "a", message: { v: 1, type: "error", code: "load_failed" } });
+    expect(screen().name).toBe("loading");
+    wait(1000);
+    const again = of("fetchSlides")[0];
+    expect(again.show).toEqual(show);
+    dispatch({ type: "slides", requestId: again.requestId, status: 200, slides: slides(2) });
+    expect(screen()).toMatchObject({ name: "slide", index: 0 });
+    wait(MIN);
+    expect(of("fetchSlides")).toEqual([]);
+  });
+
+  it("survives the pass running out while it loads", () => {
+    const { requestId } = of("fetchSlides")[0];
+    dispatch({ type: "unauthorized", pass: state.pass });
+    dispatch({ type: "slides", requestId, status: 401 });
+    hello("a", "anna", "new", true)();
+    expect(of("fetchSlides")).toHaveLength(1);
+  });
+
+  it("is given up when it is gone or empty", () => {
+    dispatch({ type: "slides", requestId: of("fetchSlides")[0].requestId, status: 404 });
+    expect(sent()[0].message).toEqual({ v: 1, type: "error", code: "not_found" });
+    expect(state.show).toBeNull();
+  });
+});
+
 describe("take-over", () => {
+  it("refuses another person's automatic hello while the first phone is connected", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    const before = state;
+    const ok = hello("b", "ben", "p", true);
+    msg("b", { type: "show", view: { kind: "vacation", tripId: "t2" } });
+    ok();
+    expect(effects).toEqual([{ type: "send", senderId: "b", message: takenOver("b").message }]);
+    expect(state).toMatchObject({ active: "a", pass: before.pass, view: before.view });
+  });
+
+  it("refuses it during a show whose phone is gone, and accepts it once nothing is on", () => {
+    hello("a", "anna")();
+    play(3);
+    leave("a");
+    hello("b", "ben", "p", true)();
+    expect(sent()).toEqual([takenOver("b")]);
+    expect(screen().name).toBe("slide");
+    state = { ...state, show: null };
+    hello("b", "ben", "p", true)();
+    expect(state.active).toBe("b");
+    expect(of("drop")).toHaveLength(1);
+  });
+
+  it("always accepts the same person, and tells the phone that was replaced", () => {
+    hello("a", "anna")();
+    play(3);
+    hello("a2", "anna", "p", true)();
+    expect(state.active).toBe("a2");
+    expect(screen().name).toBe("slide");
+    expect(sent()).toContainEqual(takenOver("a"));
+  });
+
+  it("checks two phones at once without losing either", () => {
+    const anna = hello("a", "anna");
+    const ben = hello("b", "ben");
+    anna();
+    expect(state.active).toBe("a");
+    ben();
+    expect(state.active).toBe("b");
+    expect(sent()).toContainEqual(takenOver("a"));
+  });
+
+  it("asks a phone it does not know for a pass when nobody is using the TV", () => {
+    msg("a", { type: "status" });
+    expect(sent()).toEqual([{ to: "a", message: { v: 1, type: "error", code: "pass_invalid" } }]);
+  });
+
   it("keeps a running show for the same person", () => {
     hello("a", "anna")();
     play(3);
@@ -263,13 +455,13 @@ describe("take-over", () => {
     expect(of("drop")).toHaveLength(1);
     expect(screen().name).toBe("idle");
     expect(lastState()).toMatchObject({ view: null, show: null });
-    expect(sent().every((s) => s.to === "b")).toBe(true);
+    expect(sent().filter((s) => s.to !== "b")).toEqual([takenOver("a")]);
     dispatch({ type: "slides", requestId: stale, status: 200, slides: slides(3) });
     expect(screen().name).toBe("idle");
     msg("a", { type: "status" });
-    expect(sent()).toEqual([]);
+    expect(sent()).toEqual([takenOver("a")]);
     msg("a", { type: "control", action: "stop" });
-    expect(sent()).toEqual([]);
+    expect(sent()).toEqual([takenOver("a")]);
   });
 });
 
