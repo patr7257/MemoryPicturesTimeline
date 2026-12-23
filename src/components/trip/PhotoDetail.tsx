@@ -12,7 +12,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { ChevronLeft, ChevronRight, Download, RotateCw, Trash2, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { deletePhoto } from "@/actions/photos";
 import { CastButton } from "@/components/cast/CastButton";
@@ -271,7 +271,7 @@ export function PhotoDetail({
       <DialogContent
         ref={setPopupEl}
         showCloseButton={false}
-        className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden bg-neutral-950/85 p-0 ring-0 motion-reduce:animate-none sm:max-w-none"
+        className="top-0 left-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden bg-neutral-950/85 p-0 ring-0 motion-reduce:animate-none sm:max-w-none"
       >
         {photo && index !== null && (
           <>

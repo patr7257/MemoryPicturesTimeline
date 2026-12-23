@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, FolderInput, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { deletePhoto, movePhotos } from "@/actions/photos";
 import { TripPicker } from "@/components/upload/TripPicker";

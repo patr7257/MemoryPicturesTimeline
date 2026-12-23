@@ -15,10 +15,6 @@ export const CAST_APP_ID = "946FD569";
 export const CAST_NAMESPACE = "urn:x-cast:dk.patrickrobel.memories";
 export const CAST_PROTOCOL_VERSION = 1;
 
-// False: only super admins get the Cast button. Set to true once casting is
-// proven on a real TV and the receiver is published in the Cast console.
-export const CAST_OPEN_TO_EVERYONE = false;
-
 export type CastView =
   // The vacation in the middle of the phone's timeline and its neighbours there.
   | { kind: "timeline"; tripId: string; prevId: string | null; nextId: string | null }

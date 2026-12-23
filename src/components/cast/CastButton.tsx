@@ -1,7 +1,7 @@
 "use client";
 
-// Opens the device picker. Nothing at all for a viewer who may not cast, where
-// casting is impossible, in a browser with no TV in reach, or while already
+// Opens the device picker. Nothing at all where casting
+// is impossible, in a browser with no TV in reach, or while already
 // casting (the bar takes over then).
 import { Cast } from "lucide-react";
 

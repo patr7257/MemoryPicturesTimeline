@@ -58,7 +58,7 @@ export function ResponsiveDialog({
             <DialogTitle className="font-hand text-3xl font-normal">{title}</DialogTitle>
             {description && <DialogDescription className="text-sm">{description}</DialogDescription>}
           </DialogHeader>
-          <div className="-mx-1 overflow-y-auto px-1 pb-1">{children}</div>
+          <div className="-mx-1 overflow-y-auto overscroll-contain px-1 pb-1">{children}</div>
         </DialogContent>
       </Dialog>
     );
@@ -71,7 +71,7 @@ export function ResponsiveDialog({
           <SheetTitle className="font-hand text-3xl font-normal">{title}</SheetTitle>
           {description && <SheetDescription className="text-sm">{description}</SheetDescription>}
         </SheetHeader>
-        <div className="overflow-y-auto px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+        <div className="overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
           {children}
         </div>
       </SheetContent>

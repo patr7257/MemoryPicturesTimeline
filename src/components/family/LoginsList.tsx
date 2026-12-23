@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Link2, Mail, Pencil, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { removeMember, resendInvite, updateMember } from "@/actions/family";
 import {

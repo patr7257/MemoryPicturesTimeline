@@ -6,7 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { setTripPeople, updateTrip } from "@/actions/trips";
 import { draftError, sameIds, type VacationDraft, type VacationListItem } from "@/lib/vacations-view";

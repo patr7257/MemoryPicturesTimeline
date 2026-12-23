@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Fingerprint, Pencil, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { authClient } from "@/lib/auth-client";
 import { writePasskeyMemory } from "@/lib/passkey-memory";

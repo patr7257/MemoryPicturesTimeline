@@ -2,8 +2,8 @@
 
 // Casting for every signed-in page: finds the sender (browser or iPhone app),
 // keeps the session, and collects what the current page shows. The decisions
-// are in src/lib/cast/remote-core.ts. Without `allowed` nothing is loaded and
-// useCast() is null, so no cast control renders anywhere.
+// are in src/lib/cast/remote-core.ts. Where casting is impossible useCast() is
+// null; the menu item (useCastMenu) is always there and then says what to use.
 import {
   createContext,
   useCallback,
@@ -15,7 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { CastHelp } from "@/components/cast/CastHelp";
 import { CastRemote } from "@/components/cast/CastRemote";
@@ -49,8 +49,13 @@ type Register = (id: string, view: CastView | null) => void;
 
 const ApiContext = createContext<CastApi | null>(null);
 const ViewContext = createContext<Register | null>(null);
+const MenuContext = createContext<() => void>(() => {});
 
 export const useCast = () => useContext(ApiContext);
+
+// "Cast to TV" in the menus: the remote while casting, else the device picker,
+// else why it cannot be done here.
+export const useCastMenu = () => useContext(MenuContext);
 
 // What the current page shows on the TV. Pages without a view leave it alone.
 export function useCastView(view: CastView | null) {
@@ -94,7 +99,7 @@ function findSender(): Promise<CastSender | null> {
 const TICK_MS = 5_000;
 const none = () => () => {};
 
-export function CastProvider({ allowed, children }: { allowed: boolean; children: React.ReactNode }) {
+export function CastProvider({ children }: { children: React.ReactNode }) {
   const [active, setActive] = useState<{ session: CastSession; sender: CastSender } | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [remoteOpen, setRemoteOpen] = useState(false);
@@ -116,7 +121,6 @@ export function CastProvider({ allowed, children }: { allowed: boolean; children
   );
 
   useEffect(() => {
-    if (!allowed) return;
     let gone = false;
     let cleanup = () => {};
     void findSender().then((sender) => {
@@ -145,7 +149,7 @@ export function CastProvider({ allowed, children }: { allowed: boolean; children
       cleanup();
       setActive(null);
     };
-  }, [allowed, currentView]);
+  }, [currentView]);
 
   const snapshot = useSyncExternalStore(
     active?.session.subscribe ?? none,
@@ -204,20 +208,24 @@ export function CastProvider({ allowed, children }: { allowed: boolean; children
     };
   }, [active, snapshot, connecting]);
 
+  const openFromMenu = useCallback(() => {
+    if (!api) setHelpOpen(true);
+    else if (api.snapshot.sender.connected) api.openRemote();
+    else api.connect();
+  }, [api]);
+
   return (
     <ViewContext.Provider value={register}>
       <ApiContext.Provider value={api}>
-        {children}
+        <MenuContext.Provider value={openFromMenu}>{children}</MenuContext.Provider>
         {api && (
-          <>
-            <CastRemote
-              api={api}
-              open={remoteOpen && api.snapshot.sender.connected}
-              onOpenChange={setRemoteOpen}
-            />
-            <CastHelp platform={api.platform} open={helpOpen} onOpenChange={setHelpOpen} />
-          </>
+          <CastRemote
+            api={api}
+            open={remoteOpen && api.snapshot.sender.connected}
+            onOpenChange={setRemoteOpen}
+          />
         )}
+        <CastHelp platform={api?.platform ?? null} open={helpOpen} onOpenChange={setHelpOpen} />
       </ApiContext.Provider>
     </ViewContext.Provider>
   );

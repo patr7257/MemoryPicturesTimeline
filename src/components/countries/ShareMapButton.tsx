@@ -7,7 +7,7 @@
 // capture hands back.
 import { useEffect, useState } from "react";
 import { Loader2, Share2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
 import type { CountryStats } from "@/lib/countries";

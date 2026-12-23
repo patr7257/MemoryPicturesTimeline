@@ -4,7 +4,7 @@
 // who can log in, and the ways to add, invite, promote and remove. Every rule
 // is checked again in src/actions/own-family.ts.
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   addToOwnFamily,

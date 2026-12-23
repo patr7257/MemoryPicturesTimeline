@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { createFamily, deleteFamily, renameFamily, setFamilyPeople } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";

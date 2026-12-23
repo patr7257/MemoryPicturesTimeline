@@ -248,10 +248,21 @@ multi-tenancy work.
   them). Senders: Google's web SDK in Chromium, the plugin in the iPhone app.
   Slideshows run on the TV, so the phone may lock; browsing never replaces a
   running show, and only a deliberate tap takes the TV from someone else.
-  `CAST_OPEN_TO_EVERYONE` stays false (super admins only) until casting is
-  proven on a real TV and the receiver (`946FD569`) is published at
-  `https://cast.google.com/publish`. Design:
+  Every signed-in
+  viewer may cast; "Cast to TV" is in the avatar menu and the More sheet, and
+  says what to use where a browser cannot. The receiver (`946FD569`) is
+  published at `https://cast.google.com/publish`. Design:
   `docs/superpowers/specs/2026-12-22-chromecast-design.md`.
+- **Touch and focus**: the app-wide rules (press feedback, 44px controls on
+  touch, no text selection on controls, no page bounce, the focus ring) live in
+  `globals.css` and `src/components/ui`. A dark surface sets `--focus` to white.
+  Everything fixed or full screen pads with `env(safe-area-inset-*)`.
+- **Toasts**: import `toast` from `@/lib/toast`, never from `sonner`.
+  `AppToaster` places them below the notch; a press anywhere removes them.
+- **Sign-in code**: the sign-in mail holds the link and a six-digit code
+  (`emailOTP`, only made together with a link; its other routes are in
+  `disabledPaths`). An iPhone home-screen app needs the code: mail links open in
+  Safari, which has its own cookies.
 - **Text fields on phones**: `globals.css` sets every input, textarea and
   select to 16px on touch screens, outside any layer. Below 16px an iPhone
   zooms in on focus and the app cannot zoom out.

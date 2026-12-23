@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { addPerson, inviteMember, setPersonFamilies } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";

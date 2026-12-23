@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig, motion } from "motion/react";
 import {
+  Cast,
   Globe,
   Images,
   LogOut,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { SignOutDialog } from "@/components/auth/SignOutDialog";
+import { useCastMenu } from "@/components/cast/CastProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,6 +55,7 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
   const section = activeSection(usePathname());
   const [moreOpen, setMoreOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const castToTv = useCastMenu();
   const moreActive =
     section === "countries" ||
     section === "family" ||
@@ -69,7 +72,7 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center xl:max-w-6xl gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3">
           <Link
             href="/timeline"
-            className="shrink-0 font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
+            className="flex min-h-11 shrink-0 items-center font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
           >
             Vacation Timeline
           </Link>
@@ -105,12 +108,12 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
                 aria-label="Account menu"
                 aria-current={section === "settings" ? "page" : undefined}
                 className={cn(
-                  "flex h-11 items-center gap-2 rounded-full pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:pr-2.5",
+                  "flex h-11 min-w-11 items-center justify-center gap-2 rounded-full text-sm hover:bg-muted md:pointer-fine:h-9 lg:pr-2.5",
                   section === "settings" && "bg-muted",
                 )}
               >
                 <Avatar>
-                  <AvatarFallback className="bg-primary/15 font-semibold text-primary">
+                  <AvatarFallback className="bg-primary/15 font-semibold text-accent-foreground">
                     {viewerInitial(viewer.name, viewer.email)}
                   </AvatarFallback>
                 </Avatar>
@@ -119,6 +122,9 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
               <DropdownMenuContent align="end" className="min-w-44">
                 <DropdownMenuItem render={<Link href="/settings" />} className="min-h-10">
                   <Settings /> Settings
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-10" onClick={castToTv}>
+                  <Cast /> Cast to TV
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="min-h-10" onClick={() => setSignOutOpen(true)}>
@@ -184,6 +190,18 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
             <SheetLink href="/settings" Icon={Settings} active={section === "settings"} onNavigate={() => setMoreOpen(false)}>
               Settings
             </SheetLink>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  castToTv();
+                }}
+                className="flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm font-medium"
+              >
+                <Cast className="size-5" /> Cast to TV
+              </button>
+            </li>
             <li>
               <button
                 type="button"

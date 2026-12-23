@@ -6,8 +6,6 @@ import { passkey } from "@/db/auth-schema";
 import { CastBar, CastBarSpacer } from "@/components/cast/CastBar";
 import { CastProvider } from "@/components/cast/CastProvider";
 import { getViewer } from "@/lib/access";
-import { isSuperAdmin } from "@/lib/access-policy";
-import { CAST_OPEN_TO_EVERYONE } from "@/lib/cast/protocol";
 import { AppNav } from "@/components/site/AppNav";
 import { UpdateBanner } from "@/components/site/UpdateBanner";
 
@@ -23,11 +21,11 @@ export default async function AppLayout({
     .where(eq(passkey.userId, viewer.userId))
     .limit(1);
   return (
-    <CastProvider allowed={CAST_OPEN_TO_EVERYONE || isSuperAdmin(viewer)}>
+    <CastProvider>
       <AppNav viewer={{ name: viewer.name, email: viewer.email, role: viewer.role }} />
       <CastBar />
       {/* Phones: clear the fixed 4rem tab bar plus the iPhone home indicator. */}
-      <div className="pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="pr-[env(safe-area-inset-right)] pb-[calc(4rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]">
         {children}
         <CastBarSpacer />
       </div>

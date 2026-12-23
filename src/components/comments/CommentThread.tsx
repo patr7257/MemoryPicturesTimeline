@@ -5,7 +5,7 @@
 // so the same thread works inside the photo detail and in the Notes section.
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { addComment, deleteComment } from "@/actions/comments";
 import { Button } from "@/components/ui/button";

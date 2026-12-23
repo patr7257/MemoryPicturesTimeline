@@ -6,7 +6,7 @@
 // action, not part of the form's Save).
 import { useState, useTransition } from "react";
 import { Check, MapPin } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { updateTrip } from "@/actions/trips";
 import { Button } from "@/components/ui/button";

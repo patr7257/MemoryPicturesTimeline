@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { createTrip } from "@/actions/trips";
 import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";

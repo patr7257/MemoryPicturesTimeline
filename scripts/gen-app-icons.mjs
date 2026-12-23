@@ -9,6 +9,8 @@
  *     opaque: iOS renders transparent corners black otherwise)
  *   mobile/resources/icon-1024.png            (Capacitor iOS shell, 1024x1024,
  *     opaque, no alpha: the App Store rejects an icon with an alpha channel)
+ *   mobile/ios/.../Splash.imageset/*.png      (launch screen of the iPhone app, the
+ *     mark in the middle of a cream square that the storyboard scales to fill)
  * The svg tile background matches BG, so full-bleed corners blend seamlessly.
  * Run: node scripts/gen-app-icons.mjs
  */
@@ -78,4 +80,9 @@ await apple(180, path.join(root, "src", "app", "apple-icon.png"));
 await fs.mkdir(path.join(root, "mobile", "resources"), { recursive: true });
 await apple(1024, path.join(root, "mobile", "resources", "icon-1024.png"));
 
-console.log("wrote public/icons/*, src/app/apple-icon.png and mobile/resources/icon-1024.png");
+const SPLASH = path.join(root, "mobile", "ios", "App", "App", "Assets.xcassets", "Splash.imageset");
+for (const name of ["splash-2732x2732.png", "splash-2732x2732-1.png", "splash-2732x2732-2.png"]) {
+  await maskable(2732, 0.16, path.join(SPLASH, name));
+}
+
+console.log("wrote public/icons/*, src/app/apple-icon.png, mobile/resources/icon-1024.png and the iPhone launch screen");

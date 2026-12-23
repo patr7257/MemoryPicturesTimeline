@@ -4,7 +4,7 @@
 // createTrip with the tagged people included.
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { createTrip } from "@/actions/trips";
 import { draftError, emptyDraft } from "@/lib/vacations-view";

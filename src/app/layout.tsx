@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Caveat, Nunito } from "next/font/google";
-import { Toaster } from "sonner";
 
 import { AppLinkListener } from "@/components/auth/AppLinkListener";
 import { PushBridge } from "@/components/push/PushBridge";
+import { AppToaster } from "@/components/site/AppToaster";
 
 import "./globals.css";
 
@@ -40,6 +40,8 @@ export const viewport: Viewport = {
   themeColor: "#f5efe3",
   // Lets the nav pad for the iPhone notch and home indicator via env(safe-area-inset-*).
   viewportFit: "cover",
+  // Android: the keyboard shrinks the page, so dialogs and sheets stay above it.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({
@@ -51,7 +53,7 @@ export default function RootLayout({
         {children}
         <PushBridge />
         <AppLinkListener />
-        <Toaster position="top-center" richColors />
+        <AppToaster />
       </body>
     </html>
   );

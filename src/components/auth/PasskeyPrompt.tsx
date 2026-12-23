@@ -5,7 +5,7 @@
 // between pages, so it asks at most once per visit. "Not now" is remembered.
 import { useEffect, useState } from "react";
 import { Fingerprint } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
