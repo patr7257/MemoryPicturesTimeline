@@ -119,7 +119,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
                 aria-label={`Photo ${i + 1}`}
                 onClick={() => toggle(p.id)}
                 className={cn(
-                  "relative block aspect-square w-full overflow-hidden rounded-sm bg-muted outline-none focus-visible:outline-3 focus-visible:outline-primary",
+                  "relative block aspect-square w-full overflow-hidden rounded-sm bg-muted",
                   on && "ring-4 ring-primary ring-inset",
                 )}
               >
@@ -144,7 +144,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
       </ul>
 
       {n > 0 && (
-        <div className="fixed inset-x-0 bottom-20 z-30 flex justify-center px-4 md:bottom-6">
+        <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]">
           <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 shadow-lg">
             <span className="px-1 text-sm">{n} selected</span>
             <Button className="min-h-11 md:min-h-8" onClick={() => setMoveOpen(true)} disabled={pending}>
