@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { getViewer } from "@/lib/access";
 import { isSuperAdmin } from "@/lib/access-policy";
-import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { getVisibleTripOptions } from "@/lib/queries";
 import { countUnsorted } from "@/lib/unsorted-queries";
 import { UploadForm } from "@/components/upload/UploadForm";
@@ -12,10 +12,9 @@ export const metadata: Metadata = { title: "Add photos" };
 
 export default async function UploadPage() {
   const viewer = await getViewer();
-  const [tripOptions, people, families, unsorted] = await Promise.all([
-    getVisibleTripOptions(viewer),
-    getVisiblePeople(viewer),
-    getViewerFamilies(viewer),
+  const { active, activeOnly, people } = await getFamilyScope(viewer);
+  const [tripOptions, unsorted] = await Promise.all([
+    getVisibleTripOptions(viewer, { familyId: active?.id ?? null, personIds: [], match: "any" }),
     countUnsorted(viewer),
   ]);
 
@@ -29,7 +28,7 @@ export default async function UploadPage() {
           </Link>
         </p>
       )}
-      <UploadForm trips={tripOptions} people={people} viewerPersonId={viewer.personId} families={families}
+      <UploadForm trips={tripOptions} people={people} viewerPersonId={viewer.personId} families={activeOnly}
         isSuperAdmin={isSuperAdmin(viewer)}
       />
     </main>

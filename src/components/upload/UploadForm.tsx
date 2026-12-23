@@ -28,7 +28,7 @@ import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
-import { HomeFamilySelect, initialHomeFamilyId } from "@/components/vacations/HomeFamilySelect";
+import { NoFamilyNote } from "@/components/vacations/HomeFamilySelect";
 import { VacationFields } from "@/components/vacations/VacationFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,7 +70,7 @@ export function UploadForm({
   trips: TripOption[];
   people: PersonRef[];
   viewerPersonId: string | null;
-  // The viewer's families: with some, "Who was here" asks for the family first.
+  // The active family, or none (FamilyScope.activeOnly). It stores a new vacation.
   families?: PickerFamily[];
   isSuperAdmin?: boolean;
 }) {
@@ -83,7 +83,7 @@ export function UploadForm({
       ? { ...emptyDraft(null), personIds: initialTagged(families ?? [], people.map((p) => p.id), viewerPersonId) }
       : emptyDraft(viewerPersonId),
   );
-  const [familyId, setFamilyId] = useState(() => initialHomeFamilyId(families));
+  const familyId = families?.[0]?.id ?? "";
   // The vacation created during this upload, so the select can show it.
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
@@ -369,20 +369,13 @@ export function UploadForm({
         <TripPicker options={tripOptions} value={tripId} onChange={setTripId} disabled={busy} allowSortLater />
         {tripId === "new" && (
           <div className="flex flex-col gap-4 rounded-lg border bg-card p-4">
-            <HomeFamilySelect
-              families={families}
-              value={familyId}
-              onChange={setFamilyId}
-              disabled={busy}
-              isSuperAdmin={isSuperAdmin}
-            />
+            <NoFamilyNote families={families} isSuperAdmin={isSuperAdmin} />
             <VacationFields
               value={draft}
               onChange={setDraft}
               people={people}
               disabled={busy}
               families={byFamily ? families : undefined}
-              promptForFamily={byFamily}
             />
           </div>
         )}

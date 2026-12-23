@@ -22,7 +22,6 @@ export type VacationFieldsProps = {
   // All three are optional: without `families` the picker is the flat row.
   families?: PickerFamily[];
   alsoOnIds?: string[];
-  promptForFamily?: boolean;
 };
 
 export function VacationFields({
@@ -32,7 +31,6 @@ export function VacationFields({
   disabled,
   families,
   alsoOnIds,
-  promptForFamily,
 }: VacationFieldsProps) {
   const uid = useId();
   const set = <K extends keyof VacationDraft>(key: K, v: VacationDraft[K]) =>
@@ -111,7 +109,6 @@ export function VacationFields({
           disabled={disabled}
           families={families}
           alsoOnIds={alsoOnIds}
-          promptForFamily={promptForFamily}
         />
       </div>
     </div>

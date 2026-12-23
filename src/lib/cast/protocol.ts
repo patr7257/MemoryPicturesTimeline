@@ -23,8 +23,9 @@ export type CastView =
 
 export type CastShow = {
   kind: SlideshowKind;
-  // One vacation, or every visible vacation narrowed to these people (empty: all).
-  scope: { tripId: string } | { personIds: string[] };
+  // One vacation, or every visible vacation narrowed to a family and to these
+  // people (empty: no narrowing; match "all": only where all of them were).
+  scope: { tripId: string } | { personIds: string[]; familyId?: string; match?: "all" };
   order: SlideshowOrder;
   vacationShow: VacationShow;
   showInfo: boolean;
@@ -101,7 +102,7 @@ export type CastPhotoResponse = { photo: CastPhoto };
 export type CastSlide =
   | { key: string; kind: "photo"; photo: CastPhoto }
   | { key: string; kind: "vacation"; screen: VacationScreen; dates: string };
-// GET /api/cast/slideshow?kind=&order=&vacationShow=&seed=&(tripId=|personIds=a,b)
+// GET /api/cast/slideshow?kind=&order=&vacationShow=&seed=&(tripId=|personIds=a,b&familyId=&match=all)
 export type CastSlideshowResponse = { slides: CastSlide[] };
 // GET /api/cast/img/[id]/[size], size 400 or 1200.
 

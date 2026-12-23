@@ -75,9 +75,17 @@ function parseScope(params: URLSearchParams): CastShow["scope"] | null {
   const personIds = params.getAll("personIds");
   if (tripIds.length + personIds.length > 1) return null;
   if (tripIds.length === 1) return isUuid(tripIds[0]) ? { tripId: tripIds[0].toLowerCase() } : null;
-  if (personIds.length === 0 || personIds[0] === "") return { personIds: [] };
-  const ids = uuidList(personIds[0]);
-  return ids ? { personIds: ids } : null;
+  const ids = personIds.length === 0 || personIds[0] === "" ? [] : uuidList(personIds[0]);
+  const familyIds = params.getAll("familyId");
+  const matches = params.getAll("match");
+  if (!ids || familyIds.length > 1 || matches.length > 1) return null;
+  if (familyIds.length === 1 && !isUuid(familyIds[0])) return null;
+  if (matches.length === 1 && matches[0] !== "all") return null;
+  return {
+    personIds: ids,
+    ...(familyIds.length === 1 ? { familyId: familyIds[0].toLowerCase() } : {}),
+    ...(matches.length === 1 ? { match: "all" as const } : {}),
+  };
 }
 
 export type SlideshowQuery = Pick<CastShow, "kind" | "scope" | "order" | "vacationShow" | "seed">;
