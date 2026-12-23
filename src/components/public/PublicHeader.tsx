@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { SignInForm } from "@/components/auth/SignInForm";
 import { cn } from "@/lib/utils";
+import { SIDE_SAFE } from "@/components/public/side-safe";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const quiet =
@@ -31,8 +32,8 @@ export function PublicHeader({
   }
 
   return (
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
-      <Link href="/" className="font-hand text-3xl leading-none whitespace-nowrap sm:text-4xl">
+    <header className={cn("mx-auto flex w-full max-w-6xl items-center justify-between gap-3 pt-[max(1rem,env(safe-area-inset-top))]", SIDE_SAFE)}>
+      <Link href="/" className="inline-flex min-h-11 items-center font-hand text-3xl leading-none whitespace-nowrap sm:text-4xl">
         Vacation Timeline
       </Link>
       <nav aria-label="Main" className="flex items-center gap-1">

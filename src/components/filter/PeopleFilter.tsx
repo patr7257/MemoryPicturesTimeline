@@ -1,93 +1,140 @@
+"use client";
+
+// Filter by who was there. The selection lives in the URL: chips are links on
+// wider screens, and on a phone one button opens the list (PickSheet). With two
+// or more people it also asks whether any or all of them must have been there.
+// Turning everyone off is the empty selection; `emptyAs` says what the page does
+// with it ("bare" = no filter, "none" = `pick=none`, show nothing).
+import { useState } from "react";
+import type { Route } from "next";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Users } from "lucide-react";
 
 import {
-  type FilterFamily,
   filterQuery,
+  MAX_PEOPLE_FILTER,
+  selectionLabel,
+  togglePerson,
+  type FilterSelection,
+  type Match,
   type ResolvedFilter,
-  toggleFamily,
-  togglePersonIn,
 } from "@/lib/person-filter";
 import { cn } from "@/lib/utils";
 
+import { PickSheet } from "./PickSheet";
+
 export type FilterPath = "/timeline" | "/map" | "/vacations" | "/slideshow" | "/countries";
 
-// Family row above a name row; every chip is a plain link, so the selection
-// lives in the URL. No "use client", no hooks and no server-only imports, so
-// server pages and client components can both render it. There is no
-// "Everyone" chip: turning every chip off is the empty selection, and
-// `emptyAs` says what the page does with it ("bare" = no filter, "none" =
-// `pick=none`, show nothing).
+const MATCHES: readonly { key: Match; label: string }[] = [
+  { key: "any", label: "Any of them" },
+  { key: "all", label: "All of them" },
+];
+
+const segment = (on: boolean) =>
+  cn(
+    "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-sm whitespace-nowrap transition-colors md:pointer-fine:min-h-8 md:px-3",
+    on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
+  );
+
 export function PeopleFilter({
   pathname,
   resolved,
-  families,
   keep,
   emptyAs,
+  // Off where the picked people are compared instead of matched (Countries).
+  matching = true,
 }: {
   pathname: FilterPath;
   resolved: ResolvedFilter;
-  families: readonly FilterFamily[];
   keep?: Record<string, string | string[]>;
   emptyAs?: "bare" | "none";
+  matching?: boolean;
 }) {
-  const { familyChips, nameChips, selection } = resolved;
-  if (nameChips.length === 0) return null;
+  const router = useRouter();
+  const { people, selection } = resolved;
+  const [draftMatch, setDraftMatch] = useState(selection.match);
+  if (people.length === 0) return null;
 
-  const chip = (active: boolean) =>
-    cn(
-      "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:min-h-8 sm:px-3",
-      active
-        ? "border-primary bg-primary text-primary-foreground"
-        : "border-border bg-card text-muted-foreground hover:text-foreground",
-    );
-  const row =
-    "flex items-center gap-2 overflow-x-auto [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden";
-  const hrefFor = (next: typeof selection) => ({
-    pathname,
-    query: { ...keep, ...filterQuery(next, { emptyAs }) },
-  });
+  const hrefFor = (next: FilterSelection) => ({ pathname, query: { ...keep, ...filterQuery(next, { emptyAs }) } });
+  const names = people.filter((p) => selection.personIds.includes(p.id)).map((p) => p.name);
+  const several = matching && selection.personIds.length > 1;
+
+  function apply(personIds: string[]) {
+    const { query } = hrefFor({ personIds, match: draftMatch });
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query)) for (const v of [value].flat()) if (v) params.append(key, v);
+    router.push(`${pathname}${params.size > 0 ? `?${params}` : ""}` as Route);
+  }
 
   return (
-    <nav
-      aria-label="Filter by family and person"
-      className="mx-auto flex max-w-5xl flex-col gap-2 px-4 py-3 sm:px-6"
-    >
-      {familyChips.length > 0 && (
-        <ul aria-label="Families" className={row}>
-          {familyChips.map((f) => {
-            const active = selection.familyIds.includes(f.id);
+    <nav aria-label="Filter by person" className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
+      <div className="md:hidden">
+        <PickSheet
+          key={`${selection.personIds.join()}:${selection.match}`}
+          Icon={Users}
+          title="Who was there"
+          label={`${selectionLabel(names, emptyAs === "none" ? "Pick people" : "Everyone")}${several && selection.match === "all" ? ", together" : ""}`}
+          options={people.map((p) => ({ id: p.id, label: p.name }))}
+          value={selection.personIds}
+          multiple
+          max={MAX_PEOPLE_FILTER}
+          onPick={apply}
+          extra={(ids) =>
+            matching && ids.length > 1 ? (
+              <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border p-0.5">
+                {MATCHES.map((m) => (
+                  <button key={m.key} type="button" aria-pressed={draftMatch === m.key} onClick={() => setDraftMatch(m.key)} className={segment(draftMatch === m.key)}>
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            ) : null
+          }
+        />
+      </div>
+
+      <div className="hidden flex-wrap items-center gap-2 md:flex">
+        <ul aria-label="People" className="contents">
+          {people.map((p) => {
+            const on = selection.personIds.includes(p.id);
             return (
-              <li key={f.id} className="shrink-0">
+              <li key={p.id}>
                 <Link
-                  href={hrefFor(toggleFamily(selection, f.id, families))}
+                  href={hrefFor({ ...selection, personIds: togglePerson(selection.personIds, p.id) })}
                   prefetch={false}
-                  className={chip(active)}
-                  aria-current={active ? "true" : undefined}
+                  scroll={false}
+                  aria-current={on ? "true" : undefined}
+                  className={cn(
+                    "inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors pointer-fine:min-h-8 pointer-fine:px-3",
+                    on
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                  )}
                 >
-                  {f.name}
+                  {p.name}
                 </Link>
               </li>
             );
           })}
         </ul>
-      )}
-      <ul aria-label="People" className={row}>
-        {nameChips.map((p) => {
-          const active = selection.personIds.includes(p.id);
-          return (
-            <li key={p.id} className="shrink-0">
+        {several && (
+          <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border bg-card p-0.5">
+            {MATCHES.map((m) => (
               <Link
-                href={hrefFor(togglePersonIn(selection, p.id))}
+                key={m.key}
+                href={hrefFor({ ...selection, match: m.key })}
                 prefetch={false}
-                className={chip(active)}
-                aria-current={active ? "true" : undefined}
+                scroll={false}
+                aria-current={selection.match === m.key ? "true" : undefined}
+                className={segment(selection.match === m.key)}
               >
-                {p.name}
+                {m.label}
               </Link>
-            </li>
-          );
-        })}
-      </ul>
+            ))}
+          </div>
+        )}
+      </div>
     </nav>
   );
 }

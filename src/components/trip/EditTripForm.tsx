@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { deleteTrip, setTripPeople, updateTrip } from "@/actions/trips";
 import {
@@ -18,7 +18,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { SELECT_CLASS } from "@/components/vacations/HomeFamilySelect";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
 import type { HomeFamilyLabel } from "@/lib/home-family";
 import { needsSomeone, outsideFamilies } from "@/lib/share-rules";
@@ -46,9 +45,9 @@ export function EditTripForm({
   allPeople: Person[];
   taggedIds: string[];
   sharing?: TripSharing;
+  // The active family, or none (FamilyScope.activeOnly).
   families?: PickerFamily[];
   // The vacation's home family as the viewer may see it (see homeFamilyLabel).
-  // Shown read-only when it is not one of the viewer's own families.
   homeFamily?: HomeFamilyLabel;
 }) {
   const router = useRouter();
@@ -62,13 +61,9 @@ export function EditTripForm({
   const [selected, setSelected] = useState<string[]>(taggedIds);
   const originalHomeId = homeFamily?.kind === "own" ? homeFamily.id : "";
   const [homeId, setHomeId] = useState(originalHomeId);
-  const ownFamilies = families ?? [];
-  // A home family outside the viewer's families cannot be changed here, and
-  // then familyId is never submitted.
-  const homeLocked =
-    homeFamily?.kind === "other" ||
-    (originalHomeId !== "" && !ownFamilies.some((f) => f.id === originalHomeId));
-  // Already tagged people outside the viewer's families stay removable.
+  // Moving is only ever to the active family; to another, switch family first.
+  const active = families?.[0];
+  // Already tagged people outside the active family stay removable.
   const alsoOnIds = families ? outsideFamilies(taggedIds, families) : undefined;
 
   function save() {
@@ -81,7 +76,7 @@ export function EditTripForm({
           endDate: endDate || null,
           locationName: locationName || null,
           description: description || null,
-          ...(!homeLocked && homeId !== "" && homeId !== originalHomeId ? { familyId: homeId } : {}),
+          ...(homeId !== "" && homeId !== originalHomeId ? { familyId: homeId } : {}),
         });
         const res = await setTripPeople(trip.id, selected);
         if (!res.ok) {
@@ -141,38 +136,23 @@ export function EditTripForm({
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           rows={3}
-          className="border-input rounded-md border bg-transparent px-3 py-2 text-sm"
+          className="border-input border bg-transparent px-3 py-2 text-sm"
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        {homeLocked ? (
-          <>
-            <span id="home-family-label" className="text-sm font-medium">
-              Home family
-            </span>
-            <p aria-labelledby="home-family-label" className="text-sm">
-              {homeFamily?.kind === "own" ? homeFamily.name : "Another family"}
-            </p>
-          </>
-        ) : (
-          <>
-          <Label htmlFor="home-family">Home family</Label>
-          <select
-            id="home-family"
-            value={homeId}
-            onChange={(e) => setHomeId(e.target.value)}
-            disabled={pending}
-            className={SELECT_CLASS}
-          >
-            {originalHomeId === "" && <option value="">Not placed yet</option>}
-            {ownFamilies.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.name}
-              </option>
-            ))}
-          </select>
-          </>
+        <span className="text-sm font-medium">Home family</span>
+        <p className="text-sm">
+          {homeFamily?.kind === "other"
+            ? "Its photos are stored with another family."
+            : homeId === ""
+              ? "Its photos are not stored with a family yet."
+              : `Its photos are stored with ${homeId === active?.id ? active.name : homeFamily?.kind === "own" ? homeFamily.name : "a family"}.`}
+        </p>
+        {homeFamily?.kind !== "other" && active && homeId !== active.id && (
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setHomeId(active.id)} className="self-start">
+            {homeId === "" ? "Store with" : "Move to"} {active.name}
+          </Button>
         )}
       </div>
 
@@ -197,7 +177,7 @@ export function EditTripForm({
       {sharing?.canShare && sharing.targets.length > 0 && (
         <div className="flex flex-col items-start gap-2">
           <Label>Shared with</Label>
-          <ShareWithPeople tripId={trip.id} groups={sharing.groups} sharedIds={sharing.sharedIds} />
+          <ShareWithPeople tripId={trip.id} people={sharing.targets} sharedIds={sharing.sharedIds} />
         </div>
       )}
 

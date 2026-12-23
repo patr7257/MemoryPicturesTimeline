@@ -5,7 +5,7 @@
 // so the same thread works inside the photo detail and in the Notes section.
 import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { addComment, deleteComment } from "@/actions/comments";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,8 @@ export function CommentThread({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // The note whose delete was called off: its bin button takes focus back.
+  const [keptId, setKeptId] = useState<string | null>(null);
   const inputId = `${idPrefix}-${photoId ?? tripId}-input`;
 
   function submit() {
@@ -55,6 +57,11 @@ export function CommentThread({
         setError(err instanceof Error ? err.message : "Could not save the note");
       }
     });
+  }
+
+  function keep(id: string) {
+    setKeptId(id);
+    setConfirmId(null);
   }
 
   function remove(id: string) {
@@ -85,11 +92,20 @@ export function CommentThread({
                 </p>
                 {c.canDelete &&
                   (confirmId === c.id ? (
-                    <span className="flex shrink-0 items-center gap-1 text-xs">
+                    <span
+                      className="flex shrink-0 items-center gap-1 text-xs"
+                      onKeyDown={(e) => {
+                        if (e.key !== "Escape") return;
+                        // Only the confirmation closes, not a dialog around the thread.
+                        e.preventDefault();
+                        e.stopPropagation();
+                        keep(c.id);
+                      }}
+                    >
                       <Button
                         variant="destructive"
                         size="sm"
-                        className="min-h-11 px-3 sm:min-h-7"
+                        className="min-h-11 px-3 pointer-fine:min-h-7"
                         onClick={() => remove(c.id)}
                         disabled={pending}
                       >
@@ -98,9 +114,10 @@ export function CommentThread({
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="min-h-11 px-3 sm:min-h-7"
-                        onClick={() => setConfirmId(null)}
+                        className="min-h-11 px-3 pointer-fine:min-h-7"
+                        onClick={() => keep(c.id)}
                         disabled={pending}
+                        autoFocus
                       >
                         Keep
                       </Button>
@@ -109,9 +126,10 @@ export function CommentThread({
                     <Button
                       variant="ghost"
                       size="icon-sm"
-                      className="-mt-1 -mr-1.5 size-11 shrink-0 text-muted-foreground sm:size-7"
+                      className="-mt-1 -mr-1.5 size-11 shrink-0 text-muted-foreground pointer-fine:size-7"
                       onClick={() => setConfirmId(c.id)}
                       aria-label={`Delete note by ${c.authorName}`}
+                      autoFocus={keptId === c.id}
                     >
                       <Trash2 />
                     </Button>
@@ -162,7 +180,7 @@ export function CommentThread({
           </span>
           <Button
             type="submit"
-            className="min-h-11 px-4 sm:min-h-8"
+            className="min-h-11 px-4 pointer-fine:min-h-8"
             disabled={pending || body.trim().length === 0}
           >
             {pending ? "Saving..." : "Add note"}

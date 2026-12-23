@@ -64,6 +64,13 @@
       "when": 1798026083938,
       "tag": "0008_self_run_families",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798030768180,
+      "tag": "0009_drop_old_domain_passkeys",
+      "breakpoints": true
     }
   ]
 }

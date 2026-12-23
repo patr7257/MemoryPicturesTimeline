@@ -2,12 +2,14 @@
 // helpers, so a viewer only ever gets photos of vacations they may see.
 import "server-only";
 
-import { and, inArray, type SQL } from "drizzle-orm";
+import { inArray } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { photos, tripPeople, trips } from "@/db/schema";
-import { findVisibleTrip, visibleTripIds } from "@/lib/access";
+import { photos, trips } from "@/db/schema";
+import { findVisibleTrip } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
+import type { TripFilter } from "@/lib/active-family";
+import { filteredTripIds } from "@/lib/active-family-queries";
 import { getCommentsForTrips } from "@/lib/comment-queries";
 import { inVacation } from "@/lib/photo-move";
 import {
@@ -18,7 +20,7 @@ import {
   type VacationPhoto,
 } from "@/lib/slideshow";
 
-export type SlideshowScope = { tripId: string } | { personIds?: string[] };
+export type SlideshowScope = { tripId: string } | TripFilter;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -93,53 +95,24 @@ export async function getSlideshowPhotos(
     return loadPhotos(viewer, [{ id: trip.id, title: trip.title, startDate: trip.startDate }]);
   }
 
-  const where = await visibleTripsWhere(viewer, scope.personIds);
-  if (where === null) return [];
+  const ids = await filteredTripIds(viewer, scope);
+  if (ids.size === 0) return [];
   const tripRows = await getDb()
     .select({ id: trips.id, title: trips.title, startDate: trips.startDate })
     .from(trips)
-    .where(where);
+    .where(inArray(trips.id, [...ids]));
   return loadPhotos(viewer, tripRows);
 }
 
-// The trips filter both slideshow kinds share: every vacation the viewer may
-// see, narrowed to those on which ANY of the people is tagged. null means
-// nothing matches; undefined means no filter (a super admin, no people).
-async function visibleTripsWhere(
-  viewer: Viewer,
-  requested: string[] = [],
-): Promise<SQL | undefined | null> {
-  const visible = await visibleTripIds(viewer);
-  if (visible !== "all" && visible.size === 0) return null;
-
-  const conditions = [];
-  if (requested.length > 0) {
-    const personIds = requested.filter((id) => UUID.test(id));
-    if (personIds.length === 0) return null;
-    const tagged = await getDb()
-      .select({ id: tripPeople.tripId })
-      .from(tripPeople)
-      .where(inArray(tripPeople.personId, personIds));
-    const ids = Array.from(new Set(tagged.map((t) => t.id))).filter(
-      (id) => visible === "all" || visible.has(id),
-    );
-    if (ids.length === 0) return null;
-    conditions.push(inArray(trips.id, ids));
-  } else if (visible !== "all") {
-    conditions.push(inArray(trips.id, Array.from(visible)));
-  }
-  return conditions.length ? and(...conditions) : undefined;
-}
-
-// Every vacation the viewer may see (narrowed by personIds exactly like
+// Every vacation the viewer may see (narrowed exactly like
 // getSlideshowPhotos), with its photos in time order. Vacations without photos
 // are included; the screen builder drops them.
 export async function getSlideshowVacations(
   viewer: Viewer,
-  personIds?: string[],
+  filter: TripFilter,
 ): Promise<SlideshowVacation[]> {
-  const where = await visibleTripsWhere(viewer, personIds);
-  if (where === null) return [];
+  const ids = await filteredTripIds(viewer, filter);
+  if (ids.size === 0) return [];
   const db = getDb();
   const tripRows = await db
     .select({
@@ -152,7 +125,7 @@ export async function getSlideshowVacations(
       coverPhotoId: trips.coverPhotoId,
     })
     .from(trips)
-    .where(where);
+    .where(inArray(trips.id, [...ids]));
   if (tripRows.length === 0) return [];
 
   const photoRows = await db

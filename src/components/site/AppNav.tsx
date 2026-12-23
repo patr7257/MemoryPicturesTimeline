@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig, motion } from "motion/react";
 import {
+  Cast,
   Globe,
   Images,
   LogOut,
@@ -15,18 +16,21 @@ import {
   Settings,
   ShieldCheck,
   Upload,
-  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
+import { useFamilySwitch } from "@/components/settings/useFamilySwitch";
 import { SignOutDialog } from "@/components/auth/SignOutDialog";
+import { useCastMenu } from "@/components/cast/CastProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -37,7 +41,7 @@ import { cn } from "@/lib/utils";
 
 export type NavViewer = { name: string; email: string; role: Role };
 
-const ICONS: Record<Exclude<NavSection, "account">, LucideIcon> = {
+const ICONS: Record<NavSection, LucideIcon> = {
   timeline: Images,
   vacations: Plane,
   upload: Upload,
@@ -50,15 +54,25 @@ const ICONS: Record<Exclude<NavSection, "account">, LucideIcon> = {
 
 // Rendered inside (app)/layout.tsx on every signed-in page. The layout adds
 // the bottom padding that keeps content clear of the phone tab bar.
-export function AppNav({ viewer }: { viewer: NavViewer }) {
+export function AppNav({
+  viewer,
+  families,
+  activeFamilyId,
+}: {
+  viewer: NavViewer;
+  // With two or more, the avatar menu switches between them.
+  families: { id: string; name: string }[];
+  activeFamilyId: string | null;
+}) {
   const section = activeSection(usePathname());
   const [moreOpen, setMoreOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
+  const castToTv = useCastMenu();
+  const familySwitch = useFamilySwitch(families, activeFamilyId);
   const moreActive =
     section === "countries" ||
     section === "family" ||
-    section === "settings" ||
-    section === "account";
+    section === "settings";
 
   function askSignOut() {
     setMoreOpen(false);
@@ -71,7 +85,7 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center xl:max-w-6xl gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3">
           <Link
             href="/timeline"
-            className="shrink-0 font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
+            className="flex min-h-11 shrink-0 items-center font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
           >
             Vacation Timeline
           </Link>
@@ -81,24 +95,21 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
               const Icon = ICONS[tab.key];
               const active = section === tab.key;
               const primary = tab.key === "upload";
-              const iconOnly = tab.iconOnly === true;
               return (
                 <Button
                   key={tab.key}
                   variant={primary ? (active ? "default" : "secondary") : "ghost"}
                   nativeButton={false}
                   aria-current={active ? "page" : undefined}
-                  aria-label={iconOnly ? tab.label : undefined}
                   className={cn(
                     "h-9 px-2 text-[13px] whitespace-nowrap lg:px-3 lg:text-sm",
-                    iconOnly && "w-9 px-0 lg:px-0",
                     !primary && active && "bg-muted font-semibold text-foreground",
                     primary && "mx-0.5",
                   )}
                   render={<Link href={tab.href} />}
                 >
-                  <Icon data-slot="icon" className={iconOnly ? undefined : "hidden lg:block"} />
-                  {!iconOnly && tab.label}
+                  <Icon data-slot="icon" className="hidden lg:block" />
+                  {tab.label}
                 </Button>
               );
             })}
@@ -108,25 +119,44 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                aria-current={section === "account" ? "page" : undefined}
+                aria-current={section === "settings" ? "page" : undefined}
                 className={cn(
-                  "flex h-11 items-center gap-2 rounded-full pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:pr-2.5",
-                  section === "account" && "bg-muted",
+                  "flex h-11 min-w-11 items-center justify-center gap-2 rounded-full text-sm hover:bg-muted md:pointer-fine:h-9 lg:pr-2.5",
+                  section === "settings" && "bg-muted",
                 )}
               >
                 <Avatar>
-                  <AvatarFallback className="bg-primary/15 font-semibold text-primary">
+                  <AvatarFallback className="bg-primary/15 font-semibold text-accent-foreground">
                     {viewerInitial(viewer.name, viewer.email)}
                   </AvatarFallback>
                 </Avatar>
                 <span className="hidden max-w-28 truncate lg:inline">{viewer.name}</span>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuItem render={<Link href="/account" />} className="min-h-10">
-                  <UserRound /> Account
+              <DropdownMenuContent align="end" className="min-w-56">
+                {families.length > 1 && (
+                  <>
+                    <DropdownMenuRadioGroup
+                      aria-label="Family"
+                      value={activeFamilyId}
+                      onValueChange={(id: string) => familySwitch.change(id)}
+                    >
+                      {families.map((f) => (
+                        <DropdownMenuRadioItem key={f.id} value={f.id} closeOnClick disabled={familySwitch.pending} className="min-h-11 text-sm md:pointer-fine:min-h-9">
+                          <span className="max-w-56 truncate">{f.name}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem render={<Link href="/settings" />} className="min-h-11 text-sm md:pointer-fine:min-h-9">
+                  <Settings /> Settings
+                </DropdownMenuItem>
+                <DropdownMenuItem className="min-h-11 text-sm md:pointer-fine:min-h-9" onClick={castToTv}>
+                  <Cast /> Cast to TV
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-10" onClick={() => setSignOutOpen(true)}>
+                <DropdownMenuItem className="min-h-11 text-sm md:pointer-fine:min-h-9" onClick={() => setSignOutOpen(true)}>
                   <LogOut /> Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -189,9 +219,18 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
             <SheetLink href="/settings" Icon={Settings} active={section === "settings"} onNavigate={() => setMoreOpen(false)}>
               Settings
             </SheetLink>
-            <SheetLink href="/account" Icon={UserRound} active={section === "account"} onNavigate={() => setMoreOpen(false)}>
-              Account
-            </SheetLink>
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  castToTv();
+                }}
+                className="flex min-h-12 w-full items-center gap-3 px-3 text-left text-sm font-medium"
+              >
+                <Cast className="size-5" /> Cast to TV
+              </button>
+            </li>
             <li>
               <button
                 type="button"
@@ -252,7 +291,7 @@ function SheetLink({
   onNavigate,
   children,
 }: {
-  href: "/countries" | "/family" | "/settings" | "/account";
+  href: "/countries" | "/family" | "/settings";
   Icon: LucideIcon;
   active: boolean;
   onNavigate: () => void;

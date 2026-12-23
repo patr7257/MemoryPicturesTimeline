@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { getViewer } from "@/lib/access";
-import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { getMapPhotos } from "@/lib/queries";
 import { type FilterParams, parseFilterParams, resolveFilter } from "@/lib/person-filter";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { PhotosMap } from "@/components/map/PhotosMap";
+
+export const metadata: Metadata = { title: "Map" };
 
 export default async function MapPage({
   searchParams,
@@ -12,13 +15,13 @@ export default async function MapPage({
 }) {
   const viewer = await getViewer();
   const { selection } = parseFilterParams(await searchParams);
-  const [families, people] = await Promise.all([getViewerFamilies(viewer), getVisiblePeople(viewer)]);
-  const resolved = resolveFilter({ selection, families, people });
-  const photos = await getMapPhotos(viewer, resolved.effective ?? []);
+  const { active, people } = await getFamilyScope(viewer);
+  const resolved = resolveFilter({ selection, people });
+  const photos = await getMapPhotos(viewer, { familyId: active?.id ?? null, ...resolved.selection });
 
   return (
     <main className="pb-12">
-      <PeopleFilter pathname="/map" resolved={resolved} families={families} />
+      <PeopleFilter pathname="/map" resolved={resolved} />
       <div className="px-6">
         <PhotosMap photos={photos} />
         {photos.length === 0 && (

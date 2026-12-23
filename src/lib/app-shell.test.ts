@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   appLinkTarget,
+  cleanCode,
   isAppShell,
   isAppUserAgent,
   isIosBrowser,
+  isSignupLink,
   mailedLinkFromVerifyUrl,
   shouldHandleAppLink,
   verifyUrlFromOpenedUrl,
@@ -151,5 +153,23 @@ describe("isAppUserAgent", () => {
     expect(isAppUserAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36")).toBe(false);
     expect(isAppUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")).toBe(false);
     expect(isAppUserAgent("")).toBe(false);
+  });
+});
+
+describe("isSignupLink", () => {
+  const verify = (callback: string) => `https://x.example/api/auth/magic-link/verify?token=t&callbackURL=${encodeURIComponent(callback)}`;
+  it("is true only for the mail that finishes a sign-up", () => {
+    expect(isSignupLink(verify("/signup/complete"))).toBe(true);
+    expect(isSignupLink(verify("/"))).toBe(false);
+    expect(isSignupLink(verify("/timeline"))).toBe(false);
+    expect(isSignupLink("nonsense")).toBe(false);
+  });
+});
+
+describe("cleanCode", () => {
+  it("keeps the first six digits of whatever was typed", () => {
+    expect(cleanCode("123 456")).toBe("123456");
+    expect(cleanCode("Code: 12-34-56-78")).toBe("123456");
+    expect(cleanCode("abc")).toBe("");
   });
 });

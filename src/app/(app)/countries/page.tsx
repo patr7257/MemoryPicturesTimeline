@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CountriesView, type CountriesViewProps } from "@/components/countries/CountriesView";
@@ -5,26 +6,31 @@ import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { getViewer } from "@/lib/access";
 import { canSeeCountries } from "@/lib/access-policy";
 import { getPersonCountries, getPersonTarget, getVisitedByPerson } from "@/lib/country-queries";
-import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
-import { parseFilterParams, resolveFilter, type FilterParams } from "@/lib/person-filter";
+import { MAX_PEOPLE_FILTER, parseFilterParams, resolveFilter, type FilterParams } from "@/lib/person-filter";
 
-const PICK_SOMEONE = "Pick a person or a family to see their map.";
+const PICK_SOMEONE = "Pick people to see their map.";
+
+export const metadata: Metadata = { title: "Countries" };
 
 export default async function CountriesPage({ searchParams }: { searchParams: Promise<FilterParams> }) {
   const viewer = await getViewer();
   const params = await searchParams;
-  const [families, people] = await Promise.all([getViewerFamilies(viewer), getVisiblePeople(viewer)]);
+  const { people } = await getFamilyScope(viewer);
 
-  // The bare URL is the viewer's own map with their own chip on. Turning the
+  // The bare URL is the viewer's own map with their own chip on, or everyone's
+  // when the viewer is not in the active family. Turning the
   // last chip off gives `pick=none` (emptyAs "none"), which is not bare, so
   // it shows the empty map. Ids the viewer may not see are dropped by
   // resolveFilter and behave as absent.
   const parsed = parseFilterParams(params);
   const ownId = viewer.personId;
   const ownVisible = ownId !== null && people.some((p) => p.id === ownId);
-  const selection = parsed.bare && ownVisible ? { familyIds: [], personIds: [ownId] } : parsed.selection;
-  const resolved = resolveFilter({ selection, families, people });
+  const selection = parsed.bare
+    ? { personIds: ownVisible ? [ownId] : people.slice(0, MAX_PEOPLE_FILTER).map((p) => p.id), match: "any" as const }
+    : parsed.selection;
+  const resolved = resolveFilter({ selection, people });
   const effective = resolved.effective ?? [];
 
   let view: CountriesViewProps;
@@ -59,7 +65,7 @@ export default async function CountriesPage({ searchParams }: { searchParams: Pr
         </p>
       )}
       <div className="-mx-4 sm:-mx-6">
-        <PeopleFilter pathname="/countries" resolved={resolved} families={families} emptyAs="none" />
+        <PeopleFilter pathname="/countries" resolved={resolved} emptyAs="none" matching={false} />
       </div>
       <CountriesView key={viewKey} {...view} />
     </main>

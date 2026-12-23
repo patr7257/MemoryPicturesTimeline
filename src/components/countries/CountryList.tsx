@@ -57,12 +57,12 @@ export function CountryList({
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Search countries..."
         aria-label="Search countries"
-        className="h-11 rounded-md bg-card text-base sm:h-9 sm:text-sm md:text-sm"
+        className="h-11 rounded-md bg-card text-base pointer-fine:h-9 sm:text-sm md:text-sm"
       />
       {groups.length === 0 ? (
         <div className="flex flex-col items-start gap-2 py-4 text-sm text-muted-foreground">
           <p>No country matches &quot;{query.trim()}&quot;.</p>
-          <Button variant="outline" className="h-11 sm:h-8" onClick={() => setQuery("")}>
+          <Button variant="outline" className="h-11 pointer-fine:h-8" onClick={() => setQuery("")}>
             Clear search
           </Button>
         </div>
@@ -143,7 +143,7 @@ function Row({
           variant="ghost"
           size="icon"
           aria-label={`Details for ${country.name}`}
-          className="size-11 shrink-0 sm:size-9"
+          className="size-11 shrink-0 pointer-fine:size-9"
           onClick={() => onOpen(country.key)}
         >
           <ChevronRight />

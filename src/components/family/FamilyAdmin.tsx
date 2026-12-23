@@ -49,7 +49,7 @@ export function FamilyAdmin({
     <main className="mx-auto max-w-2xl px-4 pt-6 pb-24 sm:px-6">
       <h1 className="font-hand mb-4 text-4xl">Family</h1>
       <Tabs value={tab} onValueChange={(v) => change(v as FamilyTab)}>
-        <TabsList className="h-11! w-full sm:h-9!">
+        <TabsList className="h-[3.25rem]! w-full pointer-fine:h-9!">
           <TabsTrigger value="families" className="text-sm">
             Families
           </TabsTrigger>

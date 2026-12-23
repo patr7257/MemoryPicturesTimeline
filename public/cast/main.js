@@ -126,6 +126,8 @@
         ? "tripId=" + encodeURIComponent(show.scope.tripId)
         : "personIds=" + show.scope.personIds.map(encodeURIComponent).join(","),
     ];
+    if (show.scope.familyId) query.push("familyId=" + encodeURIComponent(show.scope.familyId));
+    if (show.scope.match) query.push("match=" + encodeURIComponent(show.scope.match));
     read("/api/cast/slideshow?" + query.join("&")).then(function (result) {
       dispatch({
         type: "slides",

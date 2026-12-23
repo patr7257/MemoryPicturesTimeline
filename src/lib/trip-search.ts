@@ -35,6 +35,13 @@ function matches(t: SearchableTrip, words: readonly string[]): boolean {
   return words.every((w) => plain.includes(w) || spelled.includes(w));
 }
 
+// The same match on any text, for a list that is not vacations.
+export function matchesText(text: string, query: string): boolean {
+  const plain = fold(text, false);
+  const spelled = fold(text, true);
+  return queryWords(query).every((w) => plain.includes(w) || spelled.includes(w));
+}
+
 // Every word of the query must appear in the title, the place, the note, a
 // tagged person's name or the year. "ostrig" and "oestrig" both find
 // "Østrig"; "arhus" and "aarhus" both find "Århus". The input order is kept.

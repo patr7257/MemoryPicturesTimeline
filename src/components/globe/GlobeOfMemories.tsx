@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { Camera, Eye, EyeOff, MapPin } from "lucide-react";
 
+import { PickSheet } from "@/components/filter/PickSheet";
 import { Button } from "@/components/ui/button";
 import { ScrollArrow } from "@/components/timeline/ScrollArrow";
 import { revealIn, useScrollArea } from "@/components/timeline/use-scroll-area";
@@ -232,9 +233,21 @@ export function GlobeOfMemories({
             )}
           </div>
 
-          {/* The same vacations as real buttons, for keyboard and screen reader users.
+          {/* The same vacations as real buttons, for keyboard and screen reader users:
+              one list on a phone, a row on wider screens.
               Always one line: it scrolls sideways, with arrows for mouse users. */}
-          <div className="relative mt-2" onMouseLeave={() => setHoveredId(null)}>
+          {pins.length > 0 && (
+            <PickSheet
+              Icon={MapPin}
+              title="Vacations on the globe"
+              label={selected?.title ?? "Find a vacation on the globe"}
+              options={pins.map((t) => ({ id: t.id, label: t.title, detail: formatTripDates(t.startDate, t.endDate) }))}
+              value={selected ? [selected.id] : []}
+              onPick={([id]) => choose(id)}
+              className="mt-2 md:hidden"
+            />
+          )}
+          <div className="relative mt-2 hidden md:block" onMouseLeave={() => setHoveredId(null)}>
             <ul
               ref={chipsRef}
               aria-label="Vacations on the globe"
@@ -257,7 +270,7 @@ export function GlobeOfMemories({
                       onClick={() => choose(active ? null : t.id)}
                       onMouseEnter={() => setHoveredId(t.id)}
                       className={cn(
-                        "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none sm:min-h-8 sm:px-3",
+                        "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none pointer-fine:min-h-8 pointer-fine:px-3",
                         active
                           ? "border-primary bg-primary text-primary-foreground"
                           : lit

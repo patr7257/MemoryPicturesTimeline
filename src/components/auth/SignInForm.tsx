@@ -4,9 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fingerprint, Mail } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
+import { CodeForm } from "@/components/auth/CodeForm";
 import { authClient } from "@/lib/auth-client";
+import { notePasskeyUsed } from "@/lib/passkey-memory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +27,7 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
       if (res?.error) {
         toast.error("Passkey sign-in did not work. Use the email link below.");
       } else {
+        notePasskeyUsed();
         router.push("/");
         router.refresh();
       }
@@ -56,10 +59,7 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
       </div>
 
       {sent ? (
-        <p className="text-center text-sm text-muted-foreground">
-          If that address has an account, a sign-in link is on its way.
-          Check your email.
-        </p>
+        <CodeForm email={email.trim()} onAgain={() => setSent(false)} />
       ) : (
         <form onSubmit={sendMagicLink} className="flex flex-col gap-3">
           <Label htmlFor="email">Email me a sign-in link</Label>
@@ -67,6 +67,7 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
             id="email"
             type="email"
             autoComplete="email"
+            enterKeyHint="send"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}

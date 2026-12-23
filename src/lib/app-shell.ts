@@ -108,6 +108,20 @@ export function mailedLinkFromVerifyUrl(verifyUrl: string): string {
   return link.toString();
 }
 
+// Whether the verify URL belongs to a new family's sign-up (src/actions/signup.ts).
+export function isSignupLink(verifyUrl: string): boolean {
+  try {
+    return new URL(verifyUrl).searchParams.get("callbackURL")?.startsWith("/signup") ?? false;
+  } catch {
+    return false;
+  }
+}
+
+// The six digits of a sign-in mail, from whatever was typed or pasted.
+export function cleanCode(typed: string): string {
+  return typed.replace(/\D/g, "").slice(0, 6);
+}
+
 // What an opened app URL (universal link on this origin, or memories://app/link)
 // means: the verify URL to load, or null for any other URL.
 export function verifyUrlFromOpenedUrl(opened: string, origin: string): string | null {

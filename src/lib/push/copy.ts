@@ -24,8 +24,8 @@ export function photosAddedPayload(input: {
 
 export function tripCreatedPayload(input: { tripId: string; tripTitle: string }): PushPayload {
   return {
-    title: "New trip",
-    body: `New trip: ${pushSnippet(input.tripTitle, TITLE_MAX)}`,
+    title: "New vacation",
+    body: `New vacation: ${pushSnippet(input.tripTitle, TITLE_MAX)}`,
     tag: `trip-${input.tripId}`,
     url: `/trips/${input.tripId}`,
   };

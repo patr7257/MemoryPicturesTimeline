@@ -55,15 +55,16 @@ export async function getCastPhoto(viewer: Viewer, id: string): Promise<CastPhot
 
 export async function getCastSlides(viewer: Viewer, query: SlideshowQuery): Promise<CastSlide[] | null> {
   const { kind, scope } = query;
+  const filter = "personIds" in scope ? { familyId: scope.familyId ?? null, personIds: scope.personIds, match: scope.match ?? ("any" as const) } : null;
   if (kind === "photo") {
-    const photos = await getSlideshowPhotos(viewer, scope);
+    const photos = await getSlideshowPhotos(viewer, filter ?? scope as { tripId: string });
     return photos ? castSlides({ kind, photos }, query) : null;
   }
   if ("personIds" in scope) {
-    return castSlides({ kind, vacations: await getSlideshowVacations(viewer, scope.personIds) }, query);
+    return castSlides({ kind, vacations: filter ? await getSlideshowVacations(viewer, filter) : [] }, query);
   }
   const trip = await findVisibleTrip(viewer, scope.tripId);
   if (!trip) return null;
-  const vacations = (await getSlideshowVacations(viewer)).filter((v) => v.id === trip.id);
+  const vacations = (await getSlideshowVacations(viewer, { familyId: null, personIds: [], match: "any" })).filter((v) => v.id === trip.id);
   return castSlides({ kind, vacations }, query);
 }

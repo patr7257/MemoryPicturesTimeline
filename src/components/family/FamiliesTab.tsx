@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { createFamily, deleteFamily, renameFamily, setFamilyPeople } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
@@ -25,9 +25,9 @@ import { FAMILY_NAME_MAX, peopleWithoutFamily } from "@/lib/family-admin";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
 
-const btn = "h-11 sm:h-8";
-const iconBtn = "size-11 sm:size-7";
-const inputCls = "h-11 text-base sm:h-8 sm:text-xs";
+const btn = "h-11 pointer-fine:h-8";
+const iconBtn = "size-11 pointer-fine:size-7";
+const inputCls = "h-11 text-base pointer-fine:h-8 sm:text-xs";
 
 function sameSet(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((x) => b.includes(x));
@@ -59,6 +59,11 @@ function FamilyCard({
     });
   }
 
+  function cancelRename() {
+    setRenaming(false);
+    setName(family.name);
+  }
+
   function savePeople() {
     startTransition(async () => {
       const res = await setFamilyPeople(family.id, picked);
@@ -70,7 +75,7 @@ function FamilyCard({
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       {renaming ? (
-        <form onSubmit={saveName} className="flex items-center gap-2">
+        <form onSubmit={saveName} onKeyDown={(e) => e.key === "Escape" && cancelRename()} className="flex items-center gap-2">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -93,10 +98,7 @@ function FamilyCard({
             variant="ghost"
             className={iconBtn}
             aria-label="Cancel"
-            onClick={() => {
-              setRenaming(false);
-              setName(family.name);
-            }}
+            onClick={cancelRename}
           >
             <X />
           </Button>

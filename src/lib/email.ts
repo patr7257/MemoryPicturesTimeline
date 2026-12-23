@@ -25,7 +25,8 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export async function sendMagicLinkEmail(to: string, url: string): Promise<boolean> {
+// code: the same sign-in as six digits, or null for a mail with only the link.
+export async function sendMagicLinkEmail(to: string, url: string, code: string | null): Promise<boolean> {
   const token = process.env.ZEPTOMAIL_TOKEN;
   const from = process.env.ZEPTOMAIL_FROM;
   if (!token || !from) {
@@ -34,7 +35,7 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<boole
   }
   const baseUrl = process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL;
 
-  const text = `Open this link to sign in to Vacation Timeline:\n\n${url}\n\nIt expires in 10 minutes. If you did not request this, you can ignore this email.`;
+  const text = `Open this link to sign in to Vacation Timeline:\n\n${url}\n\n${code ? `Or type this code where you asked for it: ${code}\n\n` : ""}It expires in 10 minutes. If you did not request this, you can ignore this email.`;
   const safeUrl = escapeHtml(url);
   const html = `<!doctype html><html><body style="margin:0;background:#f5efe3;padding:32px 0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
@@ -46,7 +47,9 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<boole
         <div style="margin:0 0 20px;text-align:center;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open Vacation Timeline</a>
         </div>
-        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">The link expires in 10 minutes. If you did not request this, you can ignore this email.</p>
+        ${code ? `<p style="margin:0 0 6px;color:#6b5b46;font-size:14px;line-height:1.6;text-align:center;">Or type this code where you asked for it:</p>
+        <p style="margin:0 0 20px;color:#4a3b2c;font-size:30px;font-weight:700;letter-spacing:6px;text-align:center;">${code}</p>` : ""}
+        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">This expires in 10 minutes. If you did not request this, you can ignore this email.</p>
       </td></tr>
     </table>
   </td></tr></table>
@@ -95,7 +98,7 @@ export async function sendInviteEmail(
   }
   const baseUrl = process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL;
 
-  const text = `${inviterName} invited you to Vacation Timeline.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey on the Account page so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
+  const text = `${inviterName} invited you to Vacation Timeline.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey under Settings so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
   const safeUrl = escapeHtml(loginUrl);
   const safeTo = escapeHtml(to);
   const safeName = escapeHtml(inviterName);
@@ -110,7 +113,7 @@ export async function sendInviteEmail(
         <div style="margin:0 0 20px;text-align:center;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open the login page</a>
         </div>
-        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">Once you are in, add a passkey on the Account page so signing in is one tap next time. If you were not expecting this, you can ignore this email.</p>
+        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">Once you are in, add a passkey under Settings so signing in is one tap next time. If you were not expecting this, you can ignore this email.</p>
       </td></tr>
     </table>
   </td></tr></table>

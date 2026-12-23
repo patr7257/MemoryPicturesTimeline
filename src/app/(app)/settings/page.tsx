@@ -1,17 +1,46 @@
-import { PushSettings } from "@/components/push/PushSettings";
-import { requireSession } from "@/lib/session";
+import type { Metadata } from "next";
+import { eq } from "drizzle-orm";
 
-export default async function SettingsPage() {
-  await requireSession();
+import { SignOutButton } from "@/components/auth/SignOutButton";
+import { NameRow } from "@/components/settings/NameRow";
+import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
+import { getDb } from "@/db";
+import { people } from "@/db/schema";
+import { getViewer } from "@/lib/access";
+import { getViewerFamilies } from "@/lib/family-queries";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function ProfilePage() {
+  const viewer = await getViewer();
+  const [person, families] = await Promise.all([
+    viewer.personId ? getDb().query.people.findFirst({ where: eq(people.id, viewer.personId) }) : undefined,
+    getViewerFamilies(viewer),
+  ]);
+  // A super admin can see more families than the ones they are in.
+  const own = families.filter((f) => viewer.familyIds.includes(f.id)).map((f) => f.name);
+
   return (
-    <main className="mx-auto max-w-xl px-6 pb-24">
-      <h1 className="py-6 font-hand text-4xl">Settings</h1>
-      <section aria-labelledby="alerts-heading" className="space-y-3">
-        <h2 id="alerts-heading" className="font-hand text-2xl">
-          Alerts
-        </h2>
-        <PushSettings />
-      </section>
-    </main>
+    <SettingsPage title="Profile">
+      <SettingsCard>
+        <NameRow name={viewer.name} />
+        <SettingsRow label="Email">
+          <p>{viewer.email}</p>
+          <p className="text-sm">You log in with this address. It cannot be changed here.</p>
+        </SettingsRow>
+        <SettingsRow label="In the family">
+          {person ? (
+            <p>
+              {person.name}
+              {own.length > 0 && `, in ${own.join(" and ")}`}
+            </p>
+          ) : (
+            <p>Your login is not linked to a person yet</p>
+          )}
+        </SettingsRow>
+        {viewer.role === "super_admin" && <SettingsRow label="Role">Admin of the whole site</SettingsRow>}
+      </SettingsCard>
+      <SignOutButton />
+    </SettingsPage>
   );
 }

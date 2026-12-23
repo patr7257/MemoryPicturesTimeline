@@ -18,7 +18,8 @@ export function CastHelp({
   open,
   onOpenChange,
 }: {
-  platform: CastPlatform;
+  // null: this browser cannot cast at all.
+  platform: CastPlatform | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -26,11 +27,13 @@ export function CastHelp({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="p-6">
         <DialogHeader>
-          <DialogTitle className="font-hand text-3xl font-normal">No TV found</DialogTitle>
+          <DialogTitle className="font-hand text-3xl font-normal">{platform ? "No TV found" : "Not from this browser"}</DialogTitle>
           <DialogDescription className="text-sm">
             {platform === "app"
               ? "Put the phone on the same Wi-Fi as the TV, and check that Local Network is on under Settings, Vacations."
-              : "Put this device on the same Wi-Fi as the TV and try again."}
+              : platform === "browser"
+                ? "Put this device on the same Wi-Fi as the TV and try again."
+                : "To show your photos on a TV with Chromecast or Google TV, use the Vacation Timeline app on an iPhone, or Chrome on a computer or an Android phone."}
           </DialogDescription>
         </DialogHeader>
         <DialogClose render={<Button className="h-11 text-sm" />}>Close</DialogClose>

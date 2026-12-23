@@ -9,7 +9,7 @@
 // onStateChange so the shell can ask before navigating away.
 import { useEffect, useState, useTransition } from "react";
 import { CalendarDays, FolderInput, MapPin, MessageSquarePlus, Pencil, RotateCw, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import { addComment, deleteComment } from "@/actions/comments";
 import {

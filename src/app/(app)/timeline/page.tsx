@@ -1,8 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera } from "lucide-react";
 
 import { getViewer } from "@/lib/access";
-import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { getTimelineData } from "@/lib/queries";
 import {
   filterQuery,
@@ -16,6 +17,8 @@ import { TimelineHeader } from "@/components/timeline/TimelineHeader";
 import { TimelineView } from "@/components/timeline/TimelineView";
 import { Button } from "@/components/ui/button";
 
+export const metadata: Metadata = { title: "Timeline" };
+
 export default async function TimelinePage({
   searchParams,
 }: {
@@ -26,10 +29,13 @@ export default async function TimelinePage({
   const { selection } = parseFilterParams(params);
   // The search text rides along on the filter chips, as in TimelineView.
   const q = (Array.isArray(params.q) ? params.q[0] : params.q)?.trim() ?? "";
-  const [families, people] = await Promise.all([getViewerFamilies(viewer), getVisiblePeople(viewer)]);
-  const resolved = resolveFilter({ selection, families, people });
+  const { active, people } = await getFamilyScope(viewer);
+  const resolved = resolveFilter({ selection, people });
   const filtered = resolved.effective !== null;
-  const { years, totalTrips } = await getTimelineData(viewer, resolved.effective);
+  const { years, totalTrips } = await getTimelineData(viewer, {
+    familyId: active?.id ?? null,
+    ...resolved.selection,
+  });
 
   // With vacations, the client view owns the header (its search changes the
   // count line), the filter, the globe and the timeline.
@@ -41,7 +47,6 @@ export default async function TimelinePage({
             years={years}
             totalTrips={totalTrips}
             resolved={resolved}
-            families={families}
             slideshowQuery={filterQuery(resolved.selection)}
           />
         </main>
@@ -57,18 +62,19 @@ export default async function TimelinePage({
         <PeopleFilter
           pathname="/timeline"
           resolved={resolved}
-          families={families}
           keep={q ? { q } : undefined}
         />
 
         <section className="mx-auto max-w-md px-6 py-20 text-center">
           <Camera className="mx-auto size-10 text-muted-foreground" />
           <p className="font-hand mt-4 text-3xl">
-            {filtered ? "No vacations with these people yet." : "Memory lane is still empty."}
+            {filtered ? resolved.selection.match === "all" && resolved.selection.personIds.length > 1
+                ? "No vacations with all of these people yet."
+                : "No vacations with these people yet." : "Memory lane is still empty."}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
             {filtered
-              ? "Turn the filters off to see all your vacations, or browse the full list."
+              ? "Pick other people, or nobody, to see more vacations."
               : "Add the first vacation photos and the timeline starts here. Vacations other people tag you in show up here too."}
           </p>
           <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">

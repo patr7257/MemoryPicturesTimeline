@@ -1,12 +1,12 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { magicLink } from "better-auth/plugins";
+import { emailOTP, magicLink } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
 
 import { getDb } from "@/db";
 import { members } from "@/db/schema";
 import { loginAllowed } from "@/lib/access-policy";
-import { mailedLinkFromVerifyUrl } from "@/lib/app-shell";
+import { isSignupLink, mailedLinkFromVerifyUrl } from "@/lib/app-shell";
 import { sendMagicLinkEmail } from "@/lib/email";
 import { signupOpen } from "@/lib/signup";
 import { hasPendingSignup } from "@/lib/signup-server";
@@ -33,6 +33,18 @@ export const auth = betterAuth({
     "https://memories.patrickrobel.dk",
     "http://localhost:3000",
   ],
+  // The code is only ever made with a link, below. The plugin's other routes
+  // would let anyone make codes, or replace the one in a mail.
+  disabledPaths: [
+    "/email-otp/send-verification-otp",
+    "/email-otp/check-verification-otp",
+    "/email-otp/verify-email",
+    "/email-otp/request-password-reset",
+    "/email-otp/reset-password",
+    "/forget-password/email-otp",
+    "/email-otp/request-email-change",
+    "/email-otp/change-email",
+  ],
   plugins: [
     magicLink({
       expiresIn: 600,
@@ -43,8 +55,20 @@ export const auth = betterAuth({
           console.warn("auth: magic-link request for non-family email dropped");
           return;
         }
-        await sendMagicLinkEmail(email, mailedLinkFromVerifyUrl(url));
+        // A sign-up is finished by its link: a code would skip making the family.
+        const code = isSignupLink(url)
+          ? null
+          : await auth.api.createVerificationOTP({ body: { email, type: "sign-in" } });
+        await sendMagicLinkEmail(email, mailedLinkFromVerifyUrl(url), code);
       },
+    }),
+    // The six digits under the link, for where the link cannot go: an app on an
+    // iPhone home screen has its own cookies, and mail links open in Safari.
+    emailOTP({
+      expiresIn: 600,
+      allowedAttempts: 3,
+      storeOTP: "hashed",
+      sendVerificationOTP: async () => {},
     }),
     passkey({
       rpID: process.env.PASSKEY_RP_ID ?? "localhost",

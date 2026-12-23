@@ -30,7 +30,7 @@ export function FamilyChecks({
           const on = selected.includes(o.id);
           return (
             <li key={o.id}>
-              <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-sm sm:min-h-8">
+              <label htmlFor={id} className="flex min-h-11 items-center gap-3 text-sm pointer-fine:min-h-8">
                 <input
                   id={id}
                   type="checkbox"
@@ -38,7 +38,7 @@ export function FamilyChecks({
                   onChange={() =>
                     onChange(on ? selected.filter((x) => x !== o.id) : [...selected, o.id])
                   }
-                  className="size-5 sm:size-4"
+                  className="size-5 pointer-fine:size-4"
                 />
                 <span className="min-w-0 truncate">{o.name}</span>
               </label>

@@ -13,7 +13,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Play, Plane, Search, SearchX, X } from "lucide-react";
 
 import type { TimelineYear } from "@/lib/queries";
-import type { FilterFamily, ResolvedFilter, filterQuery } from "@/lib/person-filter";
+import type { ResolvedFilter, filterQuery } from "@/lib/person-filter";
 import { searchYears } from "@/lib/trip-search";
 import { CastButton } from "@/components/cast/CastButton";
 import { GlobeOfMemories } from "@/components/globe/GlobeOfMemories";
@@ -29,13 +29,11 @@ export function TimelineView({
   years,
   totalTrips,
   resolved,
-  families,
   slideshowQuery,
 }: {
   years: TimelineYear[];
   totalTrips: number;
   resolved: ResolvedFilter;
-  families: FilterFamily[];
   slideshowQuery: ReturnType<typeof filterQuery>;
 }) {
   const pathname = usePathname();
@@ -143,7 +141,6 @@ export function TimelineView({
       <PeopleFilter
         pathname="/timeline"
         resolved={resolved}
-        families={families}
         keep={query ? { q: query } : undefined}
       />
 

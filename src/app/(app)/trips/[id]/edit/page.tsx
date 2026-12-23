@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 
@@ -6,10 +7,12 @@ import { EditTripForm } from "@/components/trip/EditTripForm";
 import { getDb } from "@/db";
 import { families as familiesTable } from "@/db/schema";
 import { getViewer } from "@/lib/access";
-import { getViewerFamilies } from "@/lib/family-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { homeFamilyLabel } from "@/lib/home-family";
 import { getTripPageData } from "@/lib/photo-queries";
 import { getTagTargets, getTripSharing } from "@/lib/share-queries";
+
+export const metadata: Metadata = { title: "Edit vacation" };
 
 export default async function EditTripPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,10 +21,10 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
   if (!data || !data.canManage) notFound();
   // Who may be tagged: the people the viewer sees plus those already tagged.
   const viewer = await getViewer();
-  const [allPeople, sharing, families, homeRow] = await Promise.all([
+  const [allPeople, sharing, { activeOnly }, homeRow] = await Promise.all([
     getTagTargets(viewer, data.people.map((p) => p.id)),
     getTripSharing(viewer, data.trip),
-    getViewerFamilies(viewer),
+    getFamilyScope(viewer),
     // The name goes to the form only through homeFamilyLabel, never for a family the viewer is not in.
     data.trip.familyId
       ? getDb().query.families.findFirst({ where: eq(familiesTable.id, data.trip.familyId) })
@@ -56,7 +59,7 @@ export default async function EditTripPage({ params }: { params: Promise<{ id: s
           allPeople={allPeople}
           taggedIds={data.people.map((p) => p.id)}
           sharing={sharing}
-          families={families}
+          families={activeOnly}
           homeFamily={homeFamilyLabel(viewer, homeRow ? { id: homeRow.id, name: homeRow.name } : null)}
         />
       </section>

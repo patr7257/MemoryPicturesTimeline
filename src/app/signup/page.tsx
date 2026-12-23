@@ -5,13 +5,15 @@ import { redirect } from "next/navigation";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { SignupForm } from "@/components/public/SignupForm";
 import { Scene } from "@/components/subscriptions/PlanArt";
+import { SIDE_SAFE } from "@/components/public/side-safe";
 import { getViewerOrNull } from "@/lib/access";
 import { isAppUserAgent } from "@/lib/app-shell";
 import { PLANS } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
 import { CLOSED, signupOpen } from "@/lib/signup";
+import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Sign up | Vacation Timeline" };
+export const metadata: Metadata = { title: "Sign up" };
 
 // The iPhone app sends people here in Safari; they log in to the app afterwards.
 export default async function SignupPage() {
@@ -21,7 +23,7 @@ export default async function SignupPage() {
   return (
     <>
       {inApp ? null : <PublicHeader signedIn={false} />}
-      <main className="mx-auto grid w-full max-w-6xl gap-12 px-5 py-10 sm:py-16 lg:grid-cols-[1fr_1fr] lg:items-center">
+      <main className={cn("mx-auto grid w-full max-w-6xl gap-12 py-10 sm:py-16 lg:grid-cols-[1fr_1fr] lg:items-center", SIDE_SAFE)}>
         <div>
           <h1 className="font-hand text-6xl leading-none text-balance sm:text-7xl">Start your family&apos;s timeline</h1>
           <p className="mt-4 max-w-md text-lg text-pretty">

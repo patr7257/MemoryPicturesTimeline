@@ -38,7 +38,8 @@ export function PhotoDayRow({ label, photos, noteCounts, onOpen }: PhotoDayRowPr
       <ul
         ref={scroller}
         aria-label={`Photos from ${label}`}
-        className="flex snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]"
+        // The margin and padding leave room for the focus ring, which the scroller would cut off.
+        className="-m-1 flex scroll-px-1 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain p-1 pb-3 [scrollbar-width:thin]"
       >
         {photos.map((p) => {
           const noteCount = noteCounts[p.id] ?? 0;
@@ -47,9 +48,10 @@ export function PhotoDayRow({ label, photos, noteCounts, onOpen }: PhotoDayRowPr
             <li key={p.id} className="shrink-0 snap-start">
               <button
                 type="button"
+                data-photo-tile={p.id}
                 onClick={() => onOpen(p.id)}
                 aria-label={tileLabel(p, noteCount)}
-                className="relative block size-40 cursor-pointer overflow-hidden rounded-sm bg-muted outline-none focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-primary sm:size-60"
+                className="relative block size-40 cursor-pointer overflow-hidden rounded-sm bg-muted sm:size-60"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img

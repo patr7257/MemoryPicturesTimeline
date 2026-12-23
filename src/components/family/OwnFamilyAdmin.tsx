@@ -4,7 +4,7 @@
 // who can log in, and the ways to add, invite, promote and remove. Every rule
 // is checked again in src/actions/own-family.ts.
 import { useState, useTransition } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 import {
   addToOwnFamily,
@@ -31,8 +31,8 @@ import type { OwnFamilyPerson } from "@/lib/own-family-queries";
 
 import { PersonDot } from "./PersonDot";
 
-const small = "h-11 px-3 text-sm sm:h-9";
-const input = "h-11 text-base sm:h-10 md:text-sm";
+const small = "h-11 px-3 text-sm pointer-fine:h-9";
+const input = "h-11 text-base pointer-fine:h-10 md:text-sm";
 
 function status(p: OwnFamilyPerson): string {
   const parts = [p.isAdmin ? "Admin" : null, p.isSelf ? "You" : null];
@@ -100,6 +100,7 @@ export function OwnFamilyAdmin({
       ) : (
         <form
           className="flex flex-wrap items-end gap-2"
+          onKeyDown={(e) => e.key === "Escape" && setFamilyDraft(null)}
           onSubmit={(e) => {
             e.preventDefault();
             run(() => renameOwnFamily(familyId, familyDraft), () => setFamilyDraft(null));
@@ -174,6 +175,7 @@ export function OwnFamilyAdmin({
             {inviting?.id === p.id && (
               <form
                 className="flex flex-wrap items-end gap-2"
+                onKeyDown={(e) => e.key === "Escape" && setInviting(null)}
                 onSubmit={(e) => {
                   e.preventDefault();
                   run(
