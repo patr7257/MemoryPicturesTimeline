@@ -7,12 +7,13 @@ import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import {
   currentSupport,
-  disablePush,
   enablePush,
+  isInstalledApp,
   reconcile,
+  switchOffPush,
   type PushState,
 } from "@/lib/push/client";
-import type { PushSupport } from "@/lib/push/client-decisions";
+import { blockedNotice, type PushSupport } from "@/lib/push/client-decisions";
 import {
   NOTIFICATION_TYPE_KEYS,
   NOTIFICATION_TYPES,
@@ -42,7 +43,7 @@ export function PushSettings() {
     try {
       const next = await enablePush();
       setState(next);
-      if (next === "denied") toast.error("Notifications are blocked in your device settings.");
+      if (next === "denied") toast.error(blockedNotice(isInstalledApp()));
       if (next === "not-configured") toast.error("Push is not configured on the server yet.");
     } catch {
       toast.error("Could not switch notifications on.");
@@ -53,7 +54,7 @@ export function PushSettings() {
 
   async function turnOff() {
     setBusy(true);
-    await disablePush();
+    await switchOffPush();
     setState("off");
     setBusy(false);
   }
@@ -102,6 +103,12 @@ export function PushSettings() {
 
   return (
     <div className="flex flex-col gap-6">
+      {support === "app-shell" ? (
+        <p className="rounded-lg border bg-card p-5 text-sm">
+          Notifications are not in the iPhone app yet. Your choices below are saved to your account and count on
+          every device where notifications are on.
+        </p>
+      ) : (
       <div className="flex flex-wrap items-center gap-3">
         {state === "on" ? (
           <>
@@ -124,9 +131,7 @@ export function PushSettings() {
               Switch notifications on
             </Button>
             {state === "denied" && (
-              <p className="text-sm text-muted-foreground">
-                Blocked. Allow notifications for Vacations in your device settings, then come back.
-              </p>
+              <p className="text-sm text-muted-foreground">{blockedNotice(isInstalledApp())}</p>
             )}
             {state === "not-configured" && (
               <p className="text-sm text-muted-foreground">Push is not configured on the server yet.</p>
@@ -134,6 +139,7 @@ export function PushSettings() {
           </>
         )}
       </div>
+      )}
 
       <ul className="flex flex-col gap-3">
         {NOTIFICATION_TYPE_KEYS.map((type) => {
@@ -143,7 +149,7 @@ export function PushSettings() {
               <input
                 id={`pref-${type}`}
                 type="checkbox"
-                className="mt-1 size-5 accent-primary"
+                className="mt-1 size-5 shrink-0 accent-primary"
                 checked={prefs ? prefs[type] : true}
                 disabled={!prefs || !def.userCanDisable}
                 onChange={(e) => void toggle(type, e.target.checked)}

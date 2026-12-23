@@ -4,14 +4,19 @@
 import { isAppShell } from "../app-shell";
 import { pushSupport, urlBase64ToBytes, type PushSupport } from "./client-decisions";
 
-export function currentSupport(): PushSupport {
+export function isInstalledApp(): boolean {
   const nav = navigator as Navigator & { standalone?: boolean };
+  return window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true;
+}
+
+export function currentSupport(): PushSupport {
+  const nav = navigator;
   return pushSupport({
     userAgent: nav.userAgent,
     platform: nav.platform,
     maxTouchPoints: nav.maxTouchPoints,
-    standalone:
-      window.matchMedia("(display-mode: standalone)").matches || nav.standalone === true,
+    standalone: isInstalledApp(),
+    appShell: isAppShell(window as never),
     hasServiceWorker: "serviceWorker" in navigator,
     hasPushManager: "PushManager" in window && "Notification" in window,
   });
@@ -56,6 +61,25 @@ export async function postSubscription(sub: PushSubscriptionJSON): Promise<boole
 
 export type PushState = "on" | "off" | "denied" | "not-configured";
 
+// "Switch off" is a choice about this device, and the permission stays granted,
+// so it has to be remembered or the next focus would subscribe again.
+const OFF_KEY = "vt.push.off";
+function switchedOff(): boolean {
+  try {
+    return localStorage.getItem(OFF_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+function rememberOff(off: boolean): void {
+  try {
+    if (off) localStorage.setItem(OFF_KEY, "1");
+    else localStorage.removeItem(OFF_KEY);
+  } catch {
+    // storage blocked: the choice lasts until the next focus
+  }
+}
+
 // Never prompts. Heals a granted-but-unsubscribed device silently and re-posts
 // the current subscription (idempotent upsert, re-keys a shared device).
 let inflight: Promise<PushState> | null = null;
@@ -67,10 +91,9 @@ export function reconcile(): Promise<PushState> {
 }
 
 async function doReconcile(): Promise<PushState> {
-  if (isAppShell(window as never)) return "off"; // the shell registers no service worker
   if (currentSupport() !== "supported") return "off";
   if (Notification.permission === "denied") return "denied";
-  if (Notification.permission !== "granted") return "off";
+  if (Notification.permission !== "granted" || switchedOff()) return "off";
   const key = await vapidKey().catch(() => "");
   if (!key) return "not-configured";
   const reg = await registration();
@@ -85,10 +108,18 @@ async function doReconcile(): Promise<PushState> {
 
 // Click handler only: the permission prompt needs the user gesture.
 export async function enablePush(): Promise<PushState> {
+  rememberOff(false);
   const permission = await Notification.requestPermission();
   if (permission === "denied") return "denied";
   if (permission !== "granted") return "off";
   return reconcile();
+}
+
+export async function switchOffPush(): Promise<void> {
+  rememberOff(true);
+  // A heal already under way would subscribe again after the removal.
+  await inflight?.catch(() => {});
+  await disablePush();
 }
 
 // Deliberate sign-out or switching off: remove server row and browser subscription.

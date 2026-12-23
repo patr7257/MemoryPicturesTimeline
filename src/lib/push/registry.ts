@@ -11,19 +11,19 @@ export type NotificationTypeDef = {
 export const NOTIFICATION_TYPES = {
   photos_added: {
     label: "New photos",
-    description: "When someone adds photos to a trip.",
+    description: "When someone adds photos to a vacation.",
     defaultEnabled: true,
     userCanDisable: true,
   },
   trip_created: {
-    label: "New trips",
-    description: "When someone creates a new trip.",
+    label: "New vacations",
+    description: "When someone creates a new vacation.",
     defaultEnabled: true,
     userCanDisable: true,
   },
   on_this_day: {
     label: "On this day",
-    description: "A daily reminder when a trip happened on today's date in an earlier year.",
+    description: "A daily reminder when a vacation happened on today's date in an earlier year.",
     defaultEnabled: true,
     userCanDisable: true,
   },

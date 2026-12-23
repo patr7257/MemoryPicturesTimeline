@@ -7,6 +7,7 @@ import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "./
 import { fitPushPayload, pushSnippet } from "./payload";
 import { effectivePref, effectivePrefs, isNotificationType } from "./registry";
 import {
+  blockedNotice,
   pushSupport,
   safePath,
   shouldTearDownSubscription,
@@ -113,7 +114,8 @@ describe("copy", () => {
   it("trip_created and photos_added share a tag so the device collapses them", () => {
     const a = tripCreatedPayload({ tripId: "t1", tripTitle: "Skagen 2026" });
     const b = photosAddedPayload({ uploaderName: "Mom", count: 3, tripId: "t1", tripTitle: "Skagen 2026" });
-    expect(a.body).toBe("New trip: Skagen 2026");
+    expect(a.title).toBe("New vacation");
+    expect(a.body).toBe("New vacation: Skagen 2026");
     expect(a.tag).toBe(b.tag);
   });
   it("on_this_day: one trip links to the trip, several link to /", () => {
@@ -231,7 +233,17 @@ describe("client decisions", () => {
     standalone: false,
     hasServiceWorker: true,
     hasPushManager: true,
+    appShell: false,
   };
+  it("the iPhone app is told apart from Safari: no install guide there", () => {
+    const shell = { ...base, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)", platform: "iPhone", appShell: true };
+    expect(pushSupport(shell)).toBe("app-shell");
+    expect(pushSupport({ ...shell, hasPushManager: false, hasServiceWorker: false })).toBe("app-shell");
+  });
+  it("blocked wording points at the browser unless the app is installed", () => {
+    expect(blockedNotice(false)).toContain("browser settings");
+    expect(blockedNotice(true)).toContain("device settings");
+  });
   it("iPhone in Safari needs install first; installed is supported", () => {
     const ios = { ...base, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)", platform: "iPhone" };
     expect(pushSupport(ios)).toBe("ios-needs-install");
