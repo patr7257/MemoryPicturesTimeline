@@ -69,7 +69,7 @@ export function PlanShelves({
       <section aria-labelledby="family-plans" className="mt-14">
         <h2 id="family-plans" className="font-hand text-4xl sm:text-5xl">{text.familyHeading}</h2>
         <p className="mt-1 text-lg text-muted-foreground">{text.familyIntro}</p>
-        <ul className="mt-12 grid list-none gap-x-8 gap-y-14 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
+        <ul className="mt-12 grid grid-cols-1 list-none gap-x-8 gap-y-14 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
           {family.map((plan) => (
             <li key={plan.id} className="group relative mx-auto w-full max-w-md">
               {SHEETS.slice(0, plan.layers).map((tilt) => (
@@ -101,7 +101,7 @@ export function PlanShelves({
       <section aria-labelledby="person-plans" className="mt-24">
         <h2 id="person-plans" className="font-hand text-4xl sm:text-5xl">{text.personHeading}</h2>
         <p className="mt-1 text-lg text-muted-foreground">{text.personIntro}</p>
-        <ul className="mt-12 grid list-none gap-8 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
+        <ul className="mt-12 grid grid-cols-1 list-none gap-8 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
           {person.map((plan) => (
             <li key={plan.id} className="relative mx-auto w-full max-w-md">
               <article
@@ -114,7 +114,7 @@ export function PlanShelves({
                 {plan.recommended && <Tape light>{text.recommended}</Tape>}
                 <div className="flex justify-center">
                   {plan.stamps.map((s) => (
-                    <Stamp key={s} id={s} className={cn("-mx-1", plan.recommended ? "size-28" : "size-24")} />
+                    <Stamp key={s} id={s} className={cn("-mx-1", plan.recommended ? "size-24 sm:size-28" : "size-20 sm:size-24")} />
                   ))}
                 </div>
                 <h3 id={`plan-${plan.id}`} className="mt-5 font-hand text-4xl leading-none">{plan.name}</h3>

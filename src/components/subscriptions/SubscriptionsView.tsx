@@ -1,6 +1,9 @@
 import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { SIDE_SAFE } from "@/components/public/side-safe";
+import { cn } from "@/lib/utils";
+
 import { PERSON_PLANS, PLANS_FOR_SALE, PRICING_ISSUE_URL, type PlanId } from "@/lib/plans";
 import {
   FAMILY_PLAN_LINES,
@@ -56,7 +59,7 @@ export function SubscriptionsView({ signedIn, showPlaceholderNotice }: { signedI
   }));
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-5 py-10 selection:bg-accent sm:py-14">
+    <main className={cn("mx-auto w-full max-w-6xl py-10 selection:bg-accent sm:py-14", SIDE_SAFE)}>
       {showPlaceholderNotice ? (
         <p role="note" className="mb-8 rounded-lg bg-accent px-4 py-3 text-sm text-accent-foreground">
           {PAGE_TEXT.placeholderNotice}{" "}

@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { PublicHeader } from "@/components/public/PublicHeader";
+import { SIDE_SAFE } from "@/components/public/side-safe";
 import { Scene, Stamp, type SceneId } from "@/components/subscriptions/PlanArt";
 import { PLANS } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
@@ -31,7 +32,7 @@ export function Landing({
     <div className="overflow-x-clip selection:bg-accent">
       <PublicHeader signedIn={false} loginOpen={loginOpen} notice={linkFailed ? LINK_EXPIRED : null} />
       <main>
-        <section className="mx-auto grid w-full max-w-6xl gap-14 px-5 pt-12 pb-20 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:items-center">
+        <section className={cn("mx-auto grid w-full max-w-6xl gap-14 pt-12 pb-20 sm:pt-20 lg:grid-cols-[1.05fr_1fr] lg:items-center", SIDE_SAFE)}>
           <div>
             <h1 className="font-hand text-7xl leading-[0.9] text-balance sm:text-8xl">A trip down memory lane</h1>
             <p className="mt-6 max-w-lg text-xl text-pretty">
@@ -53,9 +54,9 @@ export function Landing({
           </div>
         </section>
 
-        <section aria-labelledby="how" className="relative mx-auto w-full max-w-6xl px-5 py-16">
+        <section aria-labelledby="how" className={cn("relative mx-auto w-full max-w-6xl py-16", SIDE_SAFE)}>
           <h2 id="how" className="font-hand max-w-2xl text-5xl leading-none text-balance sm:text-6xl">
-            Every trip becomes a stop along the way
+            Every vacation becomes a stop along the way
           </h2>
           <ol className="relative mt-14 list-none space-y-20 p-0 lg:space-y-24">
             {/* The route the stops sit on. */}
@@ -73,7 +74,7 @@ export function Landing({
             <Stop
               flip
               title="Find the spot on the map"
-              text="Photos that know where they were taken land on the map by themselves. The rest you place by hand, and the globe shows every trip at once."
+              text="Photos that know where they were taken land on the map by themselves. The rest you place by hand, and the globe shows every vacation at once."
             >
               <RouteMap />
             </Stop>
@@ -103,7 +104,7 @@ export function Landing({
         </section>
 
         <section aria-labelledby="private" className="mt-16 bg-foreground text-background">
-          <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-20 lg:grid-cols-[auto_1fr] lg:gap-14">
+          <div className={cn("mx-auto grid w-full max-w-6xl gap-8 py-20 lg:grid-cols-[auto_1fr] lg:gap-14", SIDE_SAFE)}>
             <Lock aria-hidden className="size-16 text-accent" strokeWidth={1.5} />
             <div>
               <h2 id="private" className="font-hand text-5xl leading-none text-balance sm:text-6xl">For your family&apos;s eyes only</h2>
@@ -114,12 +115,12 @@ export function Landing({
           </div>
         </section>
 
-        <section aria-labelledby="price" className="mx-auto w-full max-w-6xl px-5 py-24 text-center">
+        <section aria-labelledby="price" className={cn("mx-auto w-full max-w-6xl py-24 text-center", SIDE_SAFE)}>
           <h2 id="price" className="font-hand text-5xl leading-none text-balance sm:text-7xl">
             {PLANS.free.maxVacations} vacations, {PLANS.free.maxPhotosPerVacation} photos in each, 0 kr
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-xl text-pretty">
-            Start with the trips you talk about most. If the family wants more room, one subscription covers everyone.
+            Start with the vacations you talk about most. If the family wants more room, one subscription covers everyone.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
             <Link href="/signup" className={primary}>
