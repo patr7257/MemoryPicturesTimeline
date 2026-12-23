@@ -6,6 +6,7 @@ import { passkey } from "@/db/auth-schema";
 import { CastBar, CastBarSpacer } from "@/components/cast/CastBar";
 import { CastProvider } from "@/components/cast/CastProvider";
 import { getViewer } from "@/lib/access";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import { AppNav } from "@/components/site/AppNav";
 import { UpdateBanner } from "@/components/site/UpdateBanner";
 
@@ -15,14 +16,17 @@ export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
-  const [oneKey] = await getDb()
-    .select({ id: passkey.id })
-    .from(passkey)
-    .where(eq(passkey.userId, viewer.userId))
-    .limit(1);
+  const [{ families, active }, [oneKey]] = await Promise.all([
+    getFamilyScope(viewer),
+    getDb().select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, viewer.userId)).limit(1),
+  ]);
   return (
     <CastProvider>
-      <AppNav viewer={{ name: viewer.name, email: viewer.email, role: viewer.role }} />
+      <AppNav
+        viewer={{ name: viewer.name, email: viewer.email, role: viewer.role }}
+        families={families.map(({ id, name }) => ({ id, name }))}
+        activeFamilyId={active?.id ?? null}
+      />
       <CastBar />
       {/* Phones: clear the fixed 4rem tab bar plus the iPhone home indicator. */}
       <div className="pr-[env(safe-area-inset-right)] pb-[calc(4rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]">

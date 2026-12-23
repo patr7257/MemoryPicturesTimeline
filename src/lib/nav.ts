@@ -46,6 +46,7 @@ export function desktopTabs(role: string): readonly NavTab[] {
 // The pages of /settings, in order.
 export const SETTINGS_TABS = [
   { href: "/settings", label: "Profile" },
+  { href: "/settings/family", label: "My family" },
   { href: "/settings/security", label: "Sign-in" },
   { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/subscription", label: "Subscription" },

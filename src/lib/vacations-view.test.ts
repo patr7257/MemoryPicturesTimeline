@@ -23,7 +23,6 @@ import {
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
-const F = "33333333-3333-4333-8333-333333333333";
 
 const trip = (over: Partial<VacationItem> & { id: string }): VacationItem => ({
   title: "Trip",
@@ -75,12 +74,12 @@ describe("parseViewState", () => {
 
   it("reads every known param", () => {
     const state = parseViewState(
-      new URLSearchParams(`q=  garda &person=${A}&person=${B}&family=${F}&year=2019&sort=photos&view=cards`),
+      new URLSearchParams(`q=  garda &person=${A}&person=${B}&match=all&year=2019&sort=photos&view=cards`),
     );
     expect(state).toEqual({
       q: "garda",
-      family: [F],
       person: [A, B],
+      match: "all",
       year: 2019,
       sort: "photos",
       view: "cards",
@@ -89,7 +88,7 @@ describe("parseViewState", () => {
 
   it("falls back to defaults for unknown or malformed values", () => {
     const state = parseViewState(
-      new URLSearchParams("year=20x9&sort=sideways&view=grid&person=" + "x".repeat(200) + "&family=nope"),
+      new URLSearchParams("year=20x9&sort=sideways&view=grid&person=" + "x".repeat(200) + "&match=most"),
     );
     expect(state).toEqual(DEFAULT_VIEW_STATE);
     expect(parseViewState(new URLSearchParams("year=-2019")).year).toBeNull();
@@ -107,7 +106,7 @@ describe("serializeViewState", () => {
   });
 
   it("round-trips a full state", () => {
-    const state: ViewState = { q: "garda lake", family: [F], person: [A, B], year: 2019, sort: "title", view: "cards" };
+    const state: ViewState = { q: "garda lake", person: [A, B], match: "all", year: 2019, sort: "title", view: "cards" };
     expect(parseViewState(new URLSearchParams(serializeViewState(state)))).toEqual(state);
     expect(new URLSearchParams(serializeViewState(state)).getAll("person")).toEqual([A, B]);
   });
@@ -127,7 +126,6 @@ describe("hasActiveFilters", () => {
     expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, sort: "title", view: "cards" })).toBe(false);
     expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, q: "x" })).toBe(true);
     expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, person: [A] })).toBe(true);
-    expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, family: [F] })).toBe(true);
     expect(hasActiveFilters({ ...DEFAULT_VIEW_STATE, year: 2019 })).toBe(true);
   });
 });
@@ -155,6 +153,11 @@ describe("filterVacations", () => {
   it("filters by the effective people, any of them", () => {
     expect(filterVacations(all, DEFAULT_VIEW_STATE, ["p-anna"]).map((t) => t.id)).toEqual(["t1", "t2"]);
     expect(filterVacations(all, DEFAULT_VIEW_STATE, null)).toHaveLength(all.length);
+    const both = filterVacations(all, { ...DEFAULT_VIEW_STATE, match: "all" }, ["p-anna", "p-ben"]);
+    expect(both.map((t) => t.id)).toEqual(
+      all.filter((t) => ["p-anna", "p-ben"].every((id) => t.people.some((p) => p.id === id))).map((t) => t.id),
+    );
+    expect(both.length).toBeGreaterThan(0);
     expect(
       filterVacations(all, DEFAULT_VIEW_STATE, ["p-anna"]).every((v) =>
         v.people.some((p) => p.id === "p-anna"),

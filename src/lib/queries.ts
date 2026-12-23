@@ -10,7 +10,8 @@ import { getDb } from "@/db";
 import { people, photos, tripPeople, trips } from "@/db/schema";
 import { findVisibleTrip, visibleTripIds } from "@/lib/access";
 import { canManageTrip, type Viewer } from "@/lib/access-policy";
-import { matchesPeople } from "@/lib/person-filter";
+import type { TripFilter } from "@/lib/active-family";
+import { filteredTripIds } from "@/lib/active-family-queries";
 import { inVacation } from "@/lib/photo-move";
 import type { MapPhoto } from "@/lib/photo-clusters";
 import { tripPin } from "@/lib/trip-pin";
@@ -51,7 +52,7 @@ const PREVIEW_COUNT = 5;
 
 export async function getTimelineData(
   viewer: Viewer,
-  personIds?: readonly string[] | null,
+  filter?: TripFilter,
 ): Promise<{
   years: TimelineYear[];
   totalTrips: number;
@@ -59,7 +60,7 @@ export async function getTimelineData(
   const db = getDb();
 
   const [visible, everyTrip, allTripPeople, allPeople, everyPhoto] = await Promise.all([
-    visibleTripIds(viewer),
+    filter ? filteredTripIds(viewer, filter) : visibleTripIds(viewer),
     db.select().from(trips).orderBy(desc(trips.startDate)),
     db.select().from(tripPeople),
     db.select({ id: people.id, name: people.name }).from(people).orderBy(asc(people.name)),
@@ -101,16 +102,8 @@ export async function getTimelineData(
     photosByTrip.set(p.tripId, list);
   }
 
-  // Any selected person tagged on the trip matches; null, undefined or empty = no filter.
-  const filtered = allTrips.filter((t) =>
-    matchesPeople(
-      personIds ?? [],
-      (peopleByTrip.get(t.id) ?? []).map((p) => p.id),
-    ),
-  );
-
   const yearsMap = new Map<number, TimelineTrip[]>();
-  for (const t of filtered) {
+  for (const t of allTrips) {
     const year = Number(t.startDate.slice(0, 4));
     const tripPhotos = photosByTrip.get(t.id) ?? [];
     // The pin follows the cover photo (src/lib/trip-pin.ts).
@@ -141,7 +134,7 @@ export async function getTimelineData(
     .sort((a, b) => b[0] - a[0])
     .map(([year, list]) => ({ year, trips: list }));
 
-  return { years, totalTrips: filtered.length };
+  return { years, totalTrips: allTrips.length };
 }
 
 // Null when the trip does not exist OR the viewer may not see it.
@@ -173,9 +166,9 @@ export type TripOption = {
 };
 
 // Trips the viewer may upload to (every trip they can see), newest first.
-export async function getVisibleTripOptions(viewer: Viewer): Promise<TripOption[]> {
+export async function getVisibleTripOptions(viewer: Viewer, filter?: TripFilter): Promise<TripOption[]> {
   const [visible, rows] = await Promise.all([
-    visibleTripIds(viewer),
+    filter ? filteredTripIds(viewer, filter) : visibleTripIds(viewer),
     getDb()
       .select({
         id: trips.id,
@@ -190,17 +183,15 @@ export async function getVisibleTripOptions(viewer: Viewer): Promise<TripOption[
 }
 
 // Every photo with a GPS location in the vacations the viewer may see, for the
-// map tab. With people picked, only vacations with any of them (as on the
-// timeline). Oldest first.
+// map tab, narrowed like the timeline. Oldest first.
 export async function getMapPhotos(
   viewer: Viewer,
-  personIds: readonly string[] = [],
+  filter: TripFilter,
 ): Promise<MapPhoto[]> {
   const db = getDb();
-  const [visible, everyTrip, allTripPeople, located] = await Promise.all([
-    visibleTripIds(viewer),
+  const [visible, everyTrip, located] = await Promise.all([
+    filteredTripIds(viewer, filter),
     db.select({ id: trips.id, title: trips.title }).from(trips),
-    db.select().from(tripPeople),
     db
       .select({
         id: photos.id,
@@ -216,18 +207,7 @@ export async function getMapPhotos(
       .then(inVacation),
   ]);
 
-  const peopleByTrip = new Map<string, string[]>();
-  for (const tp of allTripPeople) {
-    const list = peopleByTrip.get(tp.tripId) ?? [];
-    list.push(tp.personId);
-    peopleByTrip.set(tp.tripId, list);
-  }
-  const titles = new Map(
-    everyTrip
-      .filter((t) => visible === "all" || visible.has(t.id))
-      .filter((t) => matchesPeople(personIds, peopleByTrip.get(t.id) ?? []))
-      .map((t) => [t.id, t.title]),
-  );
+  const titles = new Map(everyTrip.filter((t) => visible.has(t.id)).map((t) => [t.id, t.title]));
 
   const out: MapPhoto[] = [];
   for (const p of located) {

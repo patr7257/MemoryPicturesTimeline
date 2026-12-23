@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useFamilySwitch } from "@/components/settings/useFamilySwitch";
 import { SignOutDialog } from "@/components/auth/SignOutDialog";
 import { useCastMenu } from "@/components/cast/CastProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -28,6 +29,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -51,11 +54,21 @@ const ICONS: Record<NavSection, LucideIcon> = {
 
 // Rendered inside (app)/layout.tsx on every signed-in page. The layout adds
 // the bottom padding that keeps content clear of the phone tab bar.
-export function AppNav({ viewer }: { viewer: NavViewer }) {
+export function AppNav({
+  viewer,
+  families,
+  activeFamilyId,
+}: {
+  viewer: NavViewer;
+  // With two or more, the avatar menu switches between them.
+  families: { id: string; name: string }[];
+  activeFamilyId: string | null;
+}) {
   const section = activeSection(usePathname());
   const [moreOpen, setMoreOpen] = useState(false);
   const [signOutOpen, setSignOutOpen] = useState(false);
   const castToTv = useCastMenu();
+  const familySwitch = useFamilySwitch(families, activeFamilyId);
   const moreActive =
     section === "countries" ||
     section === "family" ||
@@ -119,15 +132,31 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
                 </Avatar>
                 <span className="hidden max-w-28 truncate lg:inline">{viewer.name}</span>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuItem render={<Link href="/settings" />} className="min-h-10">
+              <DropdownMenuContent align="end" className="min-w-56">
+                {families.length > 1 && (
+                  <>
+                    <DropdownMenuRadioGroup
+                      aria-label="Family"
+                      value={activeFamilyId}
+                      onValueChange={(id: string) => familySwitch.change(id)}
+                    >
+                      {families.map((f) => (
+                        <DropdownMenuRadioItem key={f.id} value={f.id} closeOnClick disabled={familySwitch.pending} className="min-h-11 text-sm md:pointer-fine:min-h-9">
+                          <span className="max-w-56 truncate">{f.name}</span>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                <DropdownMenuItem render={<Link href="/settings" />} className="min-h-11 text-sm md:pointer-fine:min-h-9">
                   <Settings /> Settings
                 </DropdownMenuItem>
-                <DropdownMenuItem className="min-h-10" onClick={castToTv}>
+                <DropdownMenuItem className="min-h-11 text-sm md:pointer-fine:min-h-9" onClick={castToTv}>
                   <Cast /> Cast to TV
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="min-h-10" onClick={() => setSignOutOpen(true)}>
+                <DropdownMenuItem className="min-h-11 text-sm md:pointer-fine:min-h-9" onClick={() => setSignOutOpen(true)}>
                   <LogOut /> Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>

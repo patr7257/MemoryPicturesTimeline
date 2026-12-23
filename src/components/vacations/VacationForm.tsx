@@ -12,7 +12,7 @@ import type { PersonRef } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import type { PickerFamily } from "./PeoplePicker";
-import { HomeFamilySelect, initialHomeFamilyId } from "./HomeFamilySelect";
+import { NoFamilyNote } from "./HomeFamilySelect";
 import { VacationFields } from "./VacationFields";
 
 export type VacationFormProps = {
@@ -22,8 +22,8 @@ export type VacationFormProps = {
   // Called with the new vacation's id after it was created.
   onCreated: (tripId: string) => void;
   onCancel?: () => void;
-  // The viewer's families. With some, the picker asks for the family first and
-  // starts from the default selection, or the viewer's own person when that is
+  // The active family, or none (FamilyScope.activeOnly). It stores the vacation.
+  // The picker starts from the default selection, or the viewer's own person when that is
   // empty (see initialTagged).
   families?: PickerFamily[];
   isSuperAdmin?: boolean;
@@ -43,7 +43,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
         }
       : emptyDraft(viewerPersonId),
   );
-  const [familyId, setFamilyId] = useState(() => initialHomeFamilyId(families));
+  const familyId = families?.[0]?.id ?? "";
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -83,20 +83,13 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
 
   return (
     <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-5">
-      <HomeFamilySelect
-        families={families}
-        value={familyId}
-        onChange={setFamilyId}
-        disabled={busy}
-        isSuperAdmin={isSuperAdmin}
-      />
+      <NoFamilyNote families={families} isSuperAdmin={isSuperAdmin} />
       <VacationFields
         value={draft}
         onChange={setDraft}
         people={people}
         disabled={busy}
         families={byFamily ? families : undefined}
-        promptForFamily={byFamily}
       />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel && (

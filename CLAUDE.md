@@ -72,8 +72,7 @@ multi-tenancy work.
   cannot save with nobody ticked. Deleting a person (`deletePerson`) also
   deletes, in the same transaction, every vacation on which they were the
   only tagged person, with its photos; the stored image files go after the
-  commit (best effort). "Who was here" asks for the family first
-  (`PeoplePicker` with `families`).
+  commit (best effort).
 - **Public pages and sign-up**: `/` (signed out), `/subscriptions` and
   `/signup` are public; Log in opens as a dialog from `PublicHeader`. `/login`
   is a page only for the iPhone app and home-screen installs
@@ -114,15 +113,25 @@ multi-tenancy work.
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
   avatar. `/account` and `/notifications` redirect there. The Subscription tab
   shows no prices and no link to them in the iPhone app.
+- **Active family**: a viewer looks at one family at a time, chosen under
+  Settings, My family (`/settings/family`) or in the avatar menu, kept in the
+  `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
+  `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It
+  narrows the lists and the forms and is never a permission: a link to any
+  visible vacation works, and one that fits none of the viewer's families shows
+  in all of them. No page draws a family picker of its own; `/family` and
+  `/admin` manage families and still list them. A new vacation's home family is
+  the active one.
 - **Filter**: one filter on `/timeline`, `/map`, `/vacations`, `/slideshow`
-  and `/countries`: repeated `family` and `person` query params, resolved by
+  and `/countries`: repeated `person` query params and `match=all`, resolved by
   `resolveFilter` in `src/lib/person-filter.ts` (pure, tested) and drawn by
-  `src/components/filter/PeopleFilter.tsx`. Every chip toggles; there is no
-  "everyone" option. A selected family with no names selected means the
-  whole family; several people means vacations with any of them. Pages use
-  `resolved.selection` and `resolved.effective`, never the raw params: an id
-  the viewer may not see behaves as absent. On `/countries` the bare URL is
-  the viewer's own map and `pick=none` means nothing picked.
+  `src/components/filter/PeopleFilter.tsx`: chips from `md` up, one button that
+  opens a list (`PickSheet`, also used for the globe) on phones. Several people
+  means vacations with any of them, or with `match=all` only those with all of
+  them. Pages use `resolved.selection` and `resolved.effective`, never the raw
+  params: an id the viewer may not see behaves as absent. On `/countries` the
+  bare URL is the viewer's own map, `pick=none` means nothing picked, and there
+  is no any or all.
 - **Person colours**: `people.color` holds a key of the fixed palette in
   `src/lib/person-colors.ts` (unique per person, set by a super admin on
   `/family`); `resolvePersonColors` gives a stable fallback for a null.

@@ -7,7 +7,7 @@ vi.mock("next/font/google", () => ({
   Nunito: () => ({ variable: "n" }),
   Caveat: () => ({ variable: "c" }),
 }));
-vi.mock("sonner", () => ({ Toaster: () => null }));
+vi.mock("@/components/site/AppToaster", () => ({ Toaster: () => null }));
 vi.mock("@/components/push/PushBridge", () => ({ PushBridge: () => null }));
 vi.mock("@/components/auth/AppLinkListener", () => ({ AppLinkListener: () => null }));
 vi.mock("./globals.css", () => ({}));

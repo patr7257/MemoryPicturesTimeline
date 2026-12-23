@@ -108,6 +108,10 @@ describe("parseSlideshowQuery", () => {
       ...common,
       scope: { personIds: [id(1), id(2)] },
     });
+    expect(parseSlideshowQuery(params(`${base}&personIds=${id(1)},${id(2)}&familyId=${id(3)}&match=all`))).toEqual({
+      ...common,
+      scope: { personIds: [id(1), id(2)], familyId: id(3), match: "all" },
+    });
     // The contract: an empty list of people is every visible vacation.
     expect(parseSlideshowQuery(params(`${base}&personIds=`))).toEqual({ ...common, scope: { personIds: [] } });
     expect(parseSlideshowQuery(params(base))).toEqual({ ...common, scope: { personIds: [] } });
@@ -116,6 +120,9 @@ describe("parseSlideshowQuery", () => {
   it("refuses malformed people or a malformed vacation instead of showing everything", () => {
     for (const bad of [
       "personIds=nope",
+      "familyId=nope",
+      "match=any",
+      `familyId=${id(1)}&familyId=${id(2)}`,
       "personIds=,",
       "personIds=%20",
       `personIds=${id(1)},nope`,

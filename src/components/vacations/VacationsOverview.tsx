@@ -1,12 +1,12 @@
 "use client";
 
-// The /vacations overview: summary strip, family and person chips, toolbar
+// The /vacations overview: summary strip, people filter, toolbar
 // (search, year, sort, view) and the list as cards or a table. Search, year,
 // sort and view live in the URL query string and are written with the History
 // API, so typing never causes a server round trip and the back button steps
-// through the changes. The family and person chips are plain links: the
-// server resolves them against what the viewer may see and hands down
-// filter.resolved.
+// through the changes. The people filter navigates instead: the
+// server resolves it against what the viewer may see and hands down
+// `resolved`.
 import { useMemo, useState, useTransition } from "react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -31,7 +31,7 @@ import {
   type ViewState,
   type VacationListItem,
 } from "@/lib/vacations-view";
-import type { FilterFamily, ResolvedFilter } from "@/lib/person-filter";
+import type { ResolvedFilter } from "@/lib/person-filter";
 import type { PersonRef } from "@/lib/queries";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import {
@@ -47,6 +47,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { PickerFamily } from "./PeoplePicker";
 import { QuickEditVacation } from "./QuickEditVacation";
 import { ResponsiveDialog } from "./ResponsiveDialog";
 import { VacationForm } from "./VacationForm";
@@ -59,13 +60,16 @@ export function VacationsOverview({
   vacations,
   people,
   viewerPersonId,
-  filter,
+  resolved,
+  families,
   isSuperAdmin,
 }: {
   vacations: VacationListItem[];
   people: PersonRef[];
   viewerPersonId: string | null;
-  filter: { resolved: ResolvedFilter; families: FilterFamily[] };
+  resolved: ResolvedFilter;
+  // The active family, or none (FamilyScope.activeOnly).
+  families: PickerFamily[];
   isSuperAdmin?: boolean;
 }) {
   const router = useRouter();
@@ -95,7 +99,7 @@ export function VacationsOverview({
   }
 
   const effective: ViewState = { ...state, q: qInput };
-  const effectivePeople = filter.resolved.effective;
+  const effectivePeople = resolved.effective;
   const shown = useMemo(
     () => applyViewState(vacations, effective, effectivePeople),
     [vacations, qInput, state, effectivePeople], // eslint-disable-line react-hooks/exhaustive-deps
@@ -104,16 +108,16 @@ export function VacationsOverview({
   const years = useMemo(() => availableYears(vacations), [vacations]);
   // Only the people filter the server accepted counts; ids it dropped do not.
   const filtered =
-    hasActiveFilters({ ...effective, family: [], person: [] }) || filter.resolved.effective !== null;
+    hasActiveFilters({ ...effective, person: [] }) || resolved.effective !== null;
   // The chips keep the page's own params when they toggle.
   const keep = Object.fromEntries(
-    new URLSearchParams(serializeViewState({ ...effective, family: [], person: [] })),
+    new URLSearchParams(serializeViewState({ ...effective, person: [] })),
   );
 
   function clearFilters() {
     setQInput("");
     // The people filter is resolved on the server, so this is a navigation.
-    const qs = serializeViewState({ ...state, q: "", year: null, family: [], person: [] });
+    const qs = serializeViewState({ ...state, q: "", year: null, person: [] });
     router.push((qs ? `${pathname}?${qs}` : pathname) as Route);
   }
 
@@ -164,8 +168,7 @@ export function VacationsOverview({
             <div className="[&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
               <PeopleFilter
                 pathname="/vacations"
-                resolved={filter.resolved}
-                families={filter.families}
+                resolved={resolved}
                 keep={keep}
               />
             </div>
@@ -291,7 +294,7 @@ export function VacationsOverview({
           <VacationForm
             people={people}
             viewerPersonId={viewerPersonId}
-            families={filter.families}
+            families={families}
             isSuperAdmin={isSuperAdmin}
             onCreated={(id) => router.push(`/trips/${id}`)}
             onCancel={() => setCreating(false)}
@@ -299,7 +302,7 @@ export function VacationsOverview({
         )}
       </ResponsiveDialog>
 
-      <QuickEditVacation trip={editing} people={people} families={filter.families} onClose={() => setEditing(null)} />
+      <QuickEditVacation trip={editing} people={people} families={families} onClose={() => setEditing(null)} />
 
       <AlertDialog
         open={deleting !== null}
