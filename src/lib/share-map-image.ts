@@ -24,7 +24,7 @@ const LINE_MIN_SIZE = 36;
 const TEXT_MAX_WIDTH = SHARE_WIDTH - 2 * MARGIN;
 const FONT_STEP = 4;
 const ELLIPSIS = "...";
-const BRAND = "Memories";
+const BRAND = "Vacation Timeline";
 const BRAND_SIZE = 30;
 // Samples per side of the grid that checks the map area is not blank.
 const SAMPLE_GRID = 6;

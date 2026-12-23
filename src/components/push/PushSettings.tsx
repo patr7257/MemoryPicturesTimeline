@@ -91,7 +91,7 @@ export function PushSettings() {
             Tap <Share className="inline size-4" aria-label="Share" /> in Safari.
           </li>
           <li>Choose &quot;Add to Home Screen&quot;.</li>
-          <li>Open Memories from the Home Screen and switch notifications on here.</li>
+          <li>Open Vacations from the Home Screen and switch notifications on here.</li>
         </ol>
       </div>
     );
@@ -125,7 +125,7 @@ export function PushSettings() {
             </Button>
             {state === "denied" && (
               <p className="text-sm text-muted-foreground">
-                Blocked. Allow notifications for Memories in your device settings, then come back.
+                Blocked. Allow notifications for Vacations in your device settings, then come back.
               </p>
             )}
             {state === "not-configured" && (

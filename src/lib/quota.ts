@@ -2,7 +2,34 @@
 import { planOf } from "./plans";
 
 export const STORAGE_FULL =
-  "This family's storage is full. Nothing is lost, but new photos need a bigger plan.";
+  "This family's storage is full. Nothing is lost, but no more photos can be added.";
+
+// The free plan counts vacations and photos instead. These texts also show in
+// the iPhone app, where nothing may point to a purchase.
+export const VACATIONS_FULL = "This family has all the vacations its plan has room for.";
+export const PHOTOS_FULL = "This vacation has all the photos its plan has room for.";
+export const UNSORTED_FULL = "Sort the photos you already have waiting before you add more.";
+
+export function vacationFits(planId: string, vacations: number): boolean {
+  const max = planOf(planId).maxVacations;
+  return max === null || vacations < max;
+}
+
+export function photosFit(planId: string, inVacation: number, adding = 1): boolean {
+  const max = planOf(planId).maxPhotosPerVacation;
+  return max === null || inVacation + adding <= max;
+}
+
+// Photos waiting in Unsorted belong to no family, so someone whose families are
+// all on a counting plan may have as many waiting as one such family can hold.
+export function unsortedFits(planIds: readonly string[], waiting: number): boolean {
+  const room = planIds.map((id) => {
+    const { maxVacations, maxPhotosPerVacation } = planOf(id);
+    return maxVacations === null || maxPhotosPerVacation === null ? null : maxVacations * maxPhotosPerVacation;
+  });
+  if (room.length === 0 || room.includes(null)) return true;
+  return waiting < Math.max(...(room as number[]));
+}
 
 // null: an unplaced vacation or sort later, which no plan meters.
 export type QuotaFacts = { planId: string; usedBytes: number } | null;

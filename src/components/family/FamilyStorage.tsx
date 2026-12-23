@@ -25,7 +25,7 @@ export function FamilyStorage({ info }: { info: StorageInfo | undefined }) {
       </div>
       {full && (
         <p className="text-xs text-muted-foreground">
-          Storage is full. Nothing is lost, but new photos need a bigger plan.
+          Storage is full. Nothing is lost, but no more photos can be added.
         </p>
       )}
     </div>

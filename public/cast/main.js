@@ -303,7 +303,7 @@
     var safe;
     if (screen.name === "idle" || screen.name === "message") {
       layer = newLayer();
-      if (screen.name === "idle") el(layer, "div", "name hand", "Memories");
+      if (screen.name === "idle") el(layer, "div", "name hand", "Vacation Timeline");
       else el(layer, "div", "message", screen.text);
     } else if (screen.name === "end") {
       layer = newLayer("dark");

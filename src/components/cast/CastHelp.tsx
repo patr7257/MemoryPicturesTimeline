@@ -29,7 +29,7 @@ export function CastHelp({
           <DialogTitle className="font-hand text-3xl font-normal">No TV found</DialogTitle>
           <DialogDescription className="text-sm">
             {platform === "app"
-              ? "Put the phone on the same Wi-Fi as the TV, and check that Local Network is on under Settings, Memories."
+              ? "Put the phone on the same Wi-Fi as the TV, and check that Local Network is on under Settings, Vacations."
               : "Put this device on the same Wi-Fi as the TV and try again."}
           </DialogDescription>
         </DialogHeader>

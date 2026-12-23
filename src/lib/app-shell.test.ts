@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import {
   appLinkTarget,
   isAppShell,
+  isAppUserAgent,
   isIosBrowser,
   mailedLinkFromVerifyUrl,
   shouldHandleAppLink,
   verifyUrlFromOpenedUrl,
 } from "./app-shell";
 
-const ORIGIN = "https://memories.patrickrobel.dk";
+const ORIGIN = "https://vacationtimeline.com";
 
 describe("isAppShell", () => {
   it("is false without a window or without Capacitor", () => {
@@ -104,7 +105,7 @@ describe("verifyUrlFromOpenedUrl", () => {
 });
 
 describe("shouldHandleAppLink", () => {
-  const url = "https://memories.patrickrobel.dk/app/link?token=tok";
+  const url = "https://vacationtimeline.com/app/link?token=tok";
   it("handles a fresh link when signed out, from either source", () => {
     expect(shouldHandleAppLink({ url, handled: [], signedIn: false, source: "open" })).toBe(true);
     expect(shouldHandleAppLink({ url, handled: ["other"], signedIn: false, source: "launch" })).toBe(true);
@@ -136,5 +137,19 @@ describe("isIosBrowser", () => {
     expect(isIosBrowser(mac, 0)).toBe(false);
     expect(isIosBrowser("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36", 0)).toBe(false);
     expect(isIosBrowser("Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36", 5)).toBe(false);
+  });
+});
+
+describe("isAppUserAgent", () => {
+  const webkit = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+  it("knows the iPhone app and a home-screen install", () => {
+    expect(isAppUserAgent(`${webkit} Mobile/15E148`)).toBe(true);
+    expect(isAppUserAgent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) VacationTimelineApp")).toBe(true);
+  });
+  it("is false for browsers on phones and computers", () => {
+    expect(isAppUserAgent(`${webkit} Version/18.7 Mobile/15E148 Safari/604.1`)).toBe(false);
+    expect(isAppUserAgent("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36")).toBe(false);
+    expect(isAppUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")).toBe(false);
+    expect(isAppUserAgent("")).toBe(false);
   });
 });

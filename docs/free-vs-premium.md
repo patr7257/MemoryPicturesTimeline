@@ -1,21 +1,23 @@
 # Free vs Premium
 
-What a family gets for free and what the subscription adds, for the paid app
-described in `docs/ios-roadmap.md`. Nothing here is enforced in code yet:
-there is no entitlement system until Phase C of that roadmap.
+What is free and what the two kinds of subscription add. The tiers, sizes and
+prices are in `src/lib/plans.ts`, the words in `src/lib/pricing-copy.ts`, the
+page is `/subscriptions`. Only the storage limit is enforced in code yet:
+the free vacation and photo counts and the personal extras are not.
 
 ## The model
 
-- **What is paid for**: storage. A family (the customer) has a plan with a storage size and
-  a cap on its people; the cap, the sizes and the prices are in
-  `src/lib/plans.ts` and are placeholders until the pricing issue is closed.
-  Whether a paid plan also unlocks the features marked Premium below is
-  undecided; the list is kept as the candidate split and nothing in it is
-  enforced.
-- **Who pays**: anyone in the family, once for the whole family. Nobody pays
-  per person.
-- **Lapsed premium**: the family goes read-only. Nothing is deleted without
-  long notice.
+- **Family subscription**: room for photos, paid once for the whole family.
+  Free is counted in vacations and photos, the paid tiers in storage.
+- **Personal subscription**: extra features for one person, in every family
+  they are in. The rows marked Premium below are the extras; which tier
+  holds which is in `PERSON_PLAN_COPY`.
+- **Existing families** stay on the founder plan for good: no limits, and
+  every extra for the people in them.
+- **Lapsed**: extras switch off and a family above the free size goes
+  read-only. Nothing is deleted without long notice.
+- **Not a backup**: said on `/subscriptions`; sign-up and the terms must say
+  it too.
 
 ## The list
 
@@ -38,13 +40,13 @@ Status: **built** (in the app today), **planned** (designed, not built),
 | Slideshow | 3D projector slideshow | built | no | yes |
 | Push | New photos, new vacation | built | yes | yes |
 | Push | On this day | built | no | yes |
-| Countries | Mark countries and territories | built | yes | yes |
-| Countries | Stats: count, UN members, percent of world, per continent | built | yes | yes |
-| Countries | Countries filled in from your vacations | built | yes | yes |
-| Countries | Share map as image | built | yes | yes |
+| Countries | Mark countries and territories | built | no | yes |
+| Countries | Stats: count, UN members, percent of world, per continent | built | no | yes |
+| Countries | Countries filled in from your vacations | built | no | yes |
+| Countries | Share map as image | built | no | yes |
 | Countries | 3D globe view | built | no | yes |
 | Countries | Several people on one map, a colour per person | built | no | yes |
-| Countries | Wishlist ("want to go") | built | 5 spots | unlimited |
+| Countries | Wishlist ("want to go") | built | no | unlimited |
 | Countries | Year and private note per country | built | no | yes |
 | Countries | Regions, states, cities | parked | no | yes |
 | Photos | Bulk location for selected photos | parked | yes | yes |
@@ -54,14 +56,12 @@ Status: **built** (in the app today), **planned** (designed, not built),
 | App | Installable on the home screen | built | yes | yes |
 | App | Native iPhone app, native photo picker, share sheet | planned | yes | yes |
 
-Patrick confirmed this split. It can change freely until the day something
+Countries became a personal extra as a whole on 2026-12-23. The split can change freely until the day something
 is charged for; nothing here is enforced in code yet.
 
 ## Open decisions
 
 | Question | Notes |
 |---|---|
-| Plan sizes, prices, yearly price, trial | Placeholders in `src/lib/plans.ts`; tracked in the pricing issue. The storage limit itself is enforced in code |
-| Do paid plans unlock features | Undecided: the Premium column above is the candidate list |
-| The current family | On the founder plan (no limit) today; what it gets when sales open is not settled |
-| Countries map without a family space | Could the free countries map work for one person before they add any photos |
+| Plan sizes, prices, trial | Proposals in `src/lib/plans.ts`; tracked in the pricing issue |
+| Personal extras in the iPhone app | Apple's exception for companion apps covers cloud storage, not extra features sold on the web: see the design in `docs/superpowers/specs/2026-12-23-free-app-and-subscriptions-design.md` |

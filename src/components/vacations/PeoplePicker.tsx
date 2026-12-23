@@ -14,7 +14,7 @@ import type { PersonRef } from "@/lib/queries";
 import { groupShareTargets, groupState, toggleFamily } from "@/lib/share-rules";
 import { cn } from "@/lib/utils";
 
-export type PickerFamily = { id: string; name: string; memberIds: readonly string[] };
+export type PickerFamily = { id: string; name: string; memberIds: readonly string[]; selfRun?: boolean };
 
 export type PeoplePickerProps = {
   people: PersonRef[];
@@ -32,6 +32,8 @@ export type PeoplePickerProps = {
 
 export const VISIBILITY_NOTE =
   "Only the people you tag here, anyone it is shared with, you, and the admins can see this vacation.";
+// In a family that runs itself nobody else can: not its admins, not a super admin.
+const SELF_RUN_NOTE = "Only the people you tag here, anyone it is shared with, and you can see this vacation.";
 export const PICK_FAMILY_HINT = "Pick the family that was on this vacation";
 // A vacation always keeps at least one person: the forms disable saving
 // while nobody is ticked, and this line says why.
@@ -83,11 +85,12 @@ export function PeoplePicker({
   alsoOnIds = [],
   promptForFamily = false,
 }: PeoplePickerProps) {
+  const note = families && families.length > 0 && families.every((f) => f.selfRun) ? SELF_RUN_NOTE : VISIBILITY_NOTE;
   if (people.length === 0) {
     return (
       <div className="flex flex-col gap-3">
         <p className="text-sm text-muted-foreground">No people to tag yet.</p>
-        <p className="text-xs text-muted-foreground">{VISIBILITY_NOTE}</p>
+        <p className="text-xs text-muted-foreground">{note}</p>
       </div>
     );
   }
@@ -108,7 +111,7 @@ export function PeoplePicker({
           ))}
         </ul>
         <PickSomeone value={value} />
-        <p className="text-xs text-muted-foreground">{VISIBILITY_NOTE}</p>
+        <p className="text-xs text-muted-foreground">{note}</p>
       </div>
     );
   }
@@ -202,7 +205,7 @@ export function PeoplePicker({
       )}
 
       <PickSomeone value={value} />
-      <p className="text-xs text-muted-foreground">{VISIBILITY_NOTE}</p>
+      <p className="text-xs text-muted-foreground">{note}</p>
     </div>
   );
 }

@@ -17,7 +17,7 @@ export const CORS = {
   rules: [
     {
       allowed: {
-        origins: ["https://memories.patrickrobel.dk", "http://localhost:3000"],
+        origins: ["https://vacationtimeline.com", "http://localhost:3000"],
         methods: ["PUT"],
         headers: ["Content-Type"],
       },
@@ -88,7 +88,7 @@ async function main() {
   fs.writeFileSync(corsFile, JSON.stringify(CORS), { encoding: "utf8" });
   try {
     wrangler(`r2 bucket cors set ${BUCKET} --file "${corsFile}" --force`);
-    console.log("CORS set: PUT from memories.patrickrobel.dk and localhost:3000.");
+    console.log("CORS set: PUT from vacationtimeline.com and localhost:3000.");
   } catch (e) {
     console.error(`CORS set failed:\n${e.stdout ?? ""}${e.stderr ?? ""}`);
     process.exit(1);

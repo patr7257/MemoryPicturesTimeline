@@ -2,7 +2,9 @@
 
 ## Scope
 
-Launching Memories as a paid iPhone app: Patrick's company with a CVR number,
+Launching Vacation Timeline (formerly Memories) as an iPhone app, free first:
+`docs/superpowers/specs/2026-12-23-free-app-and-subscriptions-design.md` replaces
+the company-first order below. Then: Patrick's company with a CVR number,
 the business setup at Apple, and the product changes a public paid app needs.
 Long view with status markers: `docs/ios-roadmap.md` (Phases B, C and D).
 Facts a session needs: `CLAUDE.md`.
@@ -49,7 +51,11 @@ Facts a session needs: `CLAUDE.md`.
    reference, Web Push kept for browsers. `push_subscriptions` needs a platform
    and token shape; the prune logic in `src/lib/push/send.ts` is the seam.
    Brainstorm first.
-8. Smaller leftovers: harden `src/components/auth/AppLinkListener.tsx` (a
+8. Before April 2027: Apple then accepts only builds made with Xcode 27 and the
+   iOS 27 SDK (its mail ITMS-90725). `.github/workflows/ios.yml` picks the
+   newest Xcode 26 and checks for the iOS 26 SDK: change both, and check that
+   the runner image has Xcode 27. EndoMonday's workflow uses the same pattern.
+9. Smaller leftovers: harden `src/components/auth/AppLinkListener.tsx` (a
    module-level in-flight set, read the handled list again just before
    recording); a test for the `updateTrip` home family wiring; keyboard focus
    is lost after the Cast "No TV found" dialog closes; the TV page has no

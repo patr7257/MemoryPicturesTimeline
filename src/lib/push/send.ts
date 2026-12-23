@@ -81,7 +81,7 @@ export async function sendTestPush(userId: string): Promise<number> {
     .from(pushSubscriptions)
     .where(eq(pushSubscriptions.userId, userId));
   return deliver(subs, {
-    title: "Memories",
+    title: "Vacation Timeline",
     body: "Notifications work on this device.",
     tag: "push-test",
     url: "/",

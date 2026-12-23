@@ -17,6 +17,8 @@ import { CANNOT_MOVE_HOME, canMoveHomeFamily, decideHomeFamily } from "@/lib/hom
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
+import { photosFit, PHOTOS_FULL, vacationFits, VACATIONS_FULL } from "@/lib/quota";
+import { photosIn, planOfFamily, vacationsIn } from "@/lib/usage-queries";
 import { keysSafeToDelete } from "@/lib/trip-delete";
 import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
 
@@ -78,7 +80,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     return fail("Start date is required");
   }
 
-  let id: string;
+  let id: string | null;
   let personIds: string[];
   try {
     const home = await homeFamilyFor(viewer, input.familyId);
@@ -93,6 +95,13 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     personIds = tags.next;
 
     id = await getDb().transaction(async (tx) => {
+      // Locked, so two vacations made at once cannot both take the last place.
+      const [family] = await tx
+        .select({ plan: families.plan })
+        .from(families)
+        .where(eq(families.id, home.familyId))
+        .for("update");
+      if (!vacationFits(family?.plan ?? "free", await vacationsIn(home.familyId, tx))) return null;
       const [row] = await tx
         .insert(trips)
         .values({
@@ -118,15 +127,17 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     return fail(GENERIC);
   }
 
-  if (personIds.length > 0) scheduleVisitedSync(id);
+  if (id === null) return fail(VACATIONS_FULL);
+  const tripId = id;
+  if (personIds.length > 0) scheduleVisitedSync(tripId);
 
   // Push after the response; a failing push must never fail the create.
   after(async () => {
     try {
       await broadcastPush(
         "trip_created",
-        tripCreatedPayload({ tripId: id, tripTitle: title }),
-        { excludeUserId: viewer.userId, onlyUserIds: await tripAudienceUserIds(id) },
+        tripCreatedPayload({ tripId, tripTitle: title }),
+        { excludeUserId: viewer.userId, onlyUserIds: await tripAudienceUserIds(tripId) },
       );
     } catch (err) {
       console.error("[push] trip_created failed", err instanceof Error ? err.message : err);
@@ -134,7 +145,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
   });
 
   revalidatePath("/", "layout");
-  return { ok: true, id };
+  return { ok: true, id: tripId };
 }
 
 export type UpdateTripInput = {
@@ -162,6 +173,9 @@ export async function updateTrip(input: UpdateTripInput): Promise<void> {
     }
     const home = await homeFamilyFor(viewer, input.familyId);
     if (!home.ok) throw new AccessError(home.error);
+    const plan = await planOfFamily(home.familyId);
+    if (!vacationFits(plan, await vacationsIn(home.familyId))) throw new AccessError(VACATIONS_FULL);
+    if (!photosFit(plan, await photosIn(current.id), 0)) throw new AccessError(PHOTOS_FULL);
     patch.familyId = home.familyId;
   }
   if (input.title !== undefined) {

@@ -22,7 +22,7 @@ self.addEventListener("push", (event) => {
     payload = { title: event.data.text() };
   }
   event.waitUntil(
-    self.registration.showNotification(payload.title || "Memories", {
+    self.registration.showNotification(payload.title || "Vacation Timeline", {
       body: payload.body,
       tag: payload.tag,
       renotify: Boolean(payload.tag),

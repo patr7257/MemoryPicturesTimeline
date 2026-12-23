@@ -4,8 +4,8 @@
 <dict>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>webcredentials:memories.patrickrobel.dk</string>
-		<string>applinks:memories.patrickrobel.dk</string>
+		<string>webcredentials:vacationtimeline.com</string>
+		<string>applinks:vacationtimeline.com</string>
 	</array>
 </dict>
 </plist>

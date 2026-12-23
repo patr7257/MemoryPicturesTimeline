@@ -2,6 +2,10 @@
 // action and API route decides through these so the rules live in one place.
 //
 // The rules (Patrick's decision):
+// - Families that run themselves (public sign-up, `selfRun`): a super admin has
+//   no more rights there than anyone else. Their people, vacations, photos and
+//   notes exist for a super admin only through a family they share, a tag or a
+//   share. Everything below about super admins is about the other families.
 // - Families: a person belongs to zero or more families. A viewer sees a
 //   person when they are a super admin, it is their own person, or the two
 //   share at least one family. A person in no family sees only themselves; a
@@ -76,13 +80,13 @@ export function loginAllowed(email: string, invitedEmails: string[], env: Env): 
 
 export const isSuperAdmin = (v: Viewer): boolean => v.role === "super_admin";
 
-export type PersonFacts = { id: string; familyIds: readonly string[] };
+export type PersonFacts = { id: string; familyIds: readonly string[]; selfRun?: boolean };
 
 const sharesFamily = (a: readonly string[], b: readonly string[]): boolean => a.some((id) => b.includes(id));
 
 // Super admin, the viewer's own person, or a person sharing a family.
 export function canSeePerson(v: Viewer, p: PersonFacts): boolean {
-  if (isSuperAdmin(v)) return true;
+  if (isSuperAdmin(v) && !p.selfRun) return true;
   if (v.personId === null) return false;
   return v.personId === p.id || sharesFamily(v.familyIds, p.familyIds);
 }
@@ -91,6 +95,8 @@ export type TripAccessFacts = {
   createdBy: string | null;
   personIds: readonly string[];
   sharedPersonIds: readonly string[];
+  // The home family runs itself.
+  selfRun?: boolean;
 };
 
 // Ids arrive from URLs and forms. One that is not a uuid can match no row,
@@ -99,7 +105,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (id: unknown): id is string => typeof id === "string" && UUID.test(id);
 
 export function canSeeTrip(v: Viewer, trip: TripAccessFacts): boolean {
-  if (isSuperAdmin(v)) return true;
+  if (isSuperAdmin(v) && !trip.selfRun) return true;
   if (trip.createdBy !== null && trip.createdBy === v.userId) return true;
   if (v.personId === null) return false;
   return trip.personIds.includes(v.personId) || trip.sharedPersonIds.includes(v.personId);
@@ -114,7 +120,7 @@ export function canShareTrip(v: Viewer, trip: { createdBy: string | null; person
 
 // Share targets: people in the sharer's own families (a super admin: anyone).
 export function canShareWith(v: Viewer, target: PersonFacts): boolean {
-  return isSuperAdmin(v) || sharesFamily(v.familyIds, target.familyIds);
+  return (isSuperAdmin(v) && !target.selfRun) || sharesFamily(v.familyIds, target.familyIds);
 }
 
 export type ShareChangePlan = { ok: true; add: string[]; remove: string[] } | { ok: false; refused: string[] };
@@ -162,13 +168,14 @@ export function refusedTags(
 }
 
 export type PeopleScope =
-  | { kind: "all" }
+  // Everyone except people of families that run themselves, plus the viewer's own families.
+  | { kind: "managed"; familyIds: readonly string[] }
   | { kind: "none" }
   | { kind: "families"; selfId: string; familyIds: readonly string[] };
 
 // Which people a viewer's lists may contain; the SQL is built from this.
 export function peopleScope(v: Viewer): PeopleScope {
-  if (isSuperAdmin(v)) return { kind: "all" };
+  if (isSuperAdmin(v)) return { kind: "managed", familyIds: v.familyIds };
   if (v.personId === null) return { kind: "none" };
   return { kind: "families", selfId: v.personId, familyIds: v.familyIds };
 }
@@ -177,23 +184,32 @@ export function peopleScope(v: Viewer): PeopleScope {
 // shared with.
 export function visibleTripIdsFrom(
   v: Viewer,
-  facts: { created: readonly string[]; tagged: readonly string[]; shared: readonly string[] },
+  facts: {
+    created: readonly string[];
+    tagged: readonly string[];
+    shared: readonly string[];
+    // Super admin only: the vacations outside families that run themselves,
+    // or "all" when no such family has one.
+    managed?: "all" | readonly string[];
+  },
 ): "all" | Set<string> {
-  if (isSuperAdmin(v)) return "all";
-  return new Set([...facts.created, ...facts.tagged, ...facts.shared]);
+  const own = [...facts.created, ...facts.tagged, ...facts.shared];
+  if (!isSuperAdmin(v)) return new Set(own);
+  // Without the fact, show less, never more.
+  return facts.managed === "all" ? "all" : new Set([...own, ...(facts.managed ?? [])]);
 }
 
 // Emails of everyone who sees a vacation, apart from its creator: env super
 // admins, super_admin rows, and members whose person is tagged or shared.
 export function audienceEmails(input: {
-  trip: { personIds: readonly string[]; sharedPersonIds: readonly string[] };
+  trip: { personIds: readonly string[]; sharedPersonIds: readonly string[]; selfRun?: boolean };
   members: readonly { email: string; role: string; personId: string }[];
   env: Record<string, string | undefined>;
 }): Set<string> {
-  const emails = new Set<string>(superAdminEmails(input.env));
+  const emails = new Set<string>(input.trip.selfRun ? [] : superAdminEmails(input.env));
   for (const m of input.members) {
     if (
-      m.role === "super_admin" ||
+      (m.role === "super_admin" && !input.trip.selfRun) ||
       input.trip.personIds.includes(m.personId) ||
       input.trip.sharedPersonIds.includes(m.personId)
     ) {
@@ -214,8 +230,11 @@ export function canManagePhoto(v: Viewer, photo: { uploaderId: string }): boolea
 }
 
 // A photo in Unsorted (no vacation yet) exists only for whoever may manage it.
-export const canSeeUnsortedPhoto = (v: Viewer, photo: { uploaderId: string }): boolean =>
-  canManagePhoto(v, photo);
+// uploaderSelfRun: the uploader belongs to a family that runs itself.
+export const canSeeUnsortedPhoto = (
+  v: Viewer,
+  photo: { uploaderId: string; uploaderSelfRun?: boolean },
+): boolean => photo.uploaderId === v.userId || (isSuperAdmin(v) && !photo.uploaderSelfRun);
 
 export function canDeleteComment(v: Viewer, comment: { authorId: string }): boolean {
   return isSuperAdmin(v) || comment.authorId === v.userId;
