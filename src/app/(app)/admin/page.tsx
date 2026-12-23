@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { HomeFamilySelect } from "@/components/admin/HomeFamilySelect";
@@ -22,6 +23,8 @@ function cost(bytes: number): string {
   const dkk = monthlyStorageCostDkk(bytes, USD_TO_DKK);
   return dkk < 1 ? "less than 1 kr a month in R2" : `about ${n(Math.round(dkk))} kr a month in R2`;
 }
+
+export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminPage() {
   const viewer = await getViewer();

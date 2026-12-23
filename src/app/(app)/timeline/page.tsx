@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Camera } from "lucide-react";
 
@@ -15,6 +16,8 @@ import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { TimelineHeader } from "@/components/timeline/TimelineHeader";
 import { TimelineView } from "@/components/timeline/TimelineView";
 import { Button } from "@/components/ui/button";
+
+export const metadata: Metadata = { title: "Timeline" };
 
 export default async function TimelinePage({
   searchParams,

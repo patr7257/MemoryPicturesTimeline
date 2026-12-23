@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 
 import { SignOutButton } from "@/components/auth/SignOutButton";
@@ -7,6 +8,8 @@ import { getDb } from "@/db";
 import { people } from "@/db/schema";
 import { getViewer } from "@/lib/access";
 import { getViewerFamilies } from "@/lib/family-queries";
+
+export const metadata: Metadata = { title: "Settings" };
 
 export default async function ProfilePage() {
   const viewer = await getViewer();

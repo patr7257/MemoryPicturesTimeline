@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { getViewer } from "@/lib/access";
 import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
 import { getMapPhotos } from "@/lib/queries";
 import { type FilterParams, parseFilterParams, resolveFilter } from "@/lib/person-filter";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { PhotosMap } from "@/components/map/PhotosMap";
+
+export const metadata: Metadata = { title: "Map" };
 
 export default async function MapPage({
   searchParams,

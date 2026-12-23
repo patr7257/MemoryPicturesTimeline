@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { TripOverview } from "@/components/trip/TripOverview";
 import { getTripOverviewData } from "@/lib/photo-queries";
+
+export const metadata: Metadata = { title: "Vacation" };
 
 export default async function TripPage({
   params,

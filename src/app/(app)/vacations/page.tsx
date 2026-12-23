@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { getViewer } from "@/lib/access";
@@ -7,6 +8,8 @@ import { type FilterParams, parseFilterParams, resolveFilter } from "@/lib/perso
 import { getTimelineData } from "@/lib/queries";
 import type { VacationListItem } from "@/lib/vacations-view";
 import { VacationsOverview } from "@/components/vacations/VacationsOverview";
+
+export const metadata: Metadata = { title: "Vacations" };
 
 export default async function VacationsPage({
   searchParams,

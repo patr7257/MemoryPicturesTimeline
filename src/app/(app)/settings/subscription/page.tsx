@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { inArray } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -12,6 +13,8 @@ import { loadFamilyStorage } from "@/lib/family-storage-queries";
 import { familyStorageViews } from "@/lib/family-storage";
 import { vacationCountLines } from "@/lib/own-family-queries";
 import { planOf } from "@/lib/plans";
+
+export const metadata: Metadata = { title: "Subscription" };
 
 export default async function SubscriptionPage() {
   const viewer = await getViewer();

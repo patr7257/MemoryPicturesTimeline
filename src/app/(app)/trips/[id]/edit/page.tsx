@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
 
@@ -10,6 +11,8 @@ import { getViewerFamilies } from "@/lib/family-queries";
 import { homeFamilyLabel } from "@/lib/home-family";
 import { getTripPageData } from "@/lib/photo-queries";
 import { getTagTargets, getTripSharing } from "@/lib/share-queries";
+
+export const metadata: Metadata = { title: "Edit vacation" };
 
 export default async function EditTripPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

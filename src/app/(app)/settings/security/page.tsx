@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { PasskeyManager } from "@/components/auth/PasskeyManager";
 import { SettingsPage } from "@/components/settings/parts";
 import { getViewer } from "@/lib/access";
+
+export const metadata: Metadata = { title: "Sign-in" };
 
 export default async function SecurityPage() {
   const viewer = await getViewer();

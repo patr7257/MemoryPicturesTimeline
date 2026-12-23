@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getViewer } from "@/lib/access";
@@ -6,6 +7,8 @@ import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
 import { getVisibleTripOptions } from "@/lib/queries";
 import { countUnsorted } from "@/lib/unsorted-queries";
 import { UploadForm } from "@/components/upload/UploadForm";
+
+export const metadata: Metadata = { title: "Add photos" };
 
 export default async function UploadPage() {
   const viewer = await getViewer();

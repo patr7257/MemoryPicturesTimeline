@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CountriesView, type CountriesViewProps } from "@/components/countries/CountriesView";
@@ -10,6 +11,8 @@ import { resolvePersonColors } from "@/lib/person-colors";
 import { parseFilterParams, resolveFilter, type FilterParams } from "@/lib/person-filter";
 
 const PICK_SOMEONE = "Pick a person or a family to see their map.";
+
+export const metadata: Metadata = { title: "Countries" };
 
 export default async function CountriesPage({ searchParams }: { searchParams: Promise<FilterParams> }) {
   const viewer = await getViewer();

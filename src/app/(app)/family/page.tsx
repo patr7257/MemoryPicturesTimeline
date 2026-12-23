@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { FamilyAdmin } from "@/components/family/FamilyAdmin";
 import { FamilyView } from "@/components/family/FamilyView";
 import { getViewer } from "@/lib/access";
@@ -9,6 +10,8 @@ import { getOwnFamilies, vacationCountLines } from "@/lib/own-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
 import { familyStorageViews } from "@/lib/family-storage";
 import { loadFamilyStorage } from "@/lib/family-storage-queries";
+
+export const metadata: Metadata = { title: "Family" };
 
 // /family?invite=<personId>#people opens the invite form for that person.
 export default async function FamilyPage({
