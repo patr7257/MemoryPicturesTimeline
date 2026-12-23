@@ -61,7 +61,7 @@ export default async function AppLinkPage({
     <main className="flex min-h-dvh items-center justify-center p-6">
       <Card className="w-full max-w-sm -rotate-1 shadow-lg">
         <CardHeader className="text-center">
-          <CardTitle className="font-hand text-4xl">Family Memories</CardTitle>
+          <CardTitle className="font-hand text-4xl">Vacation Timeline</CardTitle>
           <CardDescription>
             {target ? "Your sign-in link is ready." : "This sign-in link is not valid any more."}
           </CardDescription>

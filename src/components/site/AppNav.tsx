@@ -68,12 +68,12 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
   return (
     <MotionConfig reducedMotion="user">
       <header className="sticky top-0 z-40 border-b border-border bg-background/90 pt-[env(safe-area-inset-top)] backdrop-blur supports-backdrop-filter:bg-background/75">
-        <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3">
+        <div className="mx-auto flex h-14 max-w-5xl items-center xl:max-w-6xl gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3">
           <Link
             href="/timeline"
-            className="shrink-0 font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-4xl"
+            className="shrink-0 font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
           >
-            Family Memories
+            Vacation Timeline
           </Link>
 
           <nav aria-label="Main" className="ml-auto hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1">

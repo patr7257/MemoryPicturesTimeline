@@ -64,7 +64,7 @@ export function useCastView(view: CastView | null) {
 }
 
 export const PROBLEMS: Record<NonNullable<CastSnapshot["problem"]>, string> = {
-  pass: "Could not reach Memories to start casting. Trying again.",
+  pass: "Could not reach Vacation Timeline to start casting. Trying again.",
   not_found: "The TV could not open that. It may no longer be shared with you.",
   load_failed: "The TV could not load that. Check its internet connection.",
   send: "The TV did not get that. Try again.",

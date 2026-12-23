@@ -1,6 +1,9 @@
 # CLAUDE.md
 
-Family photo memory timeline at `https://memories.patrickrobel.dk`. Private:
+Vacation Timeline: family photo timeline at `https://memories.patrickrobel.dk`,
+moving to `https://vacationtimeline.com`. The app is called "Vacation Timeline"
+and "Vacations" under a phone's icon; "memories" lives on only in internal
+identifiers (bundle id, Cast plugin and namespace, bucket, storage keys). Private:
 family-only login, photos never publicly reachable.
 
 iOS app plan (Capacitor, TestFlight, then paid App Store with multi-family
@@ -185,7 +188,7 @@ multi-tenancy work.
 - **typedRoutes**: after adding a route, run `pnpm build` (or dev) once to
   regenerate route types, else `pnpm check-types` fails on Link hrefs.
 - **Installable PWA**: one static manifest `public/manifest.webmanifest`
-  (scope `/`, short_name "Memories") linked via `metadata.manifest` in
+  (scope `/`, short_name "Vacations") linked via `metadata.manifest` in
   `src/app/layout.tsx`, plus `appleWebApp` metadata and `src/app/apple-icon.png`.
   Icons regenerate from `src/app/icon.svg` via `node scripts/gen-app-icons.mjs`
   (sharp; also writes the monochrome `public/icons/badge-96.png`).
@@ -258,7 +261,8 @@ multi-tenancy work.
   people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
   into copy. `families.plan` holds a plan id; the existing families are on
   `founder` (no limit). `PLANS_VERIFIED` stays false until the pricing
-  issue is closed by hand: while false `/pricing` is a 404 for everyone
+  issue is closed by hand: while false `/subscriptions` (family and personal
+  plans; payment does not exist yet) is a 404 for everyone
   but a super admin. `photos.bytes` is the stored size (original plus both
   resized copies, set at finalize; `pnpm backfill:photo-bytes` fills old
   rows, dry run unless `BACKFILL_PHOTO_BYTES_APPLY=1`). A family's usage is

@@ -52,7 +52,7 @@ export default async function TimelinePage({
   return (
     <FlightProvider>
       <main>
-        <TimelineHeader subtitle="Your family's memories, year by year." />
+        <TimelineHeader subtitle="Your family's vacations, year by year." />
 
         <PeopleFilter
           pathname="/timeline"

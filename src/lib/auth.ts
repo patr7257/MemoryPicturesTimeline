@@ -46,7 +46,7 @@ export const auth = betterAuth({
     }),
     passkey({
       rpID: process.env.PASSKEY_RP_ID ?? "localhost",
-      rpName: "Family Memories",
+      rpName: "Vacation Timeline",
       origin: process.env.PASSKEY_ORIGIN ?? "http://localhost:3000",
     }),
   ],

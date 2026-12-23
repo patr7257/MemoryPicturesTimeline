@@ -15,7 +15,7 @@
 // generically without leaking whether the mail actually went out.
 
 const DEFAULT_BASE_URL = "https://api.zeptomail.eu/v1.1";
-const FROM_NAME = "Family Memories";
+const FROM_NAME = "Vacation Timeline";
 
 function escapeHtml(value: string): string {
   return value
@@ -34,17 +34,17 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<boole
   }
   const baseUrl = process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL;
 
-  const text = `Open this link to sign in to Family Memories:\n\n${url}\n\nIt expires in 10 minutes. If you did not request this, you can ignore this email.`;
+  const text = `Open this link to sign in to Vacation Timeline:\n\n${url}\n\nIt expires in 10 minutes. If you did not request this, you can ignore this email.`;
   const safeUrl = escapeHtml(url);
   const html = `<!doctype html><html><body style="margin:0;background:#f5efe3;padding:32px 0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
     <table role="presentation" width="440" cellpadding="0" cellspacing="0" style="max-width:440px;background:#fffdf8;border:1px solid #e7dcc8;border-radius:12px;overflow:hidden;">
       <tr><td style="padding:28px 32px;">
-        <p style="margin:0 0 4px;color:#b3562e;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Family Memories</p>
+        <p style="margin:0 0 4px;color:#b3562e;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Vacation Timeline</p>
         <h1 style="margin:0 0 16px;color:#4a3b2c;font-size:20px;font-weight:600;">Your sign-in link</h1>
         <p style="margin:0 0 20px;color:#6b5b46;font-size:14px;line-height:1.6;">Click the button below to sign in. No password needed.</p>
         <div style="margin:0 0 20px;text-align:center;">
-          <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open Memories</a>
+          <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open Vacation Timeline</a>
         </div>
         <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">The link expires in 10 minutes. If you did not request this, you can ignore this email.</p>
       </td></tr>
@@ -62,7 +62,7 @@ export async function sendMagicLinkEmail(to: string, url: string): Promise<boole
       body: JSON.stringify({
         from: { address: from, name: FROM_NAME },
         to: [{ email_address: { address: to } }],
-        subject: "Your Family Memories sign-in link",
+        subject: "Your Vacation Timeline sign-in link",
         htmlbody: html,
         textbody: text,
       }),
@@ -95,7 +95,7 @@ export async function sendInviteEmail(
   }
   const baseUrl = process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL;
 
-  const text = `${inviterName} invited you to Family Memories.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey on the Account page so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
+  const text = `${inviterName} invited you to Vacation Timeline.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey on the Account page so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
   const safeUrl = escapeHtml(loginUrl);
   const safeTo = escapeHtml(to);
   const safeName = escapeHtml(inviterName);
@@ -103,9 +103,9 @@ export async function sendInviteEmail(
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center">
     <table role="presentation" width="440" cellpadding="0" cellspacing="0" style="max-width:440px;background:#fffdf8;border:1px solid #e7dcc8;border-radius:12px;overflow:hidden;">
       <tr><td style="padding:28px 32px;">
-        <p style="margin:0 0 4px;color:#b3562e;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Family Memories</p>
+        <p style="margin:0 0 4px;color:#b3562e;font-size:12px;letter-spacing:1px;text-transform:uppercase;">Vacation Timeline</p>
         <h1 style="margin:0 0 16px;color:#4a3b2c;font-size:20px;font-weight:600;">You are invited</h1>
-        <p style="margin:0 0 16px;color:#6b5b46;font-size:14px;line-height:1.6;">${safeName} invited you to Family Memories, our private family photo timeline.</p>
+        <p style="margin:0 0 16px;color:#6b5b46;font-size:14px;line-height:1.6;">${safeName} invited you to Vacation Timeline, our private family photo timeline.</p>
         <p style="margin:0 0 20px;color:#6b5b46;font-size:14px;line-height:1.6;">Open the login page and enter this exact email address to get a sign-in link: <strong>${safeTo}</strong></p>
         <div style="margin:0 0 20px;text-align:center;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open the login page</a>
@@ -126,7 +126,7 @@ export async function sendInviteEmail(
       body: JSON.stringify({
         from: { address: from, name: FROM_NAME },
         to: [{ email_address: { address: to } }],
-        subject: `${inviterName} invited you to Family Memories`,
+        subject: `${inviterName} invited you to Vacation Timeline`,
         htmlbody: html,
         textbody: text,
       }),

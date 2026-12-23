@@ -13,7 +13,7 @@ vi.mock("@/components/auth/AppLinkListener", () => ({ AppLinkListener: () => nul
 vi.mock("./globals.css", () => ({}));
 
 const dir = __dirname;
-const ALT = "Family Memories: our family photo timeline";
+const ALT = "Vacation Timeline: our family photo timeline";
 
 function pngSize(file: string) {
   const b = readFileSync(join(dir, file));

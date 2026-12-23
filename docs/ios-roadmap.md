@@ -1,6 +1,10 @@
 # iOS roadmap: from family web app to paid App Store app
 
-Goal: Memories as a paid iPhone app where each family pays a subscription that
+The free app now comes first and subscriptions are sold on the web with Stripe:
+`docs/superpowers/specs/2026-12-23-free-app-and-subscriptions-design.md` wins
+wherever this file says In-App Purchase, RevenueCat or company first.
+
+Goal: Vacation Timeline (formerly Memories) as a paid iPhone app where each family pays a subscription that
 covers its own photo storage. Built the EndoMonday way: Capacitor shell, every
 build on GitHub Actions, no Mac, fastlane match signing.
 
@@ -26,7 +30,7 @@ check it live before relying on it).
 | Sign-in | Passkeys (Face ID) and email magic link only. No Google, so Sign in with Apple is not required (guideline 4.8) |
 | Payments | In-app auto-renewable subscription (In-App Purchase), via RevenueCat |
 | Seller | Enkeltmandsvirksomhed (CVR) on the existing Individual Apple Developer account, same account as EndoMonday |
-| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Memories"; App Store name chosen at the app record, must be unique worldwide |
+| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Vacations"; App Store name "Family Vacation Timeline" proposed, must be unique worldwide |
 
 ## Open decisions
 
@@ -111,7 +115,7 @@ expire after 90 days, so CI uploads a fresh one on a schedule or on demand.
    EndoMonday is declared non-trader and must switch before charging.
 7. Legal pages: privacy policy, terms, support. Template:
    EndoMonday:`apps/web/src/copy/legal.ts`. Plus a data processing agreement
-   for customers (families are controllers of their photos; Memories is likely
+   for customers (families are controllers of their photos; Vacation Timeline is likely
    a processor: accountant or lawyer to confirm).
 8. Vendor DPAs: Cloudflare (`https://www.cloudflare.com/cloudflare-customer-dpa/`)
    and Neon (`https://neon.tech/pdf/DPA.pdf`). Check that the R2 bucket was

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   GB,
   MAX_FAMILY_PEOPLE,
+  PERSON_PLANS,
   PLANS,
   PLANS_FOR_SALE,
   R2_USD_PER_GB_MONTH,
@@ -13,18 +14,37 @@ import {
 } from "./plans";
 
 describe("PLANS", () => {
-  it("free is 2 GB", () => {
+  it("free is 10 vacations with 5 photos each, and never above 2 GB", () => {
+    expect(PLANS.free.maxVacations).toBe(10);
+    expect(PLANS.free.maxPhotosPerVacation).toBe(5);
     expect(PLANS.free.storageBytes).toBe(2 * GB);
   });
 
-  it("plus is 50 GB and 19 a month", () => {
+  it("plus is 50 GB and 29 a month", () => {
     expect(PLANS.plus.storageBytes).toBe(50 * GB);
-    expect(PLANS.plus.monthlyDkk).toBe(19);
+    expect(PLANS.plus.monthlyDkk).toBe(29);
   });
 
-  it("max is 500 GB and 59 a month", () => {
-    expect(PLANS.max.storageBytes).toBe(500 * GB);
+  it("max is 200 GB and 59 a month", () => {
+    expect(PLANS.max.storageBytes).toBe(200 * GB);
     expect(PLANS.max.monthlyDkk).toBe(59);
+  });
+
+  it("limits a paid plan by storage only", () => {
+    for (const p of [PLANS.plus, PLANS.max, PLANS.founder]) {
+      expect(p.maxVacations).toBeNull();
+      expect(p.maxPhotosPerVacation).toBeNull();
+    }
+  });
+
+  // Prices include 25% moms; the card fee is 1.5% + 1.80 kr and billing 0.7%.
+  it("covers its own storage when completely full, after moms and the card fee", () => {
+    for (const p of [PLANS.plus, PLANS.max]) {
+      const price = p.monthlyDkk ?? 0;
+      const income = price / 1.25 - (price * 0.022 + 1.8);
+      const storage = ((p.storageBytes ?? 0) / GB) * R2_USD_PER_GB_MONTH * USD_TO_DKK;
+      expect(income).toBeGreaterThan(storage);
+    }
   });
 
   it("founder is unlimited and not for sale", () => {
@@ -32,8 +52,16 @@ describe("PLANS", () => {
     expect(PLANS.founder.forSale).toBe(false);
   });
 
-  it("has no yearly prices yet", () => {
-    for (const p of Object.values(PLANS)) expect(p.yearlyDkk).toBeNull();
+  it("sells a year for the price of ten months", () => {
+    for (const p of [PLANS.plus, PLANS.max, ...PERSON_PLANS.filter((x) => x.monthlyDkk > 0)]) {
+      expect(p.yearlyDkk).toBe((p.monthlyDkk ?? 0) * 10);
+    }
+  });
+
+  it("has three tiers of each kind and recommends the middle one", () => {
+    for (const tiers of [PLANS_FOR_SALE, PERSON_PLANS]) {
+      expect(tiers.map((p) => p.recommended)).toEqual([false, true, false]);
+    }
   });
 
   it("lists free, plus, max for sale in that order", () => {

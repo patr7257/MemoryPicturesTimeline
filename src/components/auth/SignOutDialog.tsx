@@ -47,7 +47,7 @@ export function SignOutDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Sign out of Family Memories?</AlertDialogTitle>
+          <AlertDialogTitle>Sign out of Vacation Timeline?</AlertDialogTitle>
           <AlertDialogDescription>
             You can sign back in with a passkey or an email link.
           </AlertDialogDescription>

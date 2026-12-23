@@ -1,8 +1,8 @@
 {
   "id": "/",
   "lang": "en",
-  "name": "Family Memories",
-  "short_name": "Memories",
+  "name": "Vacation Timeline",
+  "short_name": "Vacations",
   "description": "Our family photo timeline: every trip, down memory lane.",
   "start_url": "/",
   "scope": "/",

@@ -1,4 +1,4 @@
-# Family Memories (memories.patrickrobel.dk)
+# Vacation Timeline
 
 Private family photo timeline: scroll down memory lane through every vacation,
 scrapbook style (polaroids, handwritten captions, warm paper tones), with a

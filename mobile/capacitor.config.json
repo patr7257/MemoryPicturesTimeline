@@ -1,6 +1,6 @@
 {
   "appId": "dk.patrickrobel.memories",
-  "appName": "Memories",
+  "appName": "Vacations",
   "webDir": "www",
   "server": {
     "url": "https://memories.patrickrobel.dk",
