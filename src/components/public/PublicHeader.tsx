@@ -33,7 +33,7 @@ export function PublicHeader({
 
   return (
     <header className={cn("mx-auto flex w-full max-w-6xl items-center justify-between gap-3 pt-[max(1rem,env(safe-area-inset-top))]", SIDE_SAFE)}>
-      <Link href="/" className="font-hand text-3xl leading-none whitespace-nowrap sm:text-4xl">
+      <Link href="/" className="inline-flex min-h-11 items-center font-hand text-3xl leading-none whitespace-nowrap sm:text-4xl">
         Vacation Timeline
       </Link>
       <nav aria-label="Main" className="flex items-center gap-1">

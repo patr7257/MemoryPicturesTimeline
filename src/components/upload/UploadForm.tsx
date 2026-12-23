@@ -389,7 +389,7 @@ export function UploadForm({
           type="file"
           accept="image/*"
           multiple
-          className="h-11 py-2 text-base md:h-8 md:py-1 md:text-xs"
+          className="h-11 py-2 text-base md:pointer-fine:h-8 md:pointer-fine:py-1 md:pointer-fine:text-xs"
           onClick={() => setPickerOpen(true)}
           onChange={(e) => onPick(e.target.files)}
         />
