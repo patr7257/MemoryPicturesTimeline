@@ -6,6 +6,7 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { personCountries } from "@/db/schema";
 import { getViewer } from "@/lib/access";
+import { canSeePerson, type Viewer } from "@/lib/access-policy";
 import {
   removeCountryCore,
   setCountryNoteCore,
@@ -22,14 +23,16 @@ import { currentYearIn, YEAR_ZONE, type CountryActionResult, type CountryStatus 
 
 // The Drizzle-backed store the core decides against. viewerId is written as
 // updated_by where the store interface carries no author.
-function dbStore(viewerId: string): CountryStore {
+function dbStore(viewer: Viewer): CountryStore {
+  const viewerId = viewer.userId;
   const db = getDb();
   const match = (personId: string, countryKey: string) =>
     and(eq(personCountries.personId, personId), eq(personCountries.countryKey, countryKey));
   return {
     async findPerson(personId) {
       const person = await getPersonTarget(personId);
-      return person ? { id: person.id, hasLogin: person.hasLogin } : null;
+      // A super admin may edit any map they can see, never one of a family that runs itself.
+      return person && canSeePerson(viewer, person) ? { id: person.id, hasLogin: person.hasLogin } : null;
     },
     async upsertStatus({ personId, countryKey, status, year, keepYear, updatedBy }) {
       const now = new Date();
@@ -123,7 +126,7 @@ export async function setCountryStatus(
   const viewer = await getViewer();
   return afterWrite(
     await setCountryStatusCore(
-      dbStore(viewer.userId),
+      dbStore(viewer),
       viewer,
       { personId, countryKey, status, year },
       currentYearIn(YEAR_ZONE, new Date()),
@@ -139,7 +142,7 @@ export async function setCountryYear(
   const viewer = await getViewer();
   return afterWrite(
     await setCountryYearCore(
-      dbStore(viewer.userId),
+      dbStore(viewer),
       viewer,
       { personId, countryKey, year },
       currentYearIn(YEAR_ZONE, new Date()),
@@ -153,7 +156,7 @@ export async function setCountryNote(
   note: unknown,
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
-  return afterWrite(await setCountryNoteCore(dbStore(viewer.userId), viewer, { personId, countryKey, note }));
+  return afterWrite(await setCountryNoteCore(dbStore(viewer), viewer, { personId, countryKey, note }));
 }
 
 // confirmed: the person saw and accepted that a year or a note goes too.
@@ -164,6 +167,6 @@ export async function removeCountry(
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
   return afterWrite(
-    await removeCountryCore(dbStore(viewer.userId), viewer, { personId, countryKey, confirmed }),
+    await removeCountryCore(dbStore(viewer), viewer, { personId, countryKey, confirmed }),
   );
 }

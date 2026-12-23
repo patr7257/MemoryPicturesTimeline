@@ -110,7 +110,7 @@ describe("priceView", () => {
 });
 
 describe("PLANS_VERIFIED", () => {
-  it("stays false until the pricing issue is closed by hand", () => {
-    expect(PLANS_VERIFIED).toBe(false);
+  it("is true: the tiers and prices are approved", () => {
+    expect(PLANS_VERIFIED).toBe(true);
   });
 });

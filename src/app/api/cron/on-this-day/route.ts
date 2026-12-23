@@ -8,7 +8,7 @@ import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "@/
 import { broadcastPush, pushEnabled } from "@/lib/push/send";
 
 // Daily trigger, called by an external scheduler:
-//   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://memories.patrickrobel.dk/api/cron/on-this-day
+//   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://vacationtimeline.com/api/cron/on-this-day
 // Idempotent per Copenhagen calendar day via push_dispatch_log.
 
 function authorized(req: Request): boolean {

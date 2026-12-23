@@ -9,8 +9,8 @@ import { processOriginal } from "@/lib/images";
 import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
 import { getObjectBuffer, putObject, r2Configured } from "@/lib/r2";
-import { finalizeLimitStep, STORAGE_FULL, uploadAllowed } from "@/lib/quota";
-import { quotaFactsForFamily } from "@/lib/usage-queries";
+import { finalizeLimitStep, photosFit, PHOTOS_FULL, STORAGE_FULL, uploadAllowed } from "@/lib/quota";
+import { photosIn, planOfFamily, quotaFactsForFamily } from "@/lib/usage-queries";
 import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { fillTripLocations } from "@/lib/fill-locations";
 import { reverseGeocode } from "@/lib/geocode";
@@ -55,6 +55,7 @@ export async function POST(req: Request): Promise<Response> {
     return reject(400, "Bad key", context);
   }
 
+  const { photoId, key } = body;
   const db = getDb();
 
   // Uploading needs sight of the trip. Checked before the idempotent lookup so
@@ -121,14 +122,23 @@ export async function POST(req: Request): Promise<Response> {
     ? await reverseGeocode(lat, lng)
     : { city: null, country: null };
 
-  const [row] = await db
+  const plan = await planOfFamily(trip?.familyId ?? null);
+  const saved = await db.transaction(async (tx) => {
+    // Where photos are counted, the vacation is locked: a batch uploads in
+    // parallel, and every request would otherwise see the same free place.
+    if (trip && !photosFit(plan, Number.MAX_SAFE_INTEGER)) {
+      await tx.select({ id: trips.id }).from(trips).where(eq(trips.id, trip.id)).for("update");
+      const [stored] = await tx.select({ id: photos.id }).from(photos).where(eq(photos.r2KeyOriginal, key));
+      if (!stored && !photosFit(plan, await photosIn(trip.id, tx))) return "full" as const;
+    }
+    return tx
     .insert(photos)
     .values({
-      id: body.photoId,
+      id: photoId,
       tripId,
-      r2KeyOriginal: body.key,
-      r2Key400: thumbKey(body.photoId, 400),
-      r2Key1200: thumbKey(body.photoId, 1200),
+      r2KeyOriginal: key,
+      r2Key400: thumbKey(photoId, 400),
+      r2Key1200: thumbKey(photoId, 1200),
       width: processed.width,
       height: processed.height,
       blurhash: processed.blurhash,
@@ -143,6 +153,9 @@ export async function POST(req: Request): Promise<Response> {
     })
     .onConflictDoNothing({ target: photos.r2KeyOriginal })
     .returning();
+  });
+  if (saved === "full") return reject(413, PHOTOS_FULL, context);
+  const [row] = saved;
 
   // Unsorted: nothing to pin, fill or mark until it is moved into a vacation.
   if (!trip) {

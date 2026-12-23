@@ -20,6 +20,18 @@ export function isAppShell(win: ShellWindow | undefined): boolean {
   return win?.Capacitor?.isNativePlatform?.() === true;
 }
 
+// Marks requests from the iPhone app (appendUserAgent in mobile/capacitor.config.json).
+const APP_USER_AGENT = "VacationTimelineApp";
+
+// Whether the login page, not the public front page, should greet this request:
+// the iPhone app (builds from before the mark too) and the site installed on an
+// iPhone home screen. Both lack the "Safari/" every iPhone browser sends. Only a
+// guess about what to show first, never a permission.
+export function isAppUserAgent(ua: string): boolean {
+  if (ua.includes(APP_USER_AGENT)) return true;
+  return /AppleWebKit\//.test(ua) && /Mobile\//.test(ua) && !/Safari\//.test(ua);
+}
+
 // Only a same-site path: one leading "/", no second "/" or backslash, no
 // control characters, spaces or backslashes anywhere (browsers fold those into
 // an authority). Anything else becomes the default landing page.

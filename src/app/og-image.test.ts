@@ -24,7 +24,7 @@ function pngSize(file: string) {
 describe("site-wide link preview", () => {
   it("sets metadataBase to the production domain and a large twitter card", async () => {
     const { metadata } = await import("./layout");
-    expect(String(metadata.metadataBase)).toBe("https://memories.patrickrobel.dk/");
+    expect(String(metadata.metadataBase)).toBe("https://vacationtimeline.com/");
     expect(metadata.twitter).toMatchObject({ card: "summary_large_image" });
   });
 

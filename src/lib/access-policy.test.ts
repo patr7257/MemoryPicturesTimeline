@@ -288,13 +288,13 @@ describe("families, shares and tags", () => {
     expect(refusedTags(bo, { current: ["pZed"], next: ["pZed"], targets })).toEqual([]);
   });
   it("peopleScope", () => {
-    expect(peopleScope(admin)).toEqual({ kind: "all" });
+    expect(peopleScope(admin)).toEqual({ kind: "managed", familyIds: [] });
     expect(peopleScope(noPerson)).toEqual({ kind: "none" });
     expect(peopleScope(lone)).toEqual({ kind: "families", selfId: "pLone", familyIds: [] });
     expect(peopleScope(bo)).toEqual({ kind: "families", selfId: "pBo", familyIds: ["fB"] });
   });
   it("visibleTripIdsFrom: created, tagged and shared, deduplicated", () => {
-    expect(visibleTripIdsFrom(admin, { created: [], tagged: [], shared: [] })).toBe("all");
+    expect(visibleTripIdsFrom(admin, { created: [], tagged: [], shared: [], managed: "all" })).toBe("all");
     expect(visibleTripIdsFrom(bo, { created: ["t1"], tagged: ["t2"], shared: ["t3", "t1"] })).toEqual(
       new Set(["t1", "t2", "t3"]),
     );
@@ -312,5 +312,42 @@ describe("families, shares and tags", () => {
         env: { SUPER_ADMIN_EMAILS: "Root@x.dk" },
       }),
     ).toEqual(new Set(["root@x.dk", "bo@x.dk", "cy@x.dk", "boss@x.dk"]));
+  });
+});
+
+describe("families that run themselves: a super admin is like anyone else", () => {
+  const boss = viewer({ userId: "u-boss", role: "super_admin", personId: "p-boss", familyIds: ["f-own"] });
+  const stranger = { id: "p-x", familyIds: ["f-x"], selfRun: true };
+  const trip = { createdBy: "u-x", personIds: ["p-x"], sharedPersonIds: [], selfRun: true };
+
+  it("hides their people, unless a family is shared", () => {
+    expect(canSeePerson(boss, stranger)).toBe(false);
+    expect(canSeePerson(boss, { ...stranger, selfRun: false })).toBe(true);
+    expect(canSeePerson(boss, { ...stranger, familyIds: ["f-own"] })).toBe(true);
+    expect(canShareWith(boss, stranger)).toBe(false);
+  });
+  it("hides their vacations, unless tagged or shared", () => {
+    expect(canSeeTrip(boss, trip)).toBe(false);
+    expect(canSeeTrip(boss, { ...trip, selfRun: false })).toBe(true);
+    expect(canSeeTrip(boss, { ...trip, personIds: ["p-boss"] })).toBe(true);
+    expect(canSeeTrip(boss, { ...trip, sharedPersonIds: ["p-boss"] })).toBe(true);
+  });
+  it("lists only managed and own vacations, and none of the managed ones when the fact is missing", () => {
+    const own = { created: ["t1"], tagged: [], shared: [] };
+    expect(visibleTripIdsFrom(boss, { ...own, managed: ["t2"] })).toEqual(new Set(["t1", "t2"]));
+    expect(visibleTripIdsFrom(boss, own)).toEqual(new Set(["t1"]));
+  });
+  it("hides their unsorted photos", () => {
+    expect(canSeeUnsortedPhoto(boss, { uploaderId: "u-x", uploaderSelfRun: true })).toBe(false);
+    expect(canSeeUnsortedPhoto(boss, { uploaderId: "u-x" })).toBe(true);
+    expect(canSeeUnsortedPhoto(boss, { uploaderId: "u-boss", uploaderSelfRun: true })).toBe(true);
+  });
+  it("sends super admins no alerts about their vacations", () => {
+    const members = [
+      { email: "x@example.com", role: "member", personId: "p-x" },
+      { email: "boss@example.com", role: "super_admin", personId: "p-boss" },
+    ];
+    const env = { SUPER_ADMIN_EMAILS: "env@example.com" };
+    expect(audienceEmails({ trip, members, env })).toEqual(new Set(["x@example.com"]));
   });
 });

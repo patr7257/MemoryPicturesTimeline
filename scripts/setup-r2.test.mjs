@@ -40,5 +40,5 @@ test("CORS only allows PUT with Content-Type from prod and localhost", () => {
   const [rule] = CORS.rules;
   assert.deepEqual(rule.allowed.methods, ["PUT"]);
   assert.deepEqual(rule.allowed.headers, ["Content-Type"]);
-  assert.deepEqual(rule.allowed.origins, ["https://memories.patrickrobel.dk", "http://localhost:3000"]);
+  assert.deepEqual(rule.allowed.origins, ["https://vacationtimeline.com", "http://localhost:3000"]);
 });

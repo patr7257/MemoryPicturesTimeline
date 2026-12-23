@@ -1,7 +1,7 @@
 name: ios
 
 # Builds the Memories iPhone app on a GitHub macOS runner (there is no Mac). The app is a Capacitor
-# shell whose webview loads https://memories.patrickrobel.dk, so there is no web build step:
+# shell whose webview loads https://vacationtimeline.com, so there is no web build step:
 # `cap sync`, then xcodebuild with Xcode 26 and the iOS 26 SDK. Ported from EndoMonday's ios.yml.
 #
 # One target only: the live site. A pull request build signs through fastlane match
@@ -134,8 +134,8 @@ jobs:
           E=ios/App/App/App.entitlements
           rm -f "$E"
           $PB -c "Add :com.apple.developer.associated-domains array" "$E"
-          $PB -c "Add :com.apple.developer.associated-domains:0 string webcredentials:memories.patrickrobel.dk" "$E"
-          $PB -c "Add :com.apple.developer.associated-domains:1 string applinks:memories.patrickrobel.dk" "$E"
+          $PB -c "Add :com.apple.developer.associated-domains:0 string webcredentials:vacationtimeline.com" "$E"
+          $PB -c "Add :com.apple.developer.associated-domains:1 string applinks:vacationtimeline.com" "$E"
           # Point both build configurations of the App target at it. VERIFY WHEN RUN: this relies on
           # the generated project having exactly two PRODUCT_BUNDLE_IDENTIFIER lines (Debug, Release).
           perl -0pi -e 's/^(\t+)(PRODUCT_BUNDLE_IDENTIFIER = [^;]+;\n)/$1$2$1CODE_SIGN_ENTITLEMENTS = App\/App.entitlements;\n/mg' ios/App/App.xcodeproj/project.pbxproj
@@ -265,9 +265,9 @@ jobs:
           [ "$ID" = "dk.patrickrobel.memories" ] || { echo "FAILED: bundle id $ID"; exit 1; }
           case "$SDK" in iphoneos26*) ;; *) echo "FAILED: SDK $SDK, expected iphoneos26"; exit 1 ;; esac
           codesign -d --entitlements :- "$APP" 2>/dev/null > "$RUNNER_TEMP/entitlements.plist"
-          grep -q "webcredentials:memories.patrickrobel.dk" "$RUNNER_TEMP/entitlements.plist" \
+          grep -q "webcredentials:vacationtimeline.com" "$RUNNER_TEMP/entitlements.plist" \
             || { echo "FAILED: the signed app has no webcredentials associated domain"; exit 1; }
-          grep -q "applinks:memories.patrickrobel.dk" "$RUNNER_TEMP/entitlements.plist" \
+          grep -q "applinks:vacationtimeline.com" "$RUNNER_TEMP/entitlements.plist" \
             || { echo "FAILED: the signed app has no applinks associated domain"; exit 1; }
           echo "Associated domains entitlement: present"
 

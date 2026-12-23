@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { GB } from "./plans";
-import { finalizeLimitStep, isFull, isOverLimit, STORAGE_FULL, uploadAllowed } from "./quota";
+import {
+  finalizeLimitStep,
+  isFull,
+  isOverLimit,
+  photosFit,
+  PHOTOS_FULL,
+  STORAGE_FULL,
+  UNSORTED_FULL,
+  unsortedFits,
+  uploadAllowed,
+  vacationFits,
+  VACATIONS_FULL,
+} from "./quota";
 
 describe("uploadAllowed", () => {
   it("allows when there are no facts (unplaced vacation or sort later)", () => {
@@ -58,5 +70,33 @@ describe("STORAGE_FULL", () => {
   it("has no em or en dash", () => {
     expect(STORAGE_FULL).not.toContain(String.fromCharCode(8211));
     expect(STORAGE_FULL).not.toContain(String.fromCharCode(8212));
+  });
+});
+
+describe("the counted limits of the free plan", () => {
+  it("takes the 10th vacation and refuses the 11th", () => {
+    expect(vacationFits("free", 9)).toBe(true);
+    expect(vacationFits("free", 10)).toBe(false);
+    expect(vacationFits("founder", 9999)).toBe(true);
+    expect(vacationFits("plus", 9999)).toBe(true);
+  });
+  it("takes the 5th photo and refuses the 6th, also several at once", () => {
+    expect(photosFit("free", 4)).toBe(true);
+    expect(photosFit("free", 5)).toBe(false);
+    expect(photosFit("free", 2, 3)).toBe(true);
+    expect(photosFit("free", 2, 4)).toBe(false);
+    expect(photosFit("founder", 9999, 500)).toBe(true);
+  });
+  it("caps waiting photos only for someone in nothing but free families", () => {
+    expect(unsortedFits(["free"], 49)).toBe(true);
+    expect(unsortedFits(["free"], 50)).toBe(false);
+    expect(unsortedFits(["free", "founder"], 5000)).toBe(true);
+    expect(unsortedFits([], 5000)).toBe(true);
+  });
+  // These texts show in the iPhone app too (App Store guideline 3.1.3(f)).
+  it("never points to a purchase", () => {
+    for (const t of [STORAGE_FULL, VACATIONS_FULL, PHOTOS_FULL, UNSORTED_FULL]) {
+      expect(t.toLowerCase()).not.toMatch(/upgrade|bigger|buy|subscri|price|\bkr\b/);
+    }
   });
 });

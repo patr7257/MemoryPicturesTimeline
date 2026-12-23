@@ -48,7 +48,7 @@ export function PlanShelves({
   family: FamilyCard[];
   person: PersonCard[];
   text: ShelfText;
-  freeHref: "/login" | "/timeline";
+  freeHref: "/signup" | "/timeline";
 }) {
   const [billing, setBilling] = useState<Billing>("monthly");
 
@@ -165,7 +165,7 @@ function Price({ view }: { view: PriceView }) {
   );
 }
 
-function Action({ plan, text, freeHref }: { plan: Card; text: ShelfText; freeHref: "/login" | "/timeline" }) {
+function Action({ plan, text, freeHref }: { plan: Card; text: ShelfText; freeHref: "/signup" | "/timeline" }) {
   const base = "mt-3 flex h-12 w-full items-center justify-center rounded-lg px-4 font-bold";
   if (plan.free) {
     return (

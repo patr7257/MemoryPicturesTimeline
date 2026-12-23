@@ -49,8 +49,8 @@ export const PERSON_PLANS: readonly PersonPlan[] = [
   { id: "globetrotter", name: "Globetrotter", monthlyDkk: 39, yearlyDkk: 390, recommended: false },
 ];
 
-// The prices are not checked against real costs yet; see the pricing issue.
-export const PLANS_VERIFIED = false;
+// Patrick approved the tiers and prices on 2026-12-23, so /subscriptions is public.
+export const PLANS_VERIFIED = true;
 export const PRICING_ISSUE_URL = "https://github.com/patr7257/MemoryPicturesTimeline/issues/18";
 
 export const R2_USD_PER_GB_MONTH = 0.015;

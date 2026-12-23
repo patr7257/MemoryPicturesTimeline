@@ -16,6 +16,18 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/**": ["./node_modules/.pnpm/@img+sharp-libvips-linux-x64@*/node_modules/@img/sharp-libvips-linux-x64/**/*"],
   },
+  // The old address and www send every page to the same page on the new one.
+  // Left alone on purpose: /api (the scheduled push, links in old mails), the
+  // iPhone association file and the push worker of old installs. Temporary (307)
+  // so no browser remembers it for good; make it permanent once it has settled.
+  async redirects() {
+    return ["memories.patrickrobel.dk", "www.vacationtimeline.com"].map((host) => ({
+      source: "/:path((?!api/|\\.well-known/|sw\\.js$|_next/).*)",
+      has: [{ type: "host" as const, value: host }],
+      destination: "https://vacationtimeline.com/:path",
+      permanent: false,
+    }));
+  },
   // The TV page is plain files in public/cast, served at /cast (the address
   // registered for the Cast receiver).
   async rewrites() {

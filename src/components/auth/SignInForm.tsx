@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fingerprint, Mail } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function SignInForm() {
+// newTab: inside the iPhone app a new tab is Safari, where the sign-up belongs.
+export function SignInForm({ newTab = false }: { newTab?: boolean }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
@@ -36,13 +38,13 @@ export function SignInForm() {
     setSending(true);
     await authClient.signIn.magicLink({ email: address, callbackURL: "/" });
     setSending(false);
-    // Always the same message: never reveals whether the address is family.
+    // Always the same message: never reveals whether the address has an account.
     setSent(true);
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <Button size="lg" className="w-full" onClick={signInWithPasskey}>
+      <Button size="lg" className="h-11 w-full text-sm" onClick={signInWithPasskey}>
         <Fingerprint data-slot="icon" />
         Sign in with passkey
       </Button>
@@ -55,7 +57,7 @@ export function SignInForm() {
 
       {sent ? (
         <p className="text-center text-sm text-muted-foreground">
-          If that address is in the family, a sign-in link is on its way.
+          If that address has an account, a sign-in link is on its way.
           Check your email.
         </p>
       ) : (
@@ -69,18 +71,31 @@ export function SignInForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            className="h-11 text-base md:text-sm"
           />
           <Button
             type="submit"
             variant="secondary"
             disabled={sending}
-            className="w-full"
+            className="h-11 w-full text-sm"
           >
             <Mail data-slot="icon" />
             {sending ? "Sending..." : "Send link"}
           </Button>
         </form>
       )}
+
+      <p className="border-t border-border pt-4 text-center text-sm">
+        Don&apos;t have an account?{" "}
+        <Link
+          href="/signup"
+          target={newTab ? "_blank" : undefined}
+          rel={newTab ? "noopener" : undefined}
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
+          Click here to sign up
+        </Link>
+      </p>
     </div>
   );
 }

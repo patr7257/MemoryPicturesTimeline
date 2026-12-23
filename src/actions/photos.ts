@@ -15,8 +15,10 @@ import { reverseGeocode } from "@/lib/geocode";
 import { validateLatLng } from "@/lib/photo-location";
 import { planPhotoMove } from "@/lib/photo-move";
 import { getVisibleTripOptions, type TripOption } from "@/lib/queries";
+import { photosFit, PHOTOS_FULL } from "@/lib/quota";
 import { deleteObjects, r2Configured } from "@/lib/r2";
 import { parseTakenAt, validateCaption } from "@/lib/trip-view";
+import { photosIn, planOfFamily } from "@/lib/usage-queries";
 
 async function requireManagedPhoto(photoId: string) {
   const viewer = await getViewer();
@@ -134,6 +136,9 @@ export async function movePhotos(
     const plan = planPhotoMove(viewer, found, target);
     if (!plan.ok) return fail(plan.error);
     if (plan.photoIds.length === 0 || !target) return { ok: true, moved: 0 };
+    if (!photosFit(await planOfFamily(target.familyId), await photosIn(target.id), plan.photoIds.length)) {
+      return fail(PHOTOS_FULL);
+    }
 
     await getDb().transaction(async (tx) => {
       await tx.update(photos).set({ tripId: target.id }).where(inArray(photos.id, plan.photoIds));

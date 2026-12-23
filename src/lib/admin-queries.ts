@@ -2,7 +2,7 @@
 // families, and only behind the super admin check.
 import "server-only";
 
-import { asc, count, countDistinct, eq, gte, isNull, max, sql } from "drizzle-orm";
+import { and, asc, count, countDistinct, eq, gte, isNull, max, notInArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { session, user } from "@/db/auth-schema";
@@ -19,6 +19,7 @@ import {
 import { isSuperAdmin, type Viewer } from "@/lib/access-policy";
 import { lastWeeks, type FamilyRow } from "@/lib/admin-stats";
 import { isPlanId } from "@/lib/plans";
+import { selfRunUserIds } from "@/lib/unsorted-queries";
 import { familyUsage } from "@/lib/usage-queries";
 
 export type WeekActivity = {
@@ -130,7 +131,8 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
       .from(photos)
       .innerJoin(trips, eq(trips.id, photos.tripId))
       .where(isNull(trips.familyId)),
-    // Unsorted photos (no vacation) per uploader.
+    // Unsorted photos (no vacation) per uploader. Names and emails of people in
+    // families that run themselves are never listed, here or below.
     db
       .select({
         uploaderId: photos.uploaderId,
@@ -140,7 +142,7 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
       })
       .from(photos)
       .innerJoin(user, eq(user.id, photos.uploaderId))
-      .where(isNull(photos.tripId))
+      .where(and(isNull(photos.tripId), notInArray(photos.uploaderId, selfRunUserIds())))
       .groupBy(photos.uploaderId, user.name)
       .orderBy(asc(user.name)),
     // Members with no user row, or a user with no session row at all.
@@ -150,7 +152,7 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
       .innerJoin(people, eq(people.id, members.personId))
       .leftJoin(user, eq(user.email, members.email))
       .leftJoin(session, eq(session.userId, user.id))
-      .where(isNull(session.id))
+      .where(and(isNull(session.id), eq(people.selfRun, false)))
       .orderBy(asc(members.email)),
     // Weekly activity, four grouped counts.
     db.select({ week: photoWeek, n: count() }).from(photos).where(gte(photos.createdAt, since)).groupBy(photoWeek),

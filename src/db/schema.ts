@@ -9,6 +9,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
@@ -25,19 +26,30 @@ export const people = pgTable("people", {
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   // A palette key from src/lib/person-colors.ts; null means "use the fallback".
   color: text("color").unique(),
+  // Added by a family that runs itself (public sign-up). A super admin sees
+  // such a person only through a family they share (access-policy.ts).
+  selfRun: boolean("self_run").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 // A named group of people. Members see the people who share a family with them.
-export const families = pgTable("families", {
+export const families = pgTable(
+  "families",
+  {
   id: uuid("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   // A plan id from src/lib/plans.ts. It decides how much the family may store.
   plan: text("plan").notNull().default("free"),
+  // True for a family made through public sign-up: its own admins run it
+  // (family_people.role) and a super admin sees only its numbers on /admin.
+  selfRun: boolean("self_run").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+  },
+  // Two strangers may both be "Jensen"; the families super admins run may not.
+  (t) => [uniqueIndex("families_name_managed_unique").on(t.name).where(sql`not ${t.selfRun}`)],
+);
 
 // One row means "this person belongs to this family". A person may be in several.
 export const familyPeople = pgTable(
@@ -49,6 +61,8 @@ export const familyPeople = pgTable(
     personId: uuid("person_id")
       .notNull()
       .references(() => people.id, { onDelete: "cascade" }),
+    // "admin" or "member". Only read for a family that runs itself.
+    role: text("role").notNull().default("member"),
   },
   (t) => [primaryKey({ columns: [t.familyId, t.personId] })],
 );
@@ -162,6 +176,15 @@ export const members = pgTable("members", {
     .references(() => people.id, { onDelete: "restrict" }),
   role: text("role").notNull().default("member"),
   invitedBy: text("invited_by").references(() => user.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// A sign-up waiting for its mail link to be opened (src/lib/signup-server.ts).
+// One per email, lowercase; the row goes when the family is created.
+export const signupRequests = pgTable("signup_requests", {
+  email: text("email").primaryKey(),
+  personName: text("person_name").notNull(),
+  familyName: text("family_name").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

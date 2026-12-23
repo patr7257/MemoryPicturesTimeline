@@ -41,7 +41,8 @@ export type AdminPerson = {
   soleTripPhotos: number;
 };
 
-// Everything the super admin /family page needs, in one go: all families with
+// Everything the super admin /family page needs, in one go (families that run
+// themselves and their people left out): all families with
 // their members, every person with families and logins, and the merged logins.
 export async function getFamilyAdminData(): Promise<{
   families: FamilyWithMembers[];
@@ -50,10 +51,11 @@ export async function getFamilyAdminData(): Promise<{
 }> {
   const db = getDb();
   const [familyRows, peopleRows, links, memberRows, facts, tagRows, photoCounts] = await Promise.all([
-    db.select({ id: families.id, name: families.name }).from(families).orderBy(asc(families.name)),
+    db.select({ id: families.id, name: families.name }).from(families).where(eq(families.selfRun, false)).orderBy(asc(families.name)),
     db
       .select({ id: people.id, name: people.name, color: people.color })
       .from(people)
+      .where(eq(people.selfRun, false))
       .orderBy(asc(people.name)),
     db
       .select({ familyId: familyPeople.familyId, personId: familyPeople.personId })
@@ -69,6 +71,7 @@ export async function getFamilyAdminData(): Promise<{
       })
       .from(members)
       .innerJoin(people, eq(members.personId, people.id))
+      .where(eq(people.selfRun, false))
       .orderBy(asc(people.name), asc(members.email)),
     loginFacts(),
     db.select({ tripId: tripPeople.tripId, personId: tripPeople.personId }).from(tripPeople),

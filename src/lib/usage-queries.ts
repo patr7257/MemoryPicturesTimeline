@@ -1,7 +1,7 @@
 // Storage used per family, from photos.bytes. Server-only.
 import "server-only";
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { count, eq, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { families, photos, trips } from "@/db/schema";
@@ -36,6 +36,32 @@ export async function familyUsage(familyIds: readonly string[]): Promise<Map<str
     });
   }
   return out;
+}
+
+type Reader = Pick<ReturnType<typeof getDb>, "select">;
+
+// The counts the free plan is limited by. Pass the transaction that holds the lock.
+export async function vacationsIn(familyId: string, db: Reader = getDb()): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(trips).where(eq(trips.familyId, familyId));
+  return Number(row?.n ?? 0);
+}
+
+export async function photosIn(tripId: string, db: Reader = getDb()): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(photos).where(eq(photos.tripId, tripId));
+  return Number(row?.n ?? 0);
+}
+
+// The plan of a vacation's home family; an unplaced vacation has no limits.
+export async function planOfFamily(familyId: string | null): Promise<string> {
+  if (familyId === null) return "founder";
+  const [row] = await getDb().select({ plan: families.plan }).from(families).where(eq(families.id, familyId));
+  return row?.plan ?? "free";
+}
+
+export async function plansOf(familyIds: readonly string[]): Promise<string[]> {
+  if (familyIds.length === 0) return [];
+  const rows = await getDb().select({ plan: families.plan }).from(families).where(inArray(families.id, [...familyIds]));
+  return rows.map((r) => r.plan);
 }
 
 // null when there is no home family (nothing to meter). One query: the plan

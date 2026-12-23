@@ -18,12 +18,12 @@ import {
 import type { CountryMark } from "@/lib/countries";
 import { getPersonFacts } from "@/lib/family-queries";
 
-export type PersonTarget = { id: string; name: string; hasLogin: boolean; familyIds: string[] };
+export type PersonTarget = { id: string; name: string; hasLogin: boolean; familyIds: string[]; selfRun: boolean };
 
 export async function getPersonTarget(personId: string): Promise<PersonTarget | null> {
   const db = getDb();
   const [person] = await db
-    .select({ id: people.id, name: people.name })
+    .select({ id: people.id, name: people.name, selfRun: people.selfRun })
     .from(people)
     .where(eq(people.id, personId));
   if (!person) return null;
@@ -34,6 +34,7 @@ export async function getPersonTarget(personId: string): Promise<PersonTarget | 
   return {
     id: person.id,
     name: person.name,
+    selfRun: person.selfRun,
     hasLogin: login !== undefined,
     familyIds: [...(facts.get(person.id)?.familyIds ?? [])],
   };

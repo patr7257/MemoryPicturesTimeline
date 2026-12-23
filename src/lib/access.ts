@@ -4,11 +4,11 @@
 import "server-only";
 
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { user as userTable } from "@/db/auth-schema";
-import { familyPeople, members, photos, tripPeople, trips, tripShares } from "@/db/schema";
+import { families, familyPeople, members, people, photos, tripPeople, trips, tripShares } from "@/db/schema";
 import { redirect } from "next/navigation";
 
 import { getSession } from "@/lib/session";
@@ -83,12 +83,30 @@ export async function getAdminOrNull(): Promise<Viewer | null> {
 
 export type TripRow = typeof trips.$inferSelect;
 
-// "all" for super admins, otherwise the ids the viewer may see.
+// For a super admin: "all" while no family that runs itself has a vacation,
+// otherwise the ids outside those families.
+async function managedTripIds(): Promise<"all" | string[]> {
+  const db = getDb();
+  const [hidden] = await db
+    .select({ id: trips.id })
+    .from(trips)
+    .innerJoin(families, eq(families.id, trips.familyId))
+    .where(eq(families.selfRun, true))
+    .limit(1);
+  if (!hidden) return "all";
+  const rows = await db
+    .select({ id: trips.id })
+    .from(trips)
+    .leftJoin(families, eq(families.id, trips.familyId))
+    .where(or(isNull(trips.familyId), eq(families.selfRun, false)));
+  return rows.map((r) => r.id);
+}
+
+// The ids the viewer may see, or "all" (super admins only, see managedTripIds).
 export async function visibleTripIds(viewer: Viewer): Promise<"all" | Set<string>> {
-  if (isSuperAdmin(viewer)) return "all";
   const db = getDb();
   const none = Promise.resolve([] as { id: string }[]);
-  const [created, tagged, shared] = await Promise.all([
+  const [created, tagged, shared, managed] = await Promise.all([
     db.select({ id: trips.id }).from(trips).where(eq(trips.createdBy, viewer.userId)),
     viewer.personId
       ? db
@@ -102,9 +120,28 @@ export async function visibleTripIds(viewer: Viewer): Promise<"all" | Set<string
           .from(tripShares)
           .where(eq(tripShares.personId, viewer.personId))
       : none,
+    isSuperAdmin(viewer) ? managedTripIds() : Promise.resolve(undefined),
   ]);
   const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
-  return visibleTripIdsFrom(viewer, { created: ids(created), tagged: ids(tagged), shared: ids(shared) });
+  return visibleTripIdsFrom(viewer, { created: ids(created), tagged: ids(tagged), shared: ids(shared), managed });
+}
+
+async function isSelfRunFamily(familyId: string | null): Promise<boolean> {
+  if (familyId === null) return false;
+  const [row] = await getDb().select({ selfRun: families.selfRun }).from(families).where(eq(families.id, familyId));
+  return row?.selfRun ?? false;
+}
+
+// Whether a login belongs to a person of a family that runs itself.
+async function isSelfRunUser(userId: string): Promise<boolean> {
+  const [row] = await getDb()
+    .select({ id: people.id })
+    .from(userTable)
+    .innerJoin(members, sql`${members.email} = lower(${userTable.email})`)
+    .innerJoin(people, eq(people.id, members.personId))
+    .where(and(eq(userTable.id, userId), eq(people.selfRun, true)))
+    .limit(1);
+  return row !== undefined;
 }
 
 // Tagged and shared person ids of one trip: the facts canSeeTrip needs.
@@ -124,9 +161,11 @@ export async function findVisibleTrip(viewer: Viewer, tripId: string): Promise<T
   const db = getDb();
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });
   if (!trip) return null;
-  if (isSuperAdmin(viewer)) return trip;
-  const facts = await tripPersonFacts(tripId);
-  return canSeeTrip(viewer, { createdBy: trip.createdBy, ...facts }) ? trip : null;
+  const [facts, selfRun] = await Promise.all([
+    tripPersonFacts(tripId),
+    isSuperAdmin(viewer) ? isSelfRunFamily(trip.familyId) : Promise.resolve(false),
+  ]);
+  return canSeeTrip(viewer, { createdBy: trip.createdBy, ...facts, selfRun }) ? trip : null;
 }
 
 export type PhotoRow = typeof photos.$inferSelect;
@@ -142,7 +181,8 @@ export async function findVisiblePhoto(
   const photo = await getDb().query.photos.findFirst({ where: eq(photos.id, photoId) });
   if (!photo) return null;
   if (photo.tripId === null) {
-    return canSeeUnsortedPhoto(viewer, photo) ? { photo, trip: null } : null;
+    const uploaderSelfRun = isSuperAdmin(viewer) ? await isSelfRunUser(photo.uploaderId) : false;
+    return canSeeUnsortedPhoto(viewer, { uploaderId: photo.uploaderId, uploaderSelfRun }) ? { photo, trip: null } : null;
   }
   const trip = await findVisibleTrip(viewer, photo.tripId);
   return trip ? { photo, trip } : null;
@@ -153,8 +193,12 @@ export async function tripAudienceUserIds(tripId: string): Promise<string[]> {
   const db = getDb();
   const trip = await db.query.trips.findFirst({ where: eq(trips.id, tripId) });
   if (!trip) return [];
-  const [facts, memberRows] = await Promise.all([tripPersonFacts(tripId), db.select().from(members)]);
-  const emails = audienceEmails({ trip: facts, members: memberRows, env: process.env });
+  const [facts, memberRows, selfRun] = await Promise.all([
+    tripPersonFacts(tripId),
+    db.select().from(members),
+    isSelfRunFamily(trip.familyId),
+  ]);
+  const emails = audienceEmails({ trip: { ...facts, selfRun }, members: memberRows, env: process.env });
 
   const ids = new Set<string>();
   if (trip.createdBy) ids.add(trip.createdBy);

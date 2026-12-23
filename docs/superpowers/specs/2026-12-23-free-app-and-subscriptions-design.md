@@ -12,7 +12,7 @@ Stripe on the web. Patrick's home address must not become public on the way.
 ## Decided by Patrick
 
 - The first App Store version is free and sells nothing. Anyone can start a
-  family, in the app and on the web.
+  family.
 - Free family: 10 vacations with 5 photos in each. No video.
 - Name: "Vacation Timeline", with "Vacations" under the phone icon.
 - Product domain: `vacationtimeline.com`. Moves before open sign-up, because
@@ -27,10 +27,14 @@ Stripe on the web. Patrick's home address must not become public on the way.
 - The app is for showing and enjoying photos, not for backup, and says so.
 - Two kinds of subscription with three tiers each: family (room) and personal
   (extras). The middle tier is highlighted.
+- The web has a public front page with Log in as a dialog. The old address
+  redirects to the new one.
 - Order: web first, then the domain, then the bundled app, then the App Store.
 
 ## Proposed here
 
+- Sign-up happens on the web only; the iPhone app keeps its login page and
+  opens `/signup` in Safari (Patrick, later the same day).
 - Whoever creates a family is its admin and can appoint more. Admins invite
   and remove people; everyone creates vacations.
 - A last admin is first offered to hand the role on. Going ahead lists what is
@@ -61,6 +65,8 @@ Stripe on the web. Patrick's home address must not become public on the way.
 
 ## Blocks
 
+- **Opening sign-up** (`SIGNUP_OPEN=1`) waits for account and family deletion, a
+  privacy policy, terms and a support page. Until then `/signup` says so.
 - **Live payments** need a company, and the seller's address must be on the
   site (e-handelsloven § 7). A non-home address comes first. Test mode does not.
 - **Personal extras in the iPhone app.** Guideline 3.1.3(f) lets a free app

@@ -6,7 +6,7 @@ vacations overview, a map, per-person filtering, notes on photos and
 vacations, and a slideshow. Members only see the vacations they are tagged
 on.
 
-Live at `https://memories.patrickrobel.dk` (family login required).
+Live at `https://vacationtimeline.com` (family login required).
 
 ## Stack
 

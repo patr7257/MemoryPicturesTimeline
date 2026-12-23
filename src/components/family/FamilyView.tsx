@@ -1,22 +1,32 @@
+import { OwnFamilyAdmin } from "@/components/family/OwnFamilyAdmin";
+import type { OwnFamily } from "@/lib/own-family-queries";
 import { FamilyStorage } from "@/components/family/FamilyStorage";
 import type { StorageInfo } from "@/lib/family-storage";
 import { PersonDot } from "@/components/family/PersonDot";
 import type { FamilyWithMembers, PersonChoice } from "@/lib/family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
 
-// Read-only /family for everyone who is not a super admin: their own families
-// and the people in them. No emails, no roles, no buttons.
+// /family for everyone who is not a super admin: their own families and the
+// people in them, read-only, except a family that runs itself for its admins
+// (OwnFamilyAdmin).
 export function FamilyView({
   families,
   people,
   hasPerson,
   storage,
+  own,
+  counts,
 }: {
   families: FamilyWithMembers[];
   people: PersonChoice[];
   hasPerson: boolean;
   storage: Record<string, StorageInfo>;
+  // The families this viewer runs.
+  own: OwnFamily[];
+  // "3 of 10 vacations" for a family whose plan counts them instead of storage.
+  counts: Record<string, string>;
 }) {
+  const mine = new Map(own.map((f) => [f.id, f.people]));
   const colors = resolvePersonColors(people);
   const byId = new Map(people.map((p) => [p.id, p]));
 
@@ -35,6 +45,10 @@ export function FamilyView({
         <div className="flex flex-col gap-6">
           {families.map((f) => (
             <section key={f.id} aria-labelledby={`family-${f.id}`}>
+              {mine.has(f.id) ? (
+                <OwnFamilyAdmin familyId={f.id} familyName={f.name} people={mine.get(f.id) ?? []} colors={colors} />
+              ) : (
+                <>
               <h2 id={`family-${f.id}`} className="font-hand mb-2 text-2xl">
                 {f.name}
               </h2>
@@ -50,8 +64,10 @@ export function FamilyView({
                   );
                 })}
               </ul>
+                </>
+              )}
               <div className="mt-2">
-                <FamilyStorage info={storage[f.id]} />
+                {counts[f.id] ? <p className="text-sm tabular-nums">{counts[f.id]}</p> : <FamilyStorage info={storage[f.id]} />}
               </div>
             </section>
           ))}

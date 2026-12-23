@@ -74,7 +74,7 @@ export function SubscriptionsView({ signedIn, showPlaceholderNotice }: { signedI
       <PlanShelves
         family={family}
         person={person}
-        freeHref={signedIn ? "/timeline" : "/login"}
+        freeHref={signedIn ? "/timeline" : "/signup"}
         text={{
           billingLegend: PAGE_TEXT.billingLegend,
           monthly: PAGE_TEXT.monthly,
