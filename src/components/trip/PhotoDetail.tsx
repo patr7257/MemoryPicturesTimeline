@@ -10,7 +10,7 @@
 // Safari has none: the view already covers the screen there), and leaving
 // fullscreen (Escape) closes the photo.
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ChevronLeft, ChevronRight, Download, RotateCw, Trash2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCw, Trash2, X } from "lucide-react";
 import { useReducedMotion } from "motion/react";
 import { toast } from "@/lib/toast";
 
@@ -19,6 +19,7 @@ import { CastButton } from "@/components/cast/CastButton";
 import { usePhotoCastView } from "@/components/cast/useCastPageViews";
 import { PostcardBack, type PostcardBackState } from "@/components/trip/PostcardBack";
 import { PostcardFront } from "@/components/trip/PostcardFront";
+import { SavePhotoButton } from "@/components/trip/SavePhotoButton";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -33,6 +34,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import type { CommentView } from "@/lib/comment-queries";
 import { imgUrl } from "@/lib/img-url";
 import type { TripPhotoView } from "@/lib/photo-queries";
+import { isZoomed, swipeStep, type TouchPoint } from "@/lib/photo-gesture";
 import { nearestLocated, pickerStart } from "@/lib/photo-location";
 import { flipFace, shortcutFor, type Face } from "@/lib/postcard";
 import { cn } from "@/lib/utils";
@@ -62,7 +64,8 @@ export type PhotoDetailProps = {
   onPhotoDeleted: (photoId: string) => void;
 };
 
-const SWIPE_MIN = 60;
+// The turn passes its edge-on point this long after it starts.
+const TURN_EDGE_MS = 100;
 const IDLE: PostcardBackState = { dirty: false, editing: false };
 // Where to go once the "discard unsaved text?" question is answered.
 type Pending = { to: number | null } | null;
@@ -89,9 +92,14 @@ export function PhotoDetail({
 
   const [face, setFace] = useState<Face>("front");
   const [wasOpen, setWasOpen] = useState(open);
+  // The photo the view was opened on: focus goes back to its tile.
+  const [openedId, setOpenedId] = useState(photo?.id ?? null);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setFace("front");
+    if (photo) {
+      setFace("front");
+      setOpenedId(photo.id);
+    }
   }
 
   const [draft, setDraft] = useState<PostcardBackState>(IDLE);
@@ -107,7 +115,7 @@ export function PhotoDetail({
       ? { lat: near.lat, lng: near.lng, label: near.city || "a nearby photo" }
       : null;
 
-  const touch = useRef<{ x: number; y: number } | null>(null);
+  const touch = useRef<TouchPoint | null>(null);
   const [popupEl, setPopupEl] = useState<HTMLDivElement | null>(null);
   const turnButton = useRef<HTMLButtonElement>(null);
 
@@ -130,6 +138,9 @@ export function PhotoDetail({
     if (!open) return;
     function onKey(e: KeyboardEvent) {
       const t = e.target as HTMLElement | null;
+      // Another dialog on top (casting, a picker) has the keys to itself.
+      const layer = t?.closest?.("[role=dialog],[role=alertdialog]");
+      if (layer && layer !== popupEl) return;
       const typing = !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
       const action = shortcutFor({
         key: e.key,
@@ -151,9 +162,10 @@ export function PhotoDetail({
       if (draft.dirty) setDiscard({ to: next });
       else onIndexChange(next);
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, blocked, index, photos.length, draft.dirty, onIndexChange]);
+    // Capture: the dialog stops arrow keys before they bubble up here.
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, blocked, index, photos.length, draft.dirty, onIndexChange, popupEl]);
 
   // After a turn, focus must not be stranded on the face that just went inert.
   useEffect(() => {
@@ -171,7 +183,8 @@ export function PhotoDetail({
     const el = popupEl;
     if (!open || !vv || !el) return;
     function fit() {
-      if (!el || !vv) return;
+      // Pinch zoom shrinks the visual viewport too; the card stays put then.
+      if (!el || !vv || isZoomed(vv.scale)) return;
       el.style.height = `${vv.height}px`;
       el.style.top = `${vv.offsetTop}px`;
     }
@@ -246,7 +259,17 @@ export function PhotoDetail({
   }
 
   const front = face === "front";
-  const faceFade = reduced ? "opacity 250ms ease" : undefined;
+  // The hidden face is also made invisible, at the edge-on point of the turn:
+  // WebKit can paint it over the photo in spite of backface-visibility.
+  const faceStyle = (shown: boolean) => ({
+    backfaceVisibility: "hidden" as const,
+    WebkitBackfaceVisibility: "hidden" as const,
+    visibility: shown ? ("visible" as const) : ("hidden" as const),
+    opacity: reduced ? (shown ? 1 : 0) : undefined,
+    transition: reduced
+      ? `opacity 250ms ease, visibility 0s ${shown ? 0 : 250}ms`
+      : `visibility 0s ${TURN_EDGE_MS}ms`,
+  });
   const iconBtn =
     "size-11 shrink-0 bg-white/10 text-white hover:bg-white/20 hover:text-white disabled:opacity-30";
 
@@ -271,19 +294,22 @@ export function PhotoDetail({
       <DialogContent
         ref={setPopupEl}
         showCloseButton={false}
-        className="top-0 left-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden bg-neutral-950/85 p-0 ring-0 motion-reduce:animate-none sm:max-w-none"
+        finalFocus={() => document.querySelector<HTMLElement>(`[data-photo-tile="${openedId}"]`)}
+        className="top-0 left-0 flex h-dvh max-h-none w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden bg-neutral-950 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] ring-0 [--focus:white] motion-reduce:animate-none sm:max-w-none"
       >
         {photo && index !== null && (
-          <>
+          // On a phone held sideways the card takes the full height and the
+          // controls move to its sides.
+          <div className="relative flex min-h-0 flex-1 flex-col">
             <DialogTitle className="sr-only">
               Photo {index + 1} of {photos.length}
             </DialogTitle>
 
-            <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2 pb-1 sm:px-4">
-              <p className="rounded-full bg-white/10 px-3 py-1 text-xs text-white">
+            <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2 pb-1 sm:px-4 sm:[@media(max-height:500px)]:absolute sm:[@media(max-height:500px)]:inset-x-0 sm:[@media(max-height:500px)]:top-0 sm:[@media(max-height:500px)]:items-start sm:[@media(max-height:500px)]:px-2">
+              <p className="rounded-full bg-white/10 px-3 py-1 text-xs text-white sm:[@media(max-height:500px)]:w-12 sm:[@media(max-height:500px)]:rounded-md sm:[@media(max-height:500px)]:px-1 sm:[@media(max-height:500px)]:text-center">
                 {index + 1} / {photos.length}
               </p>
-              <div className="ml-auto flex items-center gap-2">
+              <div className="ml-auto flex items-center gap-2 sm:[@media(max-height:500px)]:flex-col-reverse sm:[@media(max-height:500px)]:gap-1">
                 <CastButton iconOnly className={cn(iconBtn, "px-0 md:h-11 md:px-0")} />
                 <DialogClose
                   render={<Button variant="ghost" className={iconBtn} />}
@@ -295,11 +321,11 @@ export function PhotoDetail({
             </div>
 
             <div
-              className="relative flex min-h-0 flex-1 items-center justify-center px-2 py-1 sm:px-6 md:px-20"
+              className="relative flex min-h-0 flex-1 items-center justify-center px-2 py-1 sm:px-6 md:px-20 sm:[@media(max-height:500px)]:px-16 sm:[@media(max-height:500px)]:py-2"
               onTouchStart={(e) => {
                 const t = e.touches[0];
                 const target = e.target as HTMLElement;
-                touch.current = target.closest("textarea,input")
+                touch.current = e.touches.length > 1 || target.closest("textarea,input")
                   ? null
                   : { x: t.clientX, y: t.clientY };
               }}
@@ -308,17 +334,14 @@ export function PhotoDetail({
                 touch.current = null;
                 if (!start) return;
                 const t = e.changedTouches[0];
-                const dx = t.clientX - start.x;
-                const dy = t.clientY - start.y;
-                if (Math.abs(dx) >= SWIPE_MIN && Math.abs(dx) > Math.abs(dy) * 1.5) {
-                  go(dx < 0 ? 1 : -1);
-                }
+                const step = swipeStep(start, { x: t.clientX, y: t.clientY }, window.visualViewport?.scale);
+                if (step !== 0) go(step);
               }}
             >
               {/* Wide screens: previous and next at the sides, as photo viewers do. */}
               <Button
                 variant="ghost"
-                className={cn(iconBtn, "absolute top-1/2 left-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex")}
+                className={cn(iconBtn, "absolute top-1/2 left-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex sm:[@media(max-height:500px)]:top-auto sm:[@media(max-height:500px)]:bottom-2 sm:[@media(max-height:500px)]:left-2 sm:[@media(max-height:500px)]:inline-flex sm:[@media(max-height:500px)]:size-11 sm:[@media(max-height:500px)]:translate-y-0 sm:[@media(max-height:500px)]:rounded-none")}
                 onClick={() => go(-1)}
                 disabled={index === 0}
                 aria-label="Previous photo"
@@ -327,7 +350,7 @@ export function PhotoDetail({
               </Button>
               <Button
                 variant="ghost"
-                className={cn(iconBtn, "absolute top-1/2 right-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex")}
+                className={cn(iconBtn, "absolute top-1/2 right-4 hidden size-14 -translate-y-1/2 rounded-full md:inline-flex sm:[@media(max-height:500px)]:hidden")}
                 onClick={() => go(1)}
                 disabled={index === photos.length - 1}
                 aria-label="Next photo"
@@ -337,7 +360,7 @@ export function PhotoDetail({
               {/* Keyed so a new photo fades in; the perspective lives on the parent. */}
               <div
                 key={photo.id}
-                className="h-full max-h-full w-full animate-in fade-in-0 duration-200 motion-reduce:animate-none md:aspect-[3/2] md:h-auto md:w-[min(100%,calc((100dvh-8rem)*1.5))]"
+                className="h-full max-h-full w-full animate-in fade-in-0 duration-200 motion-reduce:animate-none md:[@media(min-height:501px)]:aspect-[3/2] md:[@media(min-height:501px)]:h-auto md:[@media(min-height:501px)]:w-[min(100%,calc((100dvh-8rem)*1.5))]"
                 style={{ perspective: "1800px" }}
               >
                 <div
@@ -351,26 +374,18 @@ export function PhotoDetail({
                   <div
                     inert={!front}
                     aria-hidden={!front}
-                    className="absolute inset-0 overflow-hidden rounded-sm shadow-2xl"
-                    style={{
-                      backfaceVisibility: "hidden",
-                      WebkitBackfaceVisibility: "hidden",
-                      opacity: reduced ? (front ? 1 : 0) : undefined,
-                      transition: faceFade,
-                    }}
+                    className="absolute inset-0 overflow-hidden rounded-sm shadow-2xl [--focus:var(--foreground)]"
+                    style={faceStyle(front)}
                   >
                     <PostcardFront photo={photo} onTurn={flip} />
                   </div>
                   <div
                     inert={front}
                     aria-hidden={front}
-                    className="absolute inset-0 overflow-hidden rounded-sm bg-[oklch(0.965_0.03_85)] shadow-2xl"
+                    className="absolute inset-0 overflow-hidden rounded-sm bg-[oklch(0.965_0.03_85)] shadow-2xl [--focus:var(--foreground)]"
                     style={{
-                      backfaceVisibility: "hidden",
-                      WebkitBackfaceVisibility: "hidden",
+                      ...faceStyle(!front),
                       transform: reduced ? undefined : "rotateY(180deg)",
-                      opacity: reduced ? (front ? 0 : 1) : undefined,
-                      transition: faceFade,
                     }}
                   >
                     <PostcardBack
@@ -395,10 +410,10 @@ export function PhotoDetail({
               </div>
             </div>
 
-            <div className="flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-2 pt-1 pb-3 sm:gap-2">
+            <div className="relative flex shrink-0 flex-wrap items-center justify-center gap-1.5 px-2 pt-1 pb-3 max-[360px]:gap-1 sm:gap-2 sm:[@media(max-height:500px)]:absolute sm:[@media(max-height:500px)]:right-0 sm:[@media(max-height:500px)]:bottom-0 sm:[@media(max-height:500px)]:flex-col sm:[@media(max-height:500px)]:gap-1 sm:[@media(max-height:500px)]:pt-0 sm:[@media(max-height:500px)]:pb-2">
               <Button
                 variant="ghost"
-                className={`${iconBtn} md:hidden`}
+                className={`${iconBtn} md:hidden sm:[@media(max-height:500px)]:hidden`}
                 onClick={() => go(-1)}
                 disabled={index === 0}
                 aria-label="Previous photo"
@@ -407,21 +422,19 @@ export function PhotoDetail({
               </Button>
               <Button
                 ref={turnButton}
-                className="min-h-11 px-4"
+                className="min-h-11 px-4 max-[360px]:px-3 sm:[@media(max-height:500px)]:size-11 sm:[@media(max-height:500px)]:px-0!"
                 onClick={flip}
                 aria-keyshortcuts="F"
               >
                 <RotateCw data-icon="inline-start" />
-                {front ? "Turn over" : "Show photo"}
+                <span className="sm:[@media(max-height:500px)]:sr-only">{front ? "Turn over" : "Show photo"}</span>
               </Button>
-              <Button
-                variant="ghost"
+              <SavePhotoButton
+                key={photo.id}
+                photoId={photo.id}
+                takenAt={photo.takenAt}
                 className={iconBtn}
-                nativeButton={false}
-                render={<a href={imgUrl(photo.id, "orig")} download aria-label="Download original" />}
-              >
-                <Download className="size-5" />
-              </Button>
+              />
               {photo.canManage && (
                 <Button
                   variant="ghost"
@@ -434,7 +447,7 @@ export function PhotoDetail({
               )}
               <Button
                 variant="ghost"
-                className={`${iconBtn} md:hidden`}
+                className={`${iconBtn} md:hidden sm:[@media(max-height:500px)]:inline-flex`}
                 onClick={() => go(1)}
                 disabled={index === photos.length - 1}
                 aria-label="Next photo"
@@ -442,7 +455,7 @@ export function PhotoDetail({
                 <ChevronRight className="size-6" />
               </Button>
             </div>
-          </>
+          </div>
         )}
 
         <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
