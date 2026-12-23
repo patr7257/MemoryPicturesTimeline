@@ -238,7 +238,7 @@ export function VacationsOverview({
                 <ul
                   className={cn(
                     "grid grid-cols-1 gap-4 min-[600px]:grid-cols-2 lg:grid-cols-3",
-                    state.view === "table" && "md:hidden",
+                    state.view === "table" && "lg:hidden",
                   )}
                 >
                   <AnimatePresence>
@@ -248,9 +248,9 @@ export function VacationsOverview({
                   </AnimatePresence>
                 </ul>
 
-                {/* Table: md and up, the default there. */}
+                {/* Table: lg and up, the default there. Below that its actions do not fit. */}
                 {state.view === "table" && (
-                  <div className="hidden overflow-x-auto border border-border bg-card shadow-[0_2px_10px_var(--paper-shadow)] md:block">
+                  <div className="hidden overflow-x-auto border border-border bg-card shadow-[0_2px_10px_var(--paper-shadow)] lg:block">
                     <table className="w-full border-collapse text-left">
                       <caption className="sr-only">Vacations</caption>
                       <thead>
@@ -365,7 +365,7 @@ function ViewSwitch({ value, onChange }: { value: ViewMode; onChange: (v: ViewMo
     </Button>
   );
   return (
-    <div role="group" aria-label="View" className="hidden gap-1 md:ml-auto md:flex">
+    <div role="group" aria-label="View" className="hidden gap-1 lg:ml-auto lg:flex">
       {item("table", "Table", <Rows3 />)}
       {item("cards", "Cards", <LayoutGrid />)}
     </div>
