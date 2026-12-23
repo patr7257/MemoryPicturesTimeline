@@ -12,16 +12,18 @@ import { cn } from "@/lib/utils";
 // Grid cells per layout. Never more than 2 by 2, so a tile is never smaller
 // than a quarter of the grid; three photos sit two on top and one centred
 // below at the same tile size (a four column grid, two columns per tile).
+// A phone held sideways is too low for two rows: there all stand in one.
 const GRID: Record<GridLayout, string> = {
   single: "grid-cols-1 grid-rows-1",
   pair: "grid-cols-2 grid-rows-1",
-  trio: "grid-cols-4 grid-rows-2",
-  quad: "grid-cols-2 grid-rows-2",
+  trio: "grid-cols-4 grid-rows-2 sm:[@media(max-height:500px)]:grid-cols-3 sm:[@media(max-height:500px)]:grid-rows-1",
+  quad: "grid-cols-2 grid-rows-2 sm:[@media(max-height:500px)]:grid-cols-4 sm:[@media(max-height:500px)]:grid-rows-1",
 };
 const TILE: Record<GridLayout, (i: number) => string> = {
   single: () => "",
   pair: () => "",
-  trio: (i) => (i === 2 ? "col-span-2 col-start-2" : "col-span-2"),
+  trio: (i) =>
+    cn("col-span-2 sm:[@media(max-height:500px)]:col-span-1 sm:[@media(max-height:500px)]:col-start-auto", i === 2 && "col-start-2"),
   quad: () => "",
 };
 
@@ -90,11 +92,11 @@ function Screen({
     setSettled((prev) => (prev[id] ? prev : { ...prev, [id]: state }));
 
   return (
-    <div className="absolute inset-0 flex flex-col px-3 pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:px-8">
-      <header className="mx-auto flex w-full max-w-6xl shrink-0 items-end justify-between gap-4 pb-3">
-        <div className="min-w-0">
-          <h2 className="truncate font-hand text-3xl leading-tight sm:text-4xl">{vacation.title}</h2>
-          <p className="truncate text-sm text-white/75 sm:text-base">
+    <div className="absolute inset-0 flex flex-col pt-[calc(3.75rem+env(safe-area-inset-top))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[calc(4.75rem+env(safe-area-inset-bottom))] pl-[max(0.75rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))] sm:[@media(max-height:500px)]:pt-[calc(0.25rem+env(safe-area-inset-top))]">
+      <header className="mx-auto flex w-full max-w-6xl shrink-0 items-end justify-between gap-4 pb-3 sm:[@media(max-height:500px)]:h-12 sm:[@media(max-height:500px)]:items-center sm:[@media(max-height:500px)]:px-28 sm:[@media(max-height:500px)]:pb-1">
+        <div className="min-w-0 sm:[@media(max-height:500px)]:flex sm:[@media(max-height:500px)]:items-baseline sm:[@media(max-height:500px)]:gap-3">
+          <h2 className="truncate font-hand text-3xl leading-tight sm:text-4xl sm:[@media(max-height:500px)]:text-3xl">{vacation.title}</h2>
+          <p className="truncate text-sm text-white/75 sm:text-base sm:[@media(max-height:500px)]:max-w-1/2 sm:[@media(max-height:500px)]:shrink-0">
             {dates}
             {place && (
               <>
@@ -148,10 +150,13 @@ function Screen({
         ))}
       </div>
 
+      {/* The clamp sits on the text, not the box: padding would show the cut line. */}
       {note && (
-        <p className="mx-auto mt-3 line-clamp-3 w-full max-w-3xl shrink-0 rounded-lg bg-card px-4 py-3 text-sm leading-relaxed whitespace-pre-line text-card-foreground sm:text-base">
-          {note}
-        </p>
+        <div className="mx-auto mt-3 w-full max-w-3xl shrink-0 rounded-lg bg-card px-4 py-3 text-card-foreground sm:[@media(max-height:500px)]:mt-2 sm:[@media(max-height:500px)]:py-1.5">
+          <p className="line-clamp-3 text-sm leading-relaxed whitespace-pre-line sm:text-base sm:[@media(max-height:500px)]:line-clamp-2 sm:[@media(max-height:500px)]:text-sm sm:[@media(max-height:500px)]:leading-snug">
+            {note}
+          </p>
+        </div>
       )}
     </div>
   );
