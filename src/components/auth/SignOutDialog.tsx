@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 // Controlled confirmation shared by every sign-out entry point (account menu,
-// mobile More sheet, Account page).
+// mobile More sheet, Profile settings).
 export function SignOutDialog({
   open,
   onOpenChange,

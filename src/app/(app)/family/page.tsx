@@ -1,7 +1,3 @@
-import { inArray } from "drizzle-orm";
-
-import { getDb } from "@/db";
-import { families as familiesTable } from "@/db/schema";
 import { FamilyAdmin } from "@/components/family/FamilyAdmin";
 import { FamilyView } from "@/components/family/FamilyView";
 import { getViewer } from "@/lib/access";
@@ -11,17 +7,8 @@ import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
 import { getFamilyAdminData } from "@/lib/member-queries";
 import { getOwnFamilies, vacationCountLines } from "@/lib/own-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
-import { familyStorageViews, type FamilyStorageFacts } from "@/lib/family-storage";
-import { familyUsage } from "@/lib/usage-queries";
-
-// The reader for familyStorageViews: usage and plan of exactly these ids.
-async function loadStorage(ids: string[]): Promise<FamilyStorageFacts[]> {
-  const [usage, plans] = await Promise.all([
-    familyUsage(ids),
-    getDb().select({ id: familiesTable.id, plan: familiesTable.plan }).from(familiesTable).where(inArray(familiesTable.id, ids)),
-  ]);
-  return plans.map((p) => ({ id: p.id, plan: p.plan, ...(usage.get(p.id) ?? { usedBytes: 0, photos: 0, unmeasured: 0 }) }));
-}
+import { familyStorageViews } from "@/lib/family-storage";
+import { loadFamilyStorage } from "@/lib/family-storage-queries";
 
 // /family?invite=<personId>#people opens the invite form for that person.
 export default async function FamilyPage({
@@ -39,7 +26,7 @@ export default async function FamilyPage({
       getOwnFamilies(viewer),
     ]);
     const ids = families.map((f) => f.id);
-    const [storage, counts] = await Promise.all([familyStorageViews(ids, loadStorage), vacationCountLines(ids)]);
+    const [storage, counts] = await Promise.all([familyStorageViews(ids, loadFamilyStorage), vacationCountLines(ids)]);
     return (
       <FamilyView families={families} people={people} hasPerson={viewer.personId !== null} storage={storage} own={own} counts={counts} />
     );
@@ -47,7 +34,7 @@ export default async function FamilyPage({
 
   const { invite } = await searchParams;
   const data = await getFamilyAdminData();
-  const storage = await familyStorageViews(data.families.map((f) => f.id), loadStorage);
+  const storage = await familyStorageViews(data.families.map((f) => f.id), loadFamilyStorage);
   return (
     <FamilyAdmin
       families={data.families}

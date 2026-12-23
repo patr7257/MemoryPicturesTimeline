@@ -5,7 +5,8 @@ import { Check, Fingerprint, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
-import { deviceHint, formatAdded, isLastPasskey, passkeyLabel } from "@/lib/passkeys";
+import { writePasskeyMemory } from "@/lib/passkey-memory";
+import { deviceHint, deviceName, formatAdded, isLastPasskey, passkeyLabel } from "@/lib/passkeys";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,7 +28,7 @@ type Row = {
   backedUp: boolean;
 };
 
-export function PasskeyManager() {
+export function PasskeyManager({ userId }: { userId: string }) {
   // The hook refetches itself after add, rename and delete (plugin signals).
   const { data, isPending } = authClient.useListPasskeys();
   const passkeys: Row[] = data ?? [];
@@ -44,14 +45,15 @@ export function PasskeyManager() {
   // no await before the passkey call).
   function addPasskey() {
     setAdding(true);
-    const name = newName.trim();
+    const name = newName.trim() || deviceName(navigator.userAgent, navigator.maxTouchPoints);
     void authClient.passkey
-      .addPasskey(name ? { name } : undefined)
+      .addPasskey({ name })
       .then((res) => {
         if (res?.error) {
           toast.error("Could not add a passkey on this device.");
         } else {
           setNewName("");
+          writePasskeyMemory(userId, { here: true });
           toast.success("Passkey added. Next time, sign in with one tap.");
         }
       })

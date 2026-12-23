@@ -7,6 +7,7 @@ import { Fingerprint, Mail } from "lucide-react";
 import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
+import { notePasskeyUsed } from "@/lib/passkey-memory";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +26,7 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
       if (res?.error) {
         toast.error("Passkey sign-in did not work. Use the email link below.");
       } else {
+        notePasskeyUsed();
         router.push("/");
         router.refresh();
       }

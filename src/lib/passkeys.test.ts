@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { deviceHint, formatAdded, isLastPasskey, passkeyLabel } from "./passkeys";
+import {
+  ASK_AGAIN_MS,
+  deviceHint,
+  deviceName,
+  formatAdded,
+  isLastPasskey,
+  parsePasskeyMemory,
+  passkeyLabel,
+  shouldOfferPasskey,
+} from "./passkeys";
 
 describe("passkeyLabel", () => {
   it("uses the name when present", () => {
@@ -52,5 +61,41 @@ describe("isLastPasskey", () => {
     expect(isLastPasskey(1)).toBe(true);
     expect(isLastPasskey(2)).toBe(false);
     expect(isLastPasskey(0)).toBe(false);
+  });
+});
+
+describe("shouldOfferPasskey", () => {
+  const NOW = Date.UTC(2027, 0, 5);
+  it("offers on a device that has none", () => {
+    expect(shouldOfferPasskey({}, false, NOW)).toBe(true);
+    expect(shouldOfferPasskey({}, true, NOW)).toBe(true);
+  });
+  it("stays quiet where one was made or used", () => {
+    expect(shouldOfferPasskey({ here: true }, true, NOW)).toBe(false);
+  });
+  it("offers again when the login has no passkeys left", () => {
+    expect(shouldOfferPasskey({ here: true }, false, NOW)).toBe(true);
+  });
+  it("respects Not now until the time is up", () => {
+    expect(shouldOfferPasskey({ askAfter: NOW + ASK_AGAIN_MS }, false, NOW)).toBe(false);
+    expect(shouldOfferPasskey({ askAfter: NOW }, false, NOW)).toBe(true);
+  });
+});
+
+describe("parsePasskeyMemory", () => {
+  it("reads what was stored and ignores the rest", () => {
+    expect(parsePasskeyMemory('{"here":true,"askAfter":5,"x":1}')).toEqual({ here: true, askAfter: 5 });
+    for (const bad of [null, "", "nope", "null", "3", '{"here":"yes","askAfter":"soon"}']) expect(parsePasskeyMemory(bad)).toEqual({});
+  });
+});
+
+describe("deviceName", () => {
+  it("names the device", () => {
+    expect(deviceName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X)", 5)).toBe("iPhone");
+    expect(deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 5)).toBe("iPad");
+    expect(deviceName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)", 0)).toBe("Mac");
+    expect(deviceName("Mozilla/5.0 (Linux; Android 15; Pixel 9)", 5)).toBe("Android");
+    expect(deviceName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)", 0)).toBe("Windows PC");
+    expect(deviceName("", 0)).toBe("This device");
   });
 });

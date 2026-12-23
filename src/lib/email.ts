@@ -95,7 +95,7 @@ export async function sendInviteEmail(
   }
   const baseUrl = process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL;
 
-  const text = `${inviterName} invited you to Vacation Timeline.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey on the Account page so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
+  const text = `${inviterName} invited you to Vacation Timeline.\n\nOpen ${loginUrl} and enter this exact email address (${to}) to get a sign-in link. Once you are in, you can add a passkey under Settings so signing in is one tap next time.\n\nThis invitation does not expire. If you were not expecting it, you can ignore this email.`;
   const safeUrl = escapeHtml(loginUrl);
   const safeTo = escapeHtml(to);
   const safeName = escapeHtml(inviterName);
@@ -110,7 +110,7 @@ export async function sendInviteEmail(
         <div style="margin:0 0 20px;text-align:center;">
           <a href="${safeUrl}" style="display:inline-block;padding:12px 28px;background:#b3562e;color:#fffdf8;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Open the login page</a>
         </div>
-        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">Once you are in, add a passkey on the Account page so signing in is one tap next time. If you were not expecting this, you can ignore this email.</p>
+        <p style="margin:0;color:#8d7c63;font-size:13px;line-height:1.6;">Once you are in, add a passkey under Settings so signing in is one tap next time. If you were not expecting this, you can ignore this email.</p>
       </td></tr>
     </table>
   </td></tr></table>

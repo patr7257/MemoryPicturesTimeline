@@ -15,7 +15,6 @@ import {
   Settings,
   ShieldCheck,
   Upload,
-  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -37,7 +36,7 @@ import { cn } from "@/lib/utils";
 
 export type NavViewer = { name: string; email: string; role: Role };
 
-const ICONS: Record<Exclude<NavSection, "account">, LucideIcon> = {
+const ICONS: Record<NavSection, LucideIcon> = {
   timeline: Images,
   vacations: Plane,
   upload: Upload,
@@ -57,8 +56,7 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
   const moreActive =
     section === "countries" ||
     section === "family" ||
-    section === "settings" ||
-    section === "account";
+    section === "settings";
 
   function askSignOut() {
     setMoreOpen(false);
@@ -81,24 +79,21 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
               const Icon = ICONS[tab.key];
               const active = section === tab.key;
               const primary = tab.key === "upload";
-              const iconOnly = tab.iconOnly === true;
               return (
                 <Button
                   key={tab.key}
                   variant={primary ? (active ? "default" : "secondary") : "ghost"}
                   nativeButton={false}
                   aria-current={active ? "page" : undefined}
-                  aria-label={iconOnly ? tab.label : undefined}
                   className={cn(
                     "h-9 px-2 text-[13px] whitespace-nowrap lg:px-3 lg:text-sm",
-                    iconOnly && "w-9 px-0 lg:px-0",
                     !primary && active && "bg-muted font-semibold text-foreground",
                     primary && "mx-0.5",
                   )}
                   render={<Link href={tab.href} />}
                 >
-                  <Icon data-slot="icon" className={iconOnly ? undefined : "hidden lg:block"} />
-                  {!iconOnly && tab.label}
+                  <Icon data-slot="icon" className="hidden lg:block" />
+                  {tab.label}
                 </Button>
               );
             })}
@@ -108,10 +103,10 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label="Account menu"
-                aria-current={section === "account" ? "page" : undefined}
+                aria-current={section === "settings" ? "page" : undefined}
                 className={cn(
                   "flex h-11 items-center gap-2 rounded-full pr-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:h-9 md:pr-2.5",
-                  section === "account" && "bg-muted",
+                  section === "settings" && "bg-muted",
                 )}
               >
                 <Avatar>
@@ -122,8 +117,8 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
                 <span className="hidden max-w-28 truncate lg:inline">{viewer.name}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-44">
-                <DropdownMenuItem render={<Link href="/account" />} className="min-h-10">
-                  <UserRound /> Account
+                <DropdownMenuItem render={<Link href="/settings" />} className="min-h-10">
+                  <Settings /> Settings
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="min-h-10" onClick={() => setSignOutOpen(true)}>
@@ -189,9 +184,6 @@ export function AppNav({ viewer }: { viewer: NavViewer }) {
             <SheetLink href="/settings" Icon={Settings} active={section === "settings"} onNavigate={() => setMoreOpen(false)}>
               Settings
             </SheetLink>
-            <SheetLink href="/account" Icon={UserRound} active={section === "account"} onNavigate={() => setMoreOpen(false)}>
-              Account
-            </SheetLink>
             <li>
               <button
                 type="button"
@@ -252,7 +244,7 @@ function SheetLink({
   onNavigate,
   children,
 }: {
-  href: "/countries" | "/family" | "/settings" | "/account";
+  href: "/countries" | "/family" | "/settings";
   Icon: LucideIcon;
   active: boolean;
   onNavigate: () => void;

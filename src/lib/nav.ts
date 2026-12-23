@@ -9,11 +9,10 @@ export type NavSection =
   | "countries"
   | "family"
   | "admin"
-  | "settings"
-  | "account";
+  | "settings";
 
 export type NavTab = {
-  key: Exclude<NavSection, "account">;
+  key: NavSection;
   href:
     | "/timeline"
     | "/vacations"
@@ -21,14 +20,12 @@ export type NavTab = {
     | "/map"
     | "/countries"
     | "/family"
-    | "/admin"
-    | "/settings";
+    | "/admin";
   label: string;
-  // Rendered as an icon with an accessible name only, at every width.
-  iconOnly?: boolean;
 };
 
 // Desktop tab order. "Add photos" (upload) is the emphasised primary action.
+// Settings is not a tab: it is behind the avatar.
 export const NAV_TABS: readonly NavTab[] = [
   { key: "timeline", href: "/timeline", label: "Timeline" },
   { key: "vacations", href: "/vacations", label: "Vacations" },
@@ -36,18 +33,23 @@ export const NAV_TABS: readonly NavTab[] = [
   { key: "map", href: "/map", label: "Map" },
   { key: "countries", href: "/countries", label: "Countries" },
   { key: "family", href: "/family", label: "Family" },
-  { key: "settings", href: "/settings", label: "Settings", iconOnly: true },
 ];
 
 // Super admins only, desktop bar only (never the phone tab bar).
 export const ADMIN_TAB: NavTab = { key: "admin", href: "/admin", label: "Admin" };
 
-// The desktop tabs for a role: the admin tab sits before Settings.
+// The desktop tabs for a role: the admin tab comes last.
 export function desktopTabs(role: string): readonly NavTab[] {
-  if (role !== "super_admin") return NAV_TABS;
-  const i = NAV_TABS.findIndex((t) => t.key === "settings");
-  return [...NAV_TABS.slice(0, i), ADMIN_TAB, ...NAV_TABS.slice(i)];
+  return role === "super_admin" ? [...NAV_TABS, ADMIN_TAB] : NAV_TABS;
 }
+
+// The pages of /settings, in order.
+export const SETTINGS_TABS = [
+  { href: "/settings", label: "Profile" },
+  { href: "/settings/security", label: "Sign-in" },
+  { href: "/settings/notifications", label: "Notifications" },
+  { href: "/settings/subscription", label: "Subscription" },
+] as const;
 
 const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["timeline", "timeline"],
@@ -63,7 +65,7 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["admin", "admin"],
   ["settings", "settings"],
   ["notifications", "settings"],
-  ["account", "account"],
+  ["account", "settings"],
 ];
 
 export function activeSection(pathname: string): NavSection | null {
