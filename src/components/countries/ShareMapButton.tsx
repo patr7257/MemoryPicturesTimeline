@@ -100,7 +100,7 @@ export function ShareMapButton({
       onClick={share}
       disabled={busy || !ready}
       aria-busy={busy}
-      className="h-11 self-end md:h-8"
+      className="h-11 self-end pointer-fine:h-8"
     >
       {slow ? <Loader2 aria-hidden className="animate-spin" /> : <Share2 aria-hidden />}
       Share map

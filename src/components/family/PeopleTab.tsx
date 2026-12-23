@@ -46,9 +46,9 @@ import { isPaletteKey } from "@/lib/person-colors";
 import { soleTripsNote } from "@/lib/share-rules";
 
 const FILTER_PARAM = "family";
-const btn = "h-11 sm:h-8";
-const iconBtn = "size-11 sm:size-7";
-const inputCls = "h-11 text-base sm:h-8 sm:text-xs";
+const btn = "h-11 pointer-fine:h-8";
+const iconBtn = "size-11 pointer-fine:size-7";
+const inputCls = "h-11 text-base pointer-fine:h-8 sm:text-xs";
 
 function sameSet(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((x) => b.includes(x));
@@ -85,6 +85,11 @@ function PersonCard({
     });
   }
 
+  function cancelRename() {
+    setRenaming(false);
+    setName(person.name);
+  }
+
   function pickColor(key: string | null) {
     startTransition(async () => {
       const res = await setPersonColor(person.id, key);
@@ -103,7 +108,7 @@ function PersonCard({
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       {renaming ? (
-        <form onSubmit={saveName} className="flex items-center gap-2">
+        <form onSubmit={saveName} onKeyDown={(e) => e.key === "Escape" && cancelRename()} className="flex items-center gap-2">
           <Input
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -125,10 +130,7 @@ function PersonCard({
             variant="ghost"
             className={iconBtn}
             aria-label="Cancel"
-            onClick={() => {
-              setRenaming(false);
-              setName(person.name);
-            }}
+            onClick={cancelRename}
           >
             <X />
           </Button>
@@ -311,7 +313,7 @@ export function PeopleTab({
                 aria-pressed={on}
                 onClick={() => chooseFilter(c.id)}
                 className={cn(
-                  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors sm:min-h-8 sm:px-3",
+                  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors pointer-fine:min-h-8 sm:px-3",
                   on
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground",

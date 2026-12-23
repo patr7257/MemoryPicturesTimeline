@@ -119,7 +119,7 @@ export function CountryCard({
               <Button
                 variant={visited ? "default" : "outline"}
                 aria-pressed={visited}
-                className="h-11 px-4 sm:h-9"
+                className="h-11 px-4 pointer-fine:h-9"
                 onClick={() => !visited && onStatus("visited")}
               >
                 <Check data-icon="inline-start" /> Visited
@@ -128,7 +128,7 @@ export function CountryCard({
                 variant={wishlist ? "default" : "outline"}
                 aria-pressed={wishlist}
                 className={cn(
-                  "h-11 px-4 sm:h-9",
+                  "h-11 px-4 pointer-fine:h-9",
                   wishlist && "bg-country-wishlist text-primary-foreground hover:bg-country-wishlist/85",
                 )}
                 onClick={() => !wishlist && onStatus("wishlist")}
@@ -136,7 +136,7 @@ export function CountryCard({
                 <Star data-icon="inline-start" /> Want to go
               </Button>
               {mark && (
-                <Button variant="destructive" className="h-11 px-4 sm:h-9" disabled={removing} onClick={remove}>
+                <Button variant="destructive" className="h-11 px-4 pointer-fine:h-9" disabled={removing} onClick={remove}>
                   <Trash2 data-icon="inline-start" /> Remove
                 </Button>
               )}
@@ -164,7 +164,7 @@ export function CountryCard({
                       void commitYear();
                     }
                   }}
-                  className="h-11 w-32 rounded-md bg-card text-base tabular-nums sm:h-9 sm:text-sm md:text-sm"
+                  className="h-11 w-32 rounded-md bg-card text-base tabular-nums pointer-fine:h-9 sm:text-sm md:text-sm"
                 />
                 {yearError && (
                   <p id="country-year-error" role="alert" className="text-destructive">

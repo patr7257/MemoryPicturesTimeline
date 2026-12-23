@@ -11,8 +11,8 @@ import { NO_FAMILY, peopleForFilter, planSubmit, submitLabel } from "@/lib/famil
 import type { AdminPerson } from "@/lib/member-queries";
 
 const selectClass =
-  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-sm";
-const inputClass = "h-11 text-base sm:h-9 sm:text-sm";
+  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9 sm:text-sm";
+const inputClass = "h-11 text-base pointer-fine:h-9 sm:text-sm";
 
 type Who = "new" | "existing";
 
@@ -155,14 +155,14 @@ export function AddOrInviteForm({
               ["existing", "Someone already here"],
             ] as const
           ).map(([value, label]) => (
-            <label key={value} className="flex min-h-11 items-center gap-3 text-sm sm:min-h-8">
+            <label key={value} className="flex min-h-11 items-center gap-3 text-sm pointer-fine:min-h-8">
               <input
                 type="radio"
                 name="add-or-invite-who"
                 value={value}
                 checked={who === value}
                 onChange={() => chooseWho(value)}
-                className="size-5 sm:size-4"
+                className="size-5 pointer-fine:size-4"
               />
               {label}
             </label>
@@ -274,7 +274,7 @@ export function AddOrInviteForm({
         </p>
       )}
 
-      <Button type="submit" disabled={!plan.ok || pending} className="h-11 sm:h-8 sm:self-start">
+      <Button type="submit" disabled={!plan.ok || pending} className="h-11 pointer-fine:h-8 sm:self-start">
         {submitLabel(input)}
       </Button>
     </form>

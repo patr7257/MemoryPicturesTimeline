@@ -22,9 +22,9 @@ import type { LoginEntry } from "@/lib/members";
 type Person = { id: string; name: string };
 type MemberEntry = Extract<LoginEntry, { kind: "member" }>;
 
-const btn = "h-11 sm:h-8";
+const btn = "h-11 pointer-fine:h-8";
 const selectClass =
-  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 sm:h-9 sm:text-sm";
+  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9 sm:text-sm";
 
 function StatusBadge({ entry }: { entry: LoginEntry }) {
   if (entry.status === "invited") return <Badge variant="outline">Invited</Badge>;

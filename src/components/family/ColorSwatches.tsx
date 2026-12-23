@@ -37,13 +37,13 @@ export function ColorSwatches({
             disabled={disabled || taken}
             onClick={() => onPick(selected ? null : c.key)}
             className={cn(
-              "flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed sm:size-8",
+              "flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed pointer-fine:size-8",
               taken && "opacity-30",
             )}
           >
             <span
               className={cn(
-                "flex size-7 items-center justify-center rounded-full border border-black/10 text-white sm:size-6",
+                "flex size-7 items-center justify-center rounded-full border border-black/10 text-white pointer-fine:size-6",
                 selected && "ring-2 ring-foreground ring-offset-2 ring-offset-card",
               )}
               style={{ backgroundColor: c.hex }}
