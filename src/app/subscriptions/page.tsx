@@ -11,7 +11,7 @@ import { PAGE_TEXT, pricingVisible } from "@/lib/pricing-copy";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: `${PAGE_TEXT.title} | Vacation Timeline`,
+  title: PAGE_TEXT.title,
 };
 
 export default async function SubscriptionsPage() {

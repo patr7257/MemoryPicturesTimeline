@@ -13,7 +13,7 @@ import { PAGE_TEXT } from "@/lib/pricing-copy";
 import { CLOSED, signupOpen } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Sign up | Vacation Timeline" };
+export const metadata: Metadata = { title: "Sign up" };
 
 // The iPhone app sends people here in Safari; they log in to the app afterwards.
 export default async function SignupPage() {

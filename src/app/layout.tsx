@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   // Resolves the file-based og:image / twitter:image (src/app/opengraph-image.png,
   // twitter-image.png) to absolute URLs. One generic image, never per photo.
   metadataBase: new URL("https://vacationtimeline.com"),
-  title: "Vacation Timeline",
+  title: { default: "Vacation Timeline", template: "%s | Vacation Timeline" },
   description: "Our family photo timeline: every trip, down memory lane.",
   robots: { index: false, follow: false },
   twitter: { card: "summary_large_image" },

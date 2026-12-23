@@ -28,7 +28,7 @@ import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
-import { NoFamilyNote } from "@/components/vacations/HomeFamilySelect";
+import { NoFamilyNote } from "@/components/vacations/NoFamilyNote";
 import { VacationFields } from "@/components/vacations/VacationFields";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

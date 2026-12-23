@@ -292,7 +292,8 @@ multi-tenancy work.
   holding work a reload would lose sets `data-unsaved-work` on its root.
 - **The family is the customer**: a family pays for storage, not for seats
   or (so far) features. Every vacation has one home family
-  (`trips.family_id`), picked on create and changeable on the edit form;
+  (`trips.family_id`), the active family on create; the edit form
+  can move it to the active family;
   it decides whose storage holds the photos and never who sees the vacation.
   Rules in `src/lib/home-family.ts` (pure, tested): a member picks only a
   family they are in, a super admin any; a member in no family cannot create

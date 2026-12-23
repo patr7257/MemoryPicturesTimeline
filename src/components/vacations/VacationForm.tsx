@@ -12,7 +12,7 @@ import type { PersonRef } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import type { PickerFamily } from "./PeoplePicker";
-import { NoFamilyNote } from "./HomeFamilySelect";
+import { NoFamilyNote } from "./NoFamilyNote";
 import { VacationFields } from "./VacationFields";
 
 export type VacationFormProps = {
