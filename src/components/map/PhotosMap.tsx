@@ -6,13 +6,14 @@
 // (src/lib/photo-clusters.ts). Tapping a stack zooms in to where it splits;
 // a stack of photos taken at one exact spot opens a grid instead. Tapping a
 // photo opens a popup with a link to its vacation.
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Map, Marker, Popup, type MapRef } from "react-map-gl/maplibre";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
 import { imgUrl } from "@/lib/img-url";
+import { panToFit } from "@/lib/map-fit";
 import {
   CLUSTER_MAX_ZOOM,
   createPhotoIndex,
@@ -76,14 +77,37 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
     if (mapRef.current) setView(viewOf(mapRef.current));
   }, []);
 
+  // The map credits start folded away behind their button: opened, they cover
+  // a phone's map. MapLibre itself folds them only at the first drag.
+  const onLoad = useCallback(() => {
+    const credits = mapRef.current?.getContainer().querySelector("details.maplibregl-ctrl-attrib");
+    credits?.removeAttribute("open");
+    credits?.classList.remove("maplibregl-compact-show");
+    sync();
+  }, [sync]);
+
+  // MapLibre opens a popup on the side with most room; pan when that is not enough.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const map = mapRef.current;
+      const popup = map?.getContainer().querySelector(".maplibregl-popup-content");
+      if (!map || !popup) return;
+      const by = panToFit(popup.getBoundingClientRect(), map.getContainer().getBoundingClientRect());
+      if (by) map.panBy(by, { duration: 250 });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
+
   return (
-    <div className="mx-auto h-[70dvh] max-w-5xl overflow-hidden rounded-lg border">
+    <div className="mx-auto h-[max(18rem,min(70dvh,calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] max-w-5xl overflow-hidden rounded-lg border">
       <Map
         ref={mapRef}
         initialViewState={initialViewState}
         mapStyle="https://tiles.openfreemap.org/styles/liberty"
         style={{ width: "100%", height: "100%" }}
-        onLoad={sync}
+        attributionControl={{ compact: true }}
+        onLoad={onLoad}
         onMove={sync}
         onClick={() => setOpen(null)}
       >
@@ -158,7 +182,6 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
           <Popup
             longitude={open.photo.lng}
             latitude={open.photo.lat}
-            anchor="top"
             onClose={() => setOpen(null)}
             closeButton={false}
             closeOnClick={false}
@@ -171,15 +194,15 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
                 <img
                   src={imgUrl(open.photo.id, 400)}
                   alt=""
-                  className="aspect-[4/3] w-full bg-muted object-cover"
+                  className="aspect-[4/3] w-full bg-muted object-cover [@media(max-height:700px)]:aspect-[2/1]"
                 />
               </Link>
-              <p className="font-hand text-xl leading-tight">{open.photo.tripTitle}</p>
+              <p className="line-clamp-2 font-hand text-xl leading-tight">{open.photo.tripTitle}</p>
               <p className="text-xs text-muted-foreground">
                 {[formatPhotoDateTime(open.photo.takenAt), open.photo.city].filter(Boolean).join(" · ") ||
                   "Date unknown"}
               </p>
-              <Link href={`/trips/${open.photo.tripId}`} className="text-sm text-primary underline">
+              <Link href={`/trips/${open.photo.tripId}`} className="flex items-center text-sm text-primary underline pointer-coarse:min-h-11">
                 Open vacation
               </Link>
             </div>
@@ -190,7 +213,6 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
           <Popup
             longitude={open.lng}
             latitude={open.lat}
-            anchor="top"
             onClose={() => setOpen(null)}
             closeButton={false}
             closeOnClick={false}
@@ -198,7 +220,7 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
           >
             <div className="flex flex-col gap-1.5 p-1">
               <p className="text-xs text-muted-foreground">{open.photos.length} photos taken here</p>
-              <ul className="grid max-h-60 grid-cols-3 gap-1 overflow-y-auto">
+              <ul className="grid max-h-60 [@media(max-height:500px)]:max-h-40 grid-cols-3 gap-1 overflow-y-auto">
                 {open.photos.map((p) => (
                   <li key={p.id}>
                     <button
