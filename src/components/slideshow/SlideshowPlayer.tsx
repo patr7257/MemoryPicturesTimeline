@@ -31,6 +31,7 @@ import {
 } from "@/components/slideshow/transitions";
 import { VacationStage } from "@/components/slideshow/VacationStage";
 import { Button } from "@/components/ui/button";
+import { nextStop } from "@/lib/focus-loop";
 import { imgUrl } from "@/lib/img-url";
 import {
   stepIndex,
@@ -319,20 +320,27 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
     };
   }, []);
 
-  // Lock page scroll behind the stage; focus the stage for keyboard use.
+  // Lock page scroll behind the stage; focus the stage for keyboard use, and
+  // give focus back to the button that started the show.
   useEffect(() => {
     const prev = document.body.style.overflow;
+    const opener = document.activeElement;
     document.body.style.overflow = "hidden";
     stageRef.current?.focus();
     return () => {
       document.body.style.overflow = prev;
+      if (opener instanceof HTMLElement) opener.focus({ preventScroll: true });
     };
   }, []);
 
   // Auto-hide the controls while playing.
   useEffect(() => {
     if (!playing || ended || !controlsVisible) return;
-    const t = setTimeout(() => setControlsVisible(false), CONTROLS_HIDE_MS);
+    const t = setTimeout(() => {
+      // A hidden control cannot keep focus; the stage takes it.
+      if (stageRef.current?.contains(document.activeElement)) stageRef.current.focus();
+      setControlsVisible(false);
+    }, CONTROLS_HIDE_MS);
     return () => clearTimeout(t);
   }, [playing, ended, controlsVisible, activity]);
 
@@ -344,6 +352,17 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
         e.preventDefault();
         exit();
         return;
+      case "Tab": {
+        // Focus stays in the player; the page behind is covered. The first Tab
+        // brings hidden controls back, the next one moves into them.
+        e.preventDefault();
+        const stops = [...(stageRef.current?.querySelectorAll<HTMLElement>("button") ?? [])].filter(
+          (b) => !b.closest("[inert]"),
+        );
+        const at = stops.indexOf(document.activeElement as HTMLElement);
+        stops[nextStop(stops.length, at, e.shiftKey)]?.focus();
+        break;
+      }
       case " ":
         if (onControl) return;
         e.preventDefault();
@@ -412,7 +431,7 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
       aria-label="Slideshow"
       tabIndex={-1}
       className={
-        "fixed inset-0 z-[60] touch-none overflow-hidden overscroll-none bg-black text-white outline-none select-none" +
+        "fixed inset-0 z-[60] touch-none overflow-hidden overscroll-none bg-black text-white outline-none select-none [--focus:white]" +
         (controlsVisible || !playing ? "" : " cursor-none")
       }
       onPointerDown={onPointerDown}
@@ -465,7 +484,9 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
       <div
         inert={!controlsVisible && !ended}
         className={
-          "absolute inset-x-0 top-1 flex items-center justify-between bg-gradient-to-b from-black/70 to-transparent px-2 pt-[env(safe-area-inset-top)] pb-6 transition-opacity duration-300 " +
+          "absolute inset-x-0 top-1 flex items-center justify-between pt-[env(safe-area-inset-top)] pr-[max(0.5rem,env(safe-area-inset-right))] pb-6 pl-[max(0.5rem,env(safe-area-inset-left))] transition-opacity duration-300 " +
+          // The vacation stage is black up here, and sideways its title sits in this row.
+          (isVacation ? "" : "bg-gradient-to-b from-black/70 to-transparent ") +
           (controlsVisible || ended ? "opacity-100" : "pointer-events-none opacity-0")
         }
       >

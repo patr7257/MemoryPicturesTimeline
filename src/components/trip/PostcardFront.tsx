@@ -28,7 +28,7 @@ export function PostcardFront({
           onTurn();
         }
       }}
-      className="flex h-full cursor-pointer flex-col bg-white px-3 pt-3 pb-1 outline-none focus-visible:ring-4 focus-visible:ring-ring/60 sm:px-4 sm:pt-4"
+      className="flex h-full cursor-pointer flex-col bg-white px-3 pt-3 pb-1 -outline-offset-4! sm:px-4 sm:pt-4 sm:[@media(max-height:500px)]:px-2 sm:[@media(max-height:500px)]:pt-2 sm:[@media(max-height:500px)]:pb-0"
     >
       <div className="flex min-h-0 flex-1 items-center justify-center">
         {/* The proxy serves the 1200px WebP; no next/image by design. */}
@@ -42,7 +42,7 @@ export function PostcardFront({
       </div>
       <p
         aria-hidden
-        className="flex h-12 shrink-0 items-center justify-center px-2 text-center font-hand text-2xl leading-none text-neutral-700 sm:h-14 sm:text-3xl"
+        className="flex h-12 shrink-0 items-center justify-center px-2 text-center font-hand text-2xl leading-tight text-neutral-700 sm:h-14 sm:text-3xl sm:[@media(max-height:500px)]:h-9 sm:[@media(max-height:500px)]:text-2xl"
       >
         <span className="truncate">{line}</span>
       </p>
