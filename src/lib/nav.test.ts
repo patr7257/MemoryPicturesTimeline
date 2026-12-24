@@ -10,7 +10,6 @@ import {
   settingsBackHref,
   slideshowHref,
   tabSection,
-  textOn,
   viewerInitial,
 } from "./nav";
 
@@ -159,13 +158,6 @@ describe("slideshowHref", () => {
   it("is bare without a filter", () => {
     expect(slideshowHref("")).toBe("/slideshow");
     expect(slideshowHref("q=rome")).toBe("/slideshow");
-  });
-});
-
-describe("textOn", () => {
-  it("is white on dark colours and black on light ones", () => {
-    for (const dark of ["#000000", "#a33200", "#5d48b1", "#962d76"]) expect(textOn(dark)).toBe("#ffffff");
-    for (const light of ["#ffffff", "#a4af0a", "#61a4ff", "#e88761"]) expect(textOn(light)).toBe("#000000");
   });
 });
 

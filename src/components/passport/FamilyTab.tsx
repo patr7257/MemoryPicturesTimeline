@@ -36,7 +36,7 @@ export function FamilyTab({ ranking }: { ranking: RankingRow[] }) {
     return <p className="py-10 text-center text-muted-foreground">There is nobody in this family yet.</p>;
   }
   return (
-    <div className="mx-auto max-w-2xl">
+    <div>
       {best && (
         <p className="mb-4 flex items-center gap-3.5 bg-accent p-3.5">
           <Dot row={best} className="size-13 shrink-0 text-2xl" />

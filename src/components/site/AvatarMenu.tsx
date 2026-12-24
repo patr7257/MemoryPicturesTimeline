@@ -12,7 +12,8 @@ import { Play, Users } from "lucide-react";
 
 import { useAppHref } from "@/components/demo/DemoProvider";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { slideshowHref, textOn } from "@/lib/nav";
+import { slideshowHref } from "@/lib/nav";
+import { textOn } from "@/lib/person-colors";
 import { cn } from "@/lib/utils";
 
 // One icon column: every row has the same padding, gap and icon size.

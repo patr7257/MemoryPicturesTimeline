@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 // Builds what the passport stamps are drawn from:
 //   src/lib/passport/stamp-catalog.json      one entry per country in country-catalog.json
 //   src/lib/passport/stamp-shapes.json       country key to silhouette, an SVG path in a 100 by 100 box

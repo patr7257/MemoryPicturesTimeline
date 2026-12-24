@@ -37,11 +37,14 @@ export type DemoPassportInput = {
 
 // Everyone added their photos the day after taking them.
 const addedAt = (p: Photo) => p.takenAt.getTime() + DAY_MS;
+const noon = (day: string) => Date.parse(`${day}T12:00:00.000Z`);
 
 // The example stands still two days after its last photo was added, so the
 // newest vacation counts for "this week" whenever somebody looks.
-export function demoNow(photos: readonly Photo[]): number {
-  return Math.max(...photos.map(addedAt)) + 2 * DAY_MS;
+// Without photos it goes by the vacations.
+export function demoNow(photos: readonly Photo[], trips: readonly Trip[]): number {
+  const added = photos.length > 0 ? photos.map(addedAt) : trips.map((t) => noon(t.endDate ?? t.startDate));
+  return Math.max(...added) + 2 * DAY_MS;
 }
 
 // A little use of the app in the last weeks, for the ranks page.
@@ -62,7 +65,7 @@ function eventsOf(now: number): NonNullable<LoginFacts["events"]> {
 
 export function demoPassports(input: DemoPassportInput): PassportView[] {
   const { people, trips, photos, notes, designOf, regionOf } = input;
-  const now = demoNow(photos);
+  const now = demoNow(photos, trips);
 
   const vacations = trips.map((t): VacationFact => {
     const own = photos.filter((p) => p.tripId === t.id);
@@ -74,7 +77,7 @@ export function demoPassports(input: DemoPassportInput): PassportView[] {
       place: t.locationName,
       placeKey: t.countryKey,
       createdBy: t.createdBy,
-      createdAt: own.length > 0 ? Math.min(...own.map(addedAt)) : Date.parse(`${t.startDate}T12:00:00.000Z`),
+      createdAt: own.length > 0 ? Math.min(...own.map(addedAt)) : noon(t.startDate),
       peopleCount: t.personIds.length,
       complete: Boolean(t.coverPhotoId && t.endDate && t.locationName && t.description),
       photos: own.map((p) => ({

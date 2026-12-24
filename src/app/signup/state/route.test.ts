@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// The path alias is not set up in the tests.
+vi.mock("@/lib/signup", () => vi.importActual("../../../lib/signup"));
+
 import { GET } from "./route";
 
 afterEach(() => vi.unstubAllEnvs());

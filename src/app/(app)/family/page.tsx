@@ -25,7 +25,7 @@ export default async function FamilyPage({
     invite,
     family,
   });
-  if (to) redirect(to);
+  if (to) redirect(to as Route);
 
   return (
     <main className="mx-auto max-w-xl px-4 pt-6 pb-8 sm:px-6 md:pb-24">

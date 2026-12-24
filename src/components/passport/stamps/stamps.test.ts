@@ -90,7 +90,8 @@ describe("StampArt", () => {
     expect(again.match(/color:(#\w+)/)?.[1]).not.toBe(first.match(/color:(#\w+)/)?.[1]);
   });
 
-  it("draws every country, dated, by year, undated and as a return, inside the smallest readable size", () => {
+  // Some thousand drawings: more than the usual five seconds on a busy machine.
+  it("draws every country, dated, by year, undated and as a return, inside the smallest readable size", { timeout: 60_000 }, () => {
     const small: string[] = [];
     for (const c of countries) {
       const base = { id: `trip:${c.key}`, countryKey: c.key, countryName: c.name };

@@ -20,7 +20,7 @@ const noChange = () => () => {};
 export function useInAppShell(): boolean {
   return useSyncExternalStore(
     noChange,
-    () => isAppShell(window),
+    () => isAppShell(window as never),
     () => false,
   );
 }

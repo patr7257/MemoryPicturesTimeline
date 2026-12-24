@@ -62,10 +62,9 @@ export function PassportScreen({ view }: { view: PassportView }) {
 
   useEffect(() => () => window.clearTimeout(saving.current), []);
 
-
   return (
     <main className="mx-auto max-w-6xl pt-2 pb-2">
-      <div className="mx-auto max-w-3xl px-4">
+      <div className="px-4">
         {view.isOwn ? (
           <h1 className="sr-only">Your passport</h1>
         ) : (
@@ -81,14 +80,14 @@ export function PassportScreen({ view }: { view: PassportView }) {
       {/* Stays in sight on the long tabs, below the app's own header. */}
       <div
         className={cn(
-          "mx-auto max-w-3xl px-4",
+          "px-4",
           tab !== "passport" && "sticky top-[calc(3.5rem+1px+env(safe-area-inset-top))] z-10 bg-background",
         )}
       >
         <RankBar progress={view.progress} celebrate={celebrate} onOpen={openRanks} />
       </div>
       <Tabs value={tab} onValueChange={(value) => openTab(String(value))} className="mt-2 gap-0">
-        <div className="mx-auto w-full max-w-3xl px-4">
+        <div className="px-4">
           <TabsList className="grid w-full grid-cols-3 border border-border p-0 group-data-horizontal/tabs:h-[2.875rem] pointer-coarse:group-data-horizontal/tabs:h-[2.875rem]">
             {TABS.map((t) => (
               <TabsTrigger key={t.key} value={t.key} className="h-full text-[15px] font-bold data-active:bg-card data-active:shadow-sm">

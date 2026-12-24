@@ -69,8 +69,14 @@ describe("demoPassports", () => {
     expect(inger.stamps.map((s) => s.countryKey)).toEqual(["208"]);
   });
 
+  it("works before any photo is there", () => {
+    const [first] = demoPassports({ ...input, photos: [] });
+    expect(new Date(demoNow([], input.trips)).toISOString()).toBe("2026-07-12T12:00:00.000Z");
+    expect(first.stamps).toHaveLength(3);
+  });
+
   it("stands still just after the newest vacation, so it counts for this week", () => {
-    expect(new Date(demoNow(input.photos)).toISOString()).toBe("2026-07-13T10:00:00.000Z");
+    expect(new Date(demoNow(input.photos, input.trips)).toISOString()).toBe("2026-07-13T10:00:00.000Z");
     expect(maja.ranking.map((r) => r.personId)).toEqual([MAJA, INGER]);
     expect(maja.ranking[0].weekXp).toBeGreaterThan(0);
     expect(maja.ranking[0].isViewer).toBe(true);

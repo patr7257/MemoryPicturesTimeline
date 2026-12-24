@@ -236,7 +236,7 @@ export function Book({
         </div>
       </div>
 
-      <div className="mx-auto flex h-13 max-w-3xl items-center px-1.5">
+      <div className="flex h-13 items-center px-1.5">
         <StepButton label="Previous page" disabled={spread === 0} onClick={() => step(-1)}>
           <ChevronLeft className="size-5.5" />
         </StepButton>
