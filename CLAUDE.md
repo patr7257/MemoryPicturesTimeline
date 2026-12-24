@@ -82,7 +82,11 @@ multi-tenancy work.
   everyone in its home family unless `shareWith` names fewer
   (`decideNewShares`), tagged people included, so untagging does not hide it.
   Someone who joins the family later does not see older vacations until they are
-  shared: "Everyone" on the vacation. Photos follow their vacation. Someone a vacation
+  shared: "Everyone" on the vacation. Whoever leaves a family loses, in the same
+  transaction, the shares on its home vacations (`dropSharesOnLeaving`; every
+  delete from `family_people` calls it), keeps their tags and what they added, and
+  gets nothing back by returning. Moving a vacation to another home family changes
+  no share. Photos follow their vacation. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
   admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms

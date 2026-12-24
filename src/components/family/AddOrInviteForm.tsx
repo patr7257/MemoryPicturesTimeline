@@ -223,6 +223,7 @@ export function AddOrInviteForm({
           legend={who === "new" ? "Families" : `Families of ${knownPerson?.name ?? "this person"}`}
           options={families}
           selected={familyIds}
+          saved={who === "new" ? [] : currentFamilyIds}
           disabled={pending}
           onChange={who === "new" ? setNewFamilies : setExistingFamilies}
         />

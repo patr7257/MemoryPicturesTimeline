@@ -73,6 +73,9 @@ export function cleanIdList(raw: unknown): string[] | null {
   return Array.from(new Set(raw as string[]));
 }
 
+// Shown before someone is taken out of a family (dropSharesOnLeaving).
+export const LEAVING_NOTE = "They stop seeing this family's vacations, except the ones they were on or added themselves.";
+
 // Someone whose share the viewer may handle: never their own person.
 export function isShareTarget(v: Viewer, facts: PersonFacts | undefined): boolean {
   return facts !== undefined && facts.id !== v.personId && canShareWith(v, facts);
