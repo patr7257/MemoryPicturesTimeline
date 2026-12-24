@@ -1,5 +1,5 @@
 // Pure shaping for the /admin page. No database access, no machine time zone.
-import { formatBytes, GB, MAX_FAMILY_PEOPLE, PLANS, R2_USD_PER_GB_MONTH, type PlanId } from "./plans";
+import { formatBytes, MAX_FAMILY_PEOPLE, PLANS, type PlanId } from "./plans";
 import { isFull } from "./quota";
 
 export type FamilyRow = {
@@ -15,7 +15,10 @@ export type FamilyRow = {
   lastUploadAt: Date | null;
 };
 
-export type FamilyView = FamilyRow & {
+// What the overview adds. growthBytes: stored in the last 30 days.
+export type AdminFamilyRow = FamilyRow & { growthBytes: number; lastActivityAt: Date | null };
+
+export type FamilyView<T extends FamilyRow = FamilyRow> = T & {
   limitBytes: number | null;
   fraction: number | null;
   overLimit: boolean;
@@ -23,7 +26,7 @@ export type FamilyView = FamilyRow & {
   overPeople: boolean;
 };
 
-export function toFamilyView(row: FamilyRow): FamilyView {
+export function toFamilyView<T extends FamilyRow>(row: T): FamilyView<T> {
   const limitBytes = PLANS[row.planId].storageBytes;
   return {
     ...row,
@@ -35,8 +38,9 @@ export function toFamilyView(row: FamilyRow): FamilyView {
   };
 }
 
-export function monthlyStorageCostDkk(totalBytes: number, usdToDkk: number): number {
-  return (totalBytes / GB) * R2_USD_PER_GB_MONTH * usdToDkk;
+// The fullest first; equal ones by name.
+export function byFullness<T extends FamilyRow>(rows: readonly FamilyView<T>[]): FamilyView<T>[] {
+  return [...rows].sort((a, b) => (b.fraction ?? 0) - (a.fraction ?? 0) || a.name.localeCompare(b.name, "en"));
 }
 
 const COPENHAGEN = "Europe/Copenhagen";

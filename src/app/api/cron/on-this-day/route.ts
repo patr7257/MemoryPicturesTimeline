@@ -7,6 +7,7 @@ import { pushDispatchLog, trips } from "@/db/schema";
 import { dailyUpkeep, recordOnThisDay } from "@/lib/notifications/announce";
 import { onThisDayPayload } from "@/lib/push/copy";
 import { tripAudienceUserIds } from "@/lib/access";
+import { mailCapacityWarnings } from "@/lib/capacity-mail-server";
 import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "@/lib/push/on-this-day";
 import { broadcastPush, pushEnabled } from "@/lib/push/send";
 
@@ -48,6 +49,7 @@ export async function POST(req: Request): Promise<Response> {
   // Dev shares the prod database: with sending off, send nothing and, above all,
   // do not burn today's idempotency slot.
   if (!pushEnabled()) return Response.json({ skipped: "push disabled" });
+  await mailCapacityWarnings();
   if (matches.length === 0) return Response.json({ day: key, trips: 0, sent: 0 });
 
   // Claim the day first: the primary key makes a concurrent or repeated call a no-op.

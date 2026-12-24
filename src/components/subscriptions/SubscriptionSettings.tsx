@@ -1,14 +1,20 @@
-// What /settings/subscription shows: the person's own subscription and, clearly
-// apart from it, the family's. The page looks the facts up.
+// What /settings/subscription shows: the person's own subscription and the
+// family's, a tab each. Both tabs always name what is active. The page looks the
+// facts up; which badge and which card is subscription-tabs.ts.
 import Link from "next/link";
 
 import { FamilyStorage } from "@/components/family/FamilyStorage";
 import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
+import { AddressTabs } from "@/components/ui/address-tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import type { StorageInfo, VacationCount } from "@/lib/family-storage";
-import { planOf, type PersonPlanId } from "@/lib/plans";
+import type { PersonAccess } from "@/lib/person-access";
+import { planOf, PLANS } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
+import { activeFamilyPlan, activePersonPlan, recommendAbove, SUBSCRIPTION_TABS, type SubscriptionTab } from "@/lib/subscription-tabs";
 
 import { BILLING_TEXT, PAID_TEXT, familyCards, personCards } from "./plan-cards";
+import { OldPlanLinks } from "./OldPlanLinks";
 import { PlanPicker } from "./PlanPicker";
 import { WebOnly } from "./WebOnly";
 
@@ -23,89 +29,98 @@ export type FamilySubscription = {
   admins: string[];
 };
 
-// Personal subscriptions are not stored yet, so nobody has a paid one.
-const PERSON_PLAN_NOW: PersonPlanId = "basic";
+const PICKER_TEXT = { ...BILLING_TEXT, ...PAID_TEXT, recommended: PAGE_TEXT.recommended, free: "Nothing to pay", active: "Active" };
 
-const PICKER_TEXT = { ...BILLING_TEXT, ...PAID_TEXT, recommended: PAGE_TEXT.recommended, free: "Nothing to pay" };
+const PANEL = "flex flex-col gap-6 pt-4 text-base";
 
 export function SubscriptionSettings({
   showPlans,
+  access,
   family,
   severalFamilies,
 }: {
   // False in the iPhone app: then no price, no plan to buy and no link to them.
   showPlans: boolean;
+  access: PersonAccess;
   // The active family; null for someone in none.
   family: FamilySubscription | null;
   severalFamilies: boolean;
 }) {
-  const plan = planOf(family?.plan);
+  const person = activePersonPlan(access);
+  const home = activeFamilyPlan(family);
+  const badges: Record<SubscriptionTab, string> = { personal: person.badge, family: home.badge };
+  const founder = planOf(family?.plan).id === "founder";
   return (
     <SettingsPage title="Subscription" intro="There are two kinds: one is yours alone, the other belongs to the whole family.">
-      <section aria-labelledby="own-plan">
-        <h3 id="own-plan" className="text-2xl font-bold">
-          Your subscription
-        </h3>
-        <p className="mt-1 mb-3 text-pretty text-muted-foreground">Extras for you. They follow you into every family you are in.</p>
-        <SettingsCard>
-          <SettingsRow label="Everything is open">
-            Countries, reminders and all slideshows are available to you.
-            {showPlans && <WebOnly> You pay nothing, and the paid plans cannot be bought yet.</WebOnly>}
-          </SettingsRow>
-        </SettingsCard>
-        {showPlans && (
-          <WebOnly>
-            <PlanPicker
-              label="Plans for you"
-              cards={personCards()}
-              currentId={PERSON_PLAN_NOW}
-              text={{ ...PICKER_TEXT, current: "Your plan" }}
-            />
-          </WebOnly>
-        )}
-      </section>
+      <OldPlanLinks />
+      <AddressTabs label="Subscription" tabs={SUBSCRIPTION_TABS.map((t) => ({ ...t, badge: badges[t.id] }))}>
+        <TabsContent value="personal" className={PANEL}>
+          <SettingsCard>
+            <ActivePlan name={person.badge}>
+              {access.reason === "founder-family" ? (
+                <p>Full access for free, because you are in a founder family. It is yours for as long as you are in it.</p>
+              ) : (
+                <p>
+                  Countries, reminders and all slideshows are available to you.
+                  {showPlans && <WebOnly> You have bought nothing and pay nothing: the paid plans cannot be bought yet.</WebOnly>}
+                </p>
+              )}
+              <p className="mt-1">Extras for you follow you into every family you are in.</p>
+            </ActivePlan>
+          </SettingsCard>
+          {showPlans && (
+            <WebOnly>
+              <PlanPicker
+                label="Plans for you"
+                cards={recommendAbove(personCards(), person)}
+                currentId={person.cardId}
+                text={{ ...PICKER_TEXT, current: "Your plan" }}
+              />
+            </WebOnly>
+          )}
+        </TabsContent>
 
-      <section aria-labelledby="family-plan" className="border-t-2 border-border pt-8">
-        <h3 id="family-plan" className="text-2xl font-bold">
-          Family subscription
-        </h3>
-        <p className="mt-1 mb-3 text-pretty text-muted-foreground">
-          Room for the family&apos;s photos, shared by everyone in it.{" "}
-          {showPlans && <WebOnly>Paid for once, for the whole family. </WebOnly>}
-          Managed by the family&apos;s admins.
-        </p>
-        {family === null ? (
-          <p>You are not in a family yet.</p>
-        ) : (
-          <>
-            <SettingsCard>
-              <SettingsRow label={family.name}>
-                <p className="mb-1 text-foreground">{plan.name}</p>
-                <FamilyStorage info={family.storage} counts={family.counts} />
-              </SettingsRow>
-              <SettingsRow label="Managed by">{managedBy(family)}</SettingsRow>
-            </SettingsCard>
-            {showPlans && family.isAdmin && (
-              <WebOnly>
-                {plan.storageBytes === null && (
-                  <p className="mt-6 text-pretty">{plan.name} has no limit, so none of these would give your family more room.</p>
-                )}
-                <PlanPicker
-                  label="Plans for the family"
-                  cards={familyCards()}
-                  currentId={plan.id}
-                  text={{ ...PICKER_TEXT, current: "Family's plan" }}
-                />
-              </WebOnly>
-            )}
-            {severalFamilies && (
-              <Link href="/settings/my-family" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
-                See another of your families
-              </Link>
-            )}
-          </>
-        )}
-      </section>
+        <TabsContent value="family" className={PANEL}>
+          {family === null ? (
+            <p>You are not in a family yet. A family holds the photos, and everyone in it shares the room.</p>
+          ) : (
+            <>
+              <SettingsCard>
+                <ActivePlan name={home.badge} of={family.name}>
+                  <p className="mb-3">
+                    {founder
+                      ? "One of the first families, with the most room there is, for free."
+                      : "Room for the family's photos, shared by everyone in it."}
+                    {showPlans && !founder && <WebOnly> Paid for once, for the whole family.</WebOnly>}
+                  </p>
+                  <FamilyStorage info={family.storage} counts={family.counts} />
+                </ActivePlan>
+                <SettingsRow label="Managed by">{managedBy(family)}</SettingsRow>
+              </SettingsCard>
+              {showPlans && family.isAdmin && (
+                <WebOnly>
+                  {founder && (
+                    <p className="text-pretty">
+                      {home.badge} is not for sale and has as much room as {PLANS.max.name}, so none of these would give your family more.
+                    </p>
+                  )}
+                  <PlanPicker
+                    label="Plans for the family"
+                    cards={recommendAbove(familyCards(), home)}
+                    currentId={home.cardId}
+                    text={{ ...PICKER_TEXT, current: "Family's plan" }}
+                  />
+                </WebOnly>
+              )}
+              {severalFamilies && (
+                <Link href="/settings/my-family" className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
+                  See another of your families
+                </Link>
+              )}
+            </>
+          )}
+        </TabsContent>
+      </AddressTabs>
 
       {showPlans && (
         <WebOnly>
@@ -115,6 +130,20 @@ export function SubscriptionSettings({
         </WebOnly>
       )}
     </SettingsPage>
+  );
+}
+
+// What is active now, at the top of each tab.
+function ActivePlan({ name, of, children }: { name: string; of?: string; children: React.ReactNode }) {
+  return (
+    <div className="py-4">
+      {of && <p className="break-words text-muted-foreground">{of}</p>}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h3 className="text-2xl font-bold">{name}</h3>
+        <span className="bg-primary px-2 py-0.5 text-sm font-bold text-primary-foreground">{PICKER_TEXT.active}</span>
+      </div>
+      <div className="mt-2 text-pretty text-muted-foreground">{children}</div>
+    </div>
   );
 }
 

@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  byFullness,
   decidePlanChange,
   formatDayCopenhagen,
   lastWeeks,
-  monthlyStorageCostDkk,
   toFamilyView,
   weekStartCopenhagen,
   type FamilyRow,
 } from "./admin-stats";
-import { GB } from "./plans";
+import { GB, PLANS } from "./plans";
 
 const row = (over: Partial<FamilyRow> = {}): FamilyRow => ({
   id: "f1",
@@ -47,10 +47,10 @@ describe("toFamilyView", () => {
     expect(toFamilyView(row({ planId: "founder", usedBytes: 40 * GB })).full).toBe(false);
   });
 
-  it("has no limit and no fraction for founder", () => {
+  it("measures founder against the size of max", () => {
     const v = toFamilyView(row({ planId: "founder", usedBytes: 40 * GB }));
-    expect(v.limitBytes).toBeNull();
-    expect(v.fraction).toBeNull();
+    expect(v.limitBytes).toBe(PLANS.max.storageBytes);
+    expect(v.fraction).toBeCloseTo((40 * GB) / (PLANS.max.storageBytes as number), 6);
     expect(v.overLimit).toBe(false);
   });
 
@@ -99,10 +99,15 @@ describe("decidePlanChange", () => {
   });
 });
 
-describe("monthlyStorageCostDkk", () => {
-  it("is GB times the R2 rate times the exchange rate", () => {
-    expect(monthlyStorageCostDkk(100 * GB, 7)).toBeCloseTo(100 * 0.015 * 7, 6);
-    expect(monthlyStorageCostDkk(0, 7)).toBe(0);
+describe("byFullness", () => {
+  it("sorts by the share of the plan used, not by size", () => {
+    const rows = [
+      row({ id: "big", planId: "max", usedBytes: 10 * GB }),
+      row({ id: "small", planId: "free", usedBytes: 1.8 * GB }),
+      row({ id: "none-b", name: "B" }),
+      row({ id: "none-a", name: "A" }),
+    ].map(toFamilyView);
+    expect(byFullness(rows).map((f) => f.id)).toEqual(["small", "big", "none-a", "none-b"]);
   });
 });
 

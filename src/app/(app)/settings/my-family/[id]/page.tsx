@@ -22,6 +22,7 @@ import { getOwnFamilies } from "@/lib/own-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
 import { planOf } from "@/lib/plans";
 import { getFamilySubscription } from "@/lib/subscription-queries";
+import { subscriptionAddress } from "@/lib/subscription-tabs";
 
 export const metadata: Metadata = { title: "My family" };
 
@@ -62,7 +63,7 @@ export default async function OneFamilyPage({ params }: { params: Promise<{ id: 
               <p>{planOf(plan.plan).name}</p>
               {plan.isAdmin && (
                 <Link
-                  href={"/settings/subscription#family-plan" as Route}
+                  href={subscriptionAddress("family") as Route}
                   className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 pointer-fine:min-h-0"
                 >
                   Family subscription
