@@ -47,8 +47,8 @@ export function AppNav({
 
           <MainTabs />
 
-          <div className="ml-auto flex shrink-0 items-center md:ml-0">
-            <HowItWorksButton member className="size-11" />
+          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0 md:gap-3">
+            <HowItWorksButton member />
             <AccountMenu
               viewer={viewer}
               families={families}
