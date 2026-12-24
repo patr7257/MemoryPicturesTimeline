@@ -18,6 +18,7 @@ export function ChangeFamily({
   onSwitch?: () => void;
   label: string;
   name?: string;
+  iconOnly?: boolean;
   align?: "start" | "end";
   className?: string;
 }) {

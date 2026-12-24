@@ -51,10 +51,10 @@ export function AccountMenu({
                   families={families}
                   familyId={activeFamilyId}
                   onSwitch={close}
-                  // Only the chevron shows; its words are for screen readers.
+                  iconOnly
                   label="Change family"
                   align="end"
-                  className="relative h-auto min-h-11 w-11 shrink-0 justify-center self-stretch border-0 bg-transparent px-0 md:pointer-fine:h-auto [&>span]:sr-only"
+                  className="relative h-auto min-h-11 w-11 shrink-0 self-stretch border-0 bg-transparent px-0 md:pointer-fine:h-auto"
                 />
               )}
             </MyFamilyRow>

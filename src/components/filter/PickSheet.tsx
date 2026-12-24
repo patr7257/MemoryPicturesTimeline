@@ -40,6 +40,9 @@ type Props = {
   // Names the field where no visible text does: read as "<name>: <label>".
   name?: string;
   describedBy?: string;
+  // The button is only the chevron: its words are for screen readers, and the
+  // popup gets a width of its own. Otherwise it is exactly as wide as the button.
+  iconOnly?: boolean;
   // Which edge of the button the popup lines up with.
   align?: "start" | "end";
   // From how many options the list gets a search field.
@@ -48,7 +51,7 @@ type Props = {
   search?: (query: string) => readonly PickOption[];
 };
 
-export function PickSheet({ label, title, Icon, className, id, disabled, name, describedBy, align = "start", ...list }: Props) {
+export function PickSheet({ label, title, Icon, className, id, disabled, name, describedBy, iconOnly = false, align = "start", ...list }: Props) {
   const [open, setOpen] = useState(false);
   const mouse = useMediaQuery("(min-width: 768px) and (pointer: fine)");
   const popup = mouse && !list.multiple;
@@ -64,7 +67,8 @@ export function PickSheet({ label, title, Icon, className, id, disabled, name, d
       aria-describedby={describedBy}
       onClick={popup ? undefined : () => setOpen(true)}
       className={cn(
-        "h-11 w-full min-w-0 justify-start gap-2 border-input bg-card px-3 text-sm font-normal md:pointer-fine:h-8 md:pointer-fine:text-xs",
+        "h-11 w-full min-w-0 justify-start gap-2 border-input bg-card px-3 text-sm font-normal md:pointer-fine:h-8",
+        iconOnly && "justify-center [&>span]:sr-only",
         className,
       )}
     >
@@ -98,7 +102,7 @@ export function PickSheet({ label, title, Icon, className, id, disabled, name, d
                 panel.current?.querySelector<HTMLElement>("[aria-pressed=true]") ??
                 true
               }
-              className="flex max-h-[min(var(--available-height),24rem)] w-(--anchor-width) min-w-56 flex-col bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none"
+              className={cn("flex max-h-[min(var(--available-height),24rem)] w-(--anchor-width) flex-col border border-input bg-popover text-popover-foreground shadow-md outline-none duration-150 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none", iconOnly && "min-w-56")}
             >
               {rows}
             </Popover.Popup>
@@ -128,7 +132,7 @@ function PickList({
   search,
   compact,
   onClose,
-}: Omit<Props, "label" | "title" | "Icon" | "className" | "id" | "disabled" | "name" | "describedBy" | "align"> & {
+}: Omit<Props, "label" | "title" | "Icon" | "className" | "id" | "disabled" | "name" | "describedBy" | "iconOnly" | "align"> & {
   // In the popup: smaller rows, and the list scrolls under the search field.
   compact: boolean;
   onClose: () => void;
