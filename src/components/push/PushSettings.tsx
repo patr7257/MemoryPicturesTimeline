@@ -105,8 +105,8 @@ export function PushSettings() {
     <div className="flex flex-col gap-6">
       {support === "app-shell" ? (
         <p className="rounded-lg border bg-card p-5 text-sm">
-          Notifications are not in the iPhone app yet. Your choices below are saved to your account and count on
-          every device where notifications are on.
+          The iPhone app cannot send messages to your phone yet: look under the bell at the top. Your choices below
+          are saved to your account and count on every device where notifications are on.
         </p>
       ) : (
       <div className="flex flex-wrap items-center gap-3">
@@ -140,6 +140,14 @@ export function PushSettings() {
         )}
       </div>
       )}
+
+      <p className="max-w-prose text-pretty text-muted-foreground">
+        Choose what is sent to your devices. What you switch off still shows up quietly under the bell and on{" "}
+        <Link href="/notifications" className="font-medium text-foreground underline underline-offset-4">
+          all notifications
+        </Link>
+        .
+      </p>
 
       <ul className="flex flex-col gap-3">
         {NOTIFICATION_TYPE_KEYS.map((type) => {

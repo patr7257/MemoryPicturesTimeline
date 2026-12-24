@@ -26,6 +26,7 @@ import {
   normalizeEmail,
   parseRole,
 } from "@/lib/members";
+import { announceJoined } from "@/lib/notifications/announce";
 import { colorTaken } from "@/lib/color-queries";
 import { colorsForMissing, isPaletteKey, newColorKey } from "@/lib/person-colors";
 import { deleteObjects, r2Configured } from "@/lib/r2";
@@ -166,6 +167,7 @@ export async function setFamilyPeople(
         await tx
           .delete(familyPeople)
           .where(and(eq(familyPeople.familyId, familyId), notInArray(familyPeople.personId, ids)));
+        announceJoined(familyId, ids.filter((id) => !now.get(familyId)?.includes(id)));
       } else {
         await tx.delete(familyPeople).where(eq(familyPeople.familyId, familyId));
       }
@@ -225,6 +227,7 @@ export async function addPerson(input: {
         await tx
           .insert(familyPeople)
           .values(familyIds.map((familyId) => ({ familyId, personId: row.id })));
+        for (const familyId of familyIds) announceJoined(familyId, [row.id]);
       }
       return row.id;
     });
@@ -395,6 +398,7 @@ export async function setPersonFamilies(
         await tx
           .delete(familyPeople)
           .where(and(eq(familyPeople.personId, personId), notInArray(familyPeople.familyId, ids)));
+        for (const id of ids) if (!now.get(id)?.includes(personId)) announceJoined(id, [personId]);
       } else {
         await tx.delete(familyPeople).where(eq(familyPeople.personId, personId));
       }

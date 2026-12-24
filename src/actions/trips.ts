@@ -14,6 +14,7 @@ import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { isUuid } from "@/lib/family-admin";
 import { getPersonFacts } from "@/lib/family-queries";
 import { CANNOT_MOVE_HOME, canMoveHomeFamily, decideHomeFamily } from "@/lib/home-family";
+import { announceCreated, announceShared, announceTagged } from "@/lib/notifications/announce";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
@@ -131,6 +132,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
   const tripId = id;
   if (personIds.length > 0) scheduleVisitedSync(tripId);
 
+  announceCreated(viewer.userId, tripId);
   // Push after the response; a failing push must never fail the create.
   after(async () => {
     try {
@@ -235,6 +237,7 @@ export async function setTripPeople(tripId: string, personIds: string[]): Promis
           .onConflictDoNothing();
       }
     });
+    announceTagged(viewer.userId, tripId, next.filter((id) => !current.includes(id)));
   } catch (err) {
     console.error("[trips] set people failed", err instanceof Error ? err.name : "error");
     return fail(GENERIC);
@@ -246,7 +249,7 @@ export async function setTripPeople(tripId: string, personIds: string[]): Promis
 
 // Replaces the vacation's shares with the ticked people, limited to those the
 // saver may pick. Shares the saver could not have made are left alone and
-// never mentioned. Sharing sends no push.
+// never mentioned.
 export async function setTripShares(tripId: string, personIds: string[]): Promise<ActionResult> {
   const viewer = await getViewer();
   try {
@@ -283,6 +286,7 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
             .where(and(eq(tripShares.tripId, tripId), inArray(tripShares.personId, plan.remove)));
         }
       });
+      announceShared(viewer.userId, tripId, plan.add);
     }
   } catch (err) {
     console.error("[trips] set shares failed", err instanceof Error ? err.name : "error");

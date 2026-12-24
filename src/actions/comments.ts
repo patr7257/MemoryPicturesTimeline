@@ -8,6 +8,7 @@ import { comments } from "@/db/schema";
 import { findVisiblePhoto, findVisibleTrip, getViewer } from "@/lib/access";
 import { AccessError, canDeleteComment } from "@/lib/access-policy";
 import type { CommentView } from "@/lib/comment-queries";
+import { announceNote } from "@/lib/notifications/announce";
 import { validateCommentBody } from "@/lib/trip-view";
 
 export type AddCommentInput = {
@@ -36,6 +37,7 @@ export async function addComment(input: AddCommentInput): Promise<CommentView> {
     .insert(comments)
     .values({ tripId: trip.id, photoId, authorId: viewer.userId, body: checked.value })
     .returning();
+  announceNote(viewer, trip.id, photoId, row.createdAt);
 
   revalidatePath("/", "layout");
   return {

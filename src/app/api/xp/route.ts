@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { xpEvents } from "@/db/schema";
 import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
+import { announceRank } from "@/lib/notifications/announce";
 import { isMissingTable, parseXpReport, recordXpEvent, type XpEventStore } from "@/lib/passport/events";
 
 function dbStore(viewer: Viewer): XpEventStore {
@@ -37,6 +38,8 @@ export async function POST(req: Request): Promise<Response> {
   if (viewer.personId === null) return new Response(null, { status: 204 });
   try {
     const result = await recordXpEvent(dbStore(viewer), viewer, report, Date.now());
+    // Opening the app is reported on every load, so the daily job looks after that.
+    if (result === "recorded" && report.kind !== "app_open") announceRank(viewer.personId);
     return new Response(null, { status: result === "not_found" ? 404 : 204 });
   } catch (err) {
     // Before the migration has run nothing is counted; that is not an error.

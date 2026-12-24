@@ -15,6 +15,7 @@ import { cleanFamilyName, isUuid } from "@/lib/family-admin";
 import { FAMILY_FULL, familyChangeAllowed } from "@/lib/home-family";
 import { sendInvite } from "@/lib/invite-server";
 import { isValidEmail, normalizeEmail } from "@/lib/members";
+import { announceJoined } from "@/lib/notifications/announce";
 import { decideRemove, decideRole, NOT_FAMILY_ADMIN, PERSON_GONE, type FamilyMemberFacts, type FamilyRole } from "@/lib/own-family";
 import { PERSON_NAME_MAX } from "@/lib/signup";
 
@@ -86,6 +87,7 @@ export async function addToOwnFamily(input: {
     }
     const [person] = await tx.insert(people).values({ name, selfRun: true }).returning({ id: people.id });
     await tx.insert(familyPeople).values({ familyId: input.familyId, personId: person.id });
+    announceJoined(input.familyId, [person.id]);
     if (!email) return { ok: true, memberId: null, inviter: viewer.name };
     const [login] = await tx
       .insert(members)
