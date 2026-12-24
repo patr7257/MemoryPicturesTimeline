@@ -1,0 +1,64 @@
+// Pieces shared by /subscriptions (PlanShelves) and Settings (PlanPicker).
+import { useId } from "react";
+
+import type { Billing } from "@/lib/pricing-copy";
+import { cn } from "@/lib/utils";
+
+export function BillingSwitch({
+  value,
+  onChange,
+  text,
+  className,
+}: {
+  value: Billing;
+  onChange: (billing: Billing) => void;
+  text: { billingLegend: string; monthly: string; yearly: string };
+  className?: string;
+}) {
+  // Two switches on one page must not be one radio group.
+  const name = useId();
+  return (
+    <fieldset className={cn("inline-flex rounded-full bg-secondary p-1", className)}>
+      <legend className="sr-only">{text.billingLegend}</legend>
+      {(["monthly", "yearly"] as const).map((b) => (
+        <label key={b} className="relative cursor-pointer">
+          <input type="radio" name={name} value={b} checked={value === b} onChange={() => onChange(b)} className="peer sr-only" />
+          <span className="flex h-11 items-center rounded-full px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
+            {b === "monthly" ? text.monthly : text.yearly}
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+// The button of a paid plan. Without a checkout address there is nothing to
+// start, so it is never a live button (checkoutFor in plan-cards.ts).
+export function PaidButton({
+  plan,
+  recommended,
+  checkout,
+  text,
+}: {
+  plan: string;
+  recommended: boolean;
+  checkout: string | null;
+  text: { paidAction: string; checkoutAction: string };
+}) {
+  const className = cn(
+    "mt-3 flex h-12 w-full items-center justify-center rounded-lg px-4 font-bold",
+    recommended ? "bg-foreground text-background" : "border-2 border-foreground/40",
+  );
+  if (checkout !== null) {
+    return (
+      <a href={checkout} aria-label={`${text.checkoutAction} ${plan}`} className={className}>
+        {text.checkoutAction}
+      </a>
+    );
+  }
+  return (
+    <button type="button" disabled aria-label={`${plan}: ${text.paidAction}`} className={cn(className, "cursor-not-allowed")}>
+      {text.paidAction}
+    </button>
+  );
+}

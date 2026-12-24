@@ -11,6 +11,7 @@ import type { Billing, PriceView, StampId } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
 
 import { Scene, Stamp, type SceneId } from "./PlanArt";
+import { BillingSwitch, PaidButton } from "./plan-parts";
 
 type Card = {
   id: string;
@@ -19,6 +20,8 @@ type Card = {
   recommended: boolean;
   price: Record<Billing, PriceView>;
   free: boolean;
+  // Where it is bought; null while nothing is for sale.
+  checkout: Record<Billing, string> | null;
 };
 export type FamilyCard = Card & { scene: SceneId; layers: number; room: string; roomNote: string };
 export type PersonCard = Card & { stamps: StampId[]; includes: string | null; features: string[] };
@@ -34,6 +37,7 @@ export type ShelfText = {
   personIntro: string;
   freeAction: string;
   paidAction: string;
+  checkoutAction: string;
 };
 
 // The sheets behind a family card: the bigger the plan, the thicker the pile.
@@ -54,17 +58,7 @@ export function PlanShelves({
 
   return (
     <>
-      <fieldset className="mt-8 inline-flex rounded-full bg-secondary p-1">
-        <legend className="sr-only">{text.billingLegend}</legend>
-        {(["monthly", "yearly"] as const).map((b) => (
-          <label key={b} className="cursor-pointer">
-            <input type="radio" name="billing" value={b} checked={billing === b} onChange={() => setBilling(b)} className="peer sr-only" />
-            <span className="flex h-11 items-center rounded-full px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
-              {b === "monthly" ? text.monthly : text.yearly}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <BillingSwitch value={billing} onChange={setBilling} text={text} className="mt-8" />
 
       <section aria-labelledby="family-plans" className="mt-14">
         <h2 id="family-plans" className="font-hand text-4xl sm:text-5xl">{text.familyHeading}</h2>
@@ -90,7 +84,7 @@ export function PlanShelves({
                   <p>{plan.roomNote}</p>
                   <p className="mt-3 text-muted-foreground text-pretty">{plan.line}</p>
                   <Price view={plan.price[billing]} />
-                  <Action plan={plan} text={text} freeHref={freeHref} />
+                  <Action plan={plan} billing={billing} text={text} freeHref={freeHref} />
                 </div>
               </article>
             </li>
@@ -129,7 +123,7 @@ export function PlanShelves({
                   ))}
                 </ul>
                 <Price view={plan.price[billing]} />
-                <Action plan={plan} text={text} freeHref={freeHref} />
+                <Action plan={plan} billing={billing} text={text} freeHref={freeHref} />
               </article>
             </li>
           ))}
@@ -139,7 +133,7 @@ export function PlanShelves({
   );
 }
 
-function Tape({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
+export function Tape({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
   return (
     <p
       className={cn(
@@ -165,30 +159,26 @@ function Price({ view }: { view: PriceView }) {
   );
 }
 
-function Action({ plan, text, freeHref }: { plan: Card; text: ShelfText; freeHref: "/signup" | "/timeline" }) {
-  const base = "mt-3 flex h-12 w-full items-center justify-center rounded-lg px-4 font-bold";
+function Action({
+  plan,
+  billing,
+  text,
+  freeHref,
+}: {
+  plan: Card;
+  billing: Billing;
+  text: ShelfText;
+  freeHref: "/signup" | "/timeline";
+}) {
   if (plan.free) {
     return (
       <Link
         href={freeHref}
-        className={cn(
-          base,
-          "border-2 border-foreground transition-colors duration-100 hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground",
-        )}
+        className="mt-3 flex h-12 w-full items-center justify-center rounded-lg border-2 border-foreground px-4 font-bold transition-colors duration-100 hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         {text.freeAction}
       </Link>
     );
   }
-  // Payment does not exist yet, so there is nothing to start: never a live button.
-  return (
-    <button
-      type="button"
-      disabled
-      aria-label={`${plan.name}: ${text.paidAction}`}
-      className={cn(base, "cursor-not-allowed", plan.recommended ? "bg-foreground text-background" : "border-2 border-foreground/40")}
-    >
-      {text.paidAction}
-    </button>
-  );
+  return <PaidButton plan={plan.name} recommended={plan.recommended} checkout={plan.checkout?.[billing] ?? null} text={text} />;
 }
