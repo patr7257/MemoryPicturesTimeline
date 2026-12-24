@@ -33,6 +33,15 @@ export const HELLO_GAP_MS = 10_000;
 // A slideshow the TV has not reported by then is not coming.
 export const START_LIMIT_MS = 25_000;
 
+// Counted in ticks (5 s), not by the clock: a locked phone runs none, so the
+// time it slept is never taken for silence.
+// Without a word from the TV for this long it is asked for its state.
+export const ASK_TICKS = 6;
+// Asked, and still nothing.
+export const SILENT_TICKS = 9;
+// Unlocking the phone reconnects within seconds: not a lost TV before this.
+export const LOST_TICKS = 3;
+
 export function needsRenewal(passExpiresAt: string | null, now: number): boolean {
   if (!passExpiresAt) return false;
   const expires = Date.parse(passExpiresAt);
@@ -78,7 +87,11 @@ export type CastSnapshot = {
   starting: boolean;
   // Another phone uses the TV: nothing is sent until takeOver().
   takenOver: boolean;
-  problem: "pass" | "not_found" | "load_failed" | "send" | "taken_over" | null;
+  // away: connected, but the TV shows something else or does not answer.
+  // lost: the connection ended and nobody here asked for that.
+  problem: "pass" | "not_found" | "load_failed" | "send" | "taken_over" | "away" | "lost" | null;
+  // What is known about an away or lost TV, to tell the causes apart.
+  detail: string | null;
 };
 
 // Asked for, or on the TV with its list of slides still loading.
@@ -97,6 +110,7 @@ export function createCastSession(deps: {
     starting: false,
     takenOver: false,
     problem: null,
+    detail: null,
   };
   const listeners = new Set<() => void>();
   let view: CastView | null = null;
@@ -114,6 +128,14 @@ export function createCastSession(deps: {
   let chosen = false;
   // Bumped on every connect and disconnect, to drop late answers.
   let connection = 0;
+  // Ticks since the TV was last heard.
+  let quiet = 0;
+  // Ticks since the connection ended by itself. Null: it did not.
+  let gone: number | null = null;
+  // The person pressed Stop casting.
+  let leaving = false;
+  let connectedAt = 0;
+  let keptAwake: boolean | undefined;
 
   function set(patch: Partial<CastSnapshot>) {
     snapshot = { ...snapshot, ...patch };
@@ -129,6 +151,18 @@ export function createCastSession(deps: {
       pendingPlay = null;
       set({ starting: false, problem: "send" });
     }
+  }
+
+  // Whether the TV is still there. A failure says nothing by itself (a phone
+  // just unlocked is still reconnecting): the silence after it does.
+  function ask() {
+    void deps.sender.send({ v: CAST_PROTOCOL_VERSION, type: "status" }).catch(() => {});
+  }
+
+  function describe(what: string): string {
+    const minutes = Math.round((deps.now() - connectedAt) / 60_000);
+    const video = keptAwake === undefined ? "unknown" : keptAwake ? "on" : "off";
+    return `TV ${what} after ${minutes} min, keep-awake ${video}.`;
   }
 
   async function hello() {
@@ -194,9 +228,18 @@ export function createCastSession(deps: {
         set({ sender: next });
         return;
       }
+      if (was) {
+        // Only a TV that had answered can be missed.
+        if (leaving) gone = null;
+        else if (snapshot.tv || gone !== null) gone = 0;
+        leaving = false;
+      }
       reset();
-      set({ sender: next, tv: null, starting: false, takenOver: false, problem: null });
+      const detail = gone === null || next.connected ? null : describe("disconnected");
+      set({ sender: next, tv: null, starting: false, takenOver: false, problem: null, detail });
       if (!next.connected) return;
+      if (gone === null) connectedAt = deps.now();
+      quiet = 0;
       chosen = picking;
       picking = false;
       void hello();
@@ -204,6 +247,8 @@ export function createCastSession(deps: {
 
     receive(message: FromTv) {
       if (!snapshot.sender.connected) return;
+      quiet = 0;
+      gone = null;
       if (message.type === "error") {
         if (message.code === "pass_invalid") {
           synced = false;
@@ -223,7 +268,14 @@ export function createCastSession(deps: {
       const hadShow = !!snapshot.tv?.show;
       const wasSynced = synced;
       synced = tv.passExpiresAt !== null;
-      set({ tv, starting: tv.show ? false : snapshot.starting, takenOver: false, problem: null });
+      keptAwake = tv.awake;
+      set({
+        tv,
+        starting: tv.show ? false : snapshot.starting,
+        takenOver: false,
+        problem: tv.hidden ? "away" : null,
+        detail: tv.hidden ? (snapshot.detail ?? describe("hidden")) : null,
+      });
       if (!synced) return;
       chosen = false;
       if (pendingPlay) playNow(pendingPlay);
@@ -262,8 +314,11 @@ export function createCastSession(deps: {
 
     // The page is visible again: ask what the TV is doing.
     refresh() {
-      if (synced) void send({ type: "status" });
-      else void hello();
+      if (synced) {
+        // An answer is due before SILENT_TICKS.
+        quiet = ASK_TICKS;
+        ask();
+      } else void hello();
     },
 
     // The person wants the TV someone else is using.
@@ -278,7 +333,22 @@ export function createCastSession(deps: {
 
     // Called every few seconds: retries an unanswered hello, renews an old pass,
     // gives up on a slideshow that never started.
+    // Also notices a TV that has left.
     tick() {
+      if (!snapshot.sender.connected) {
+        if (gone !== null && ++gone >= LOST_TICKS) {
+          gone = null;
+          set({ problem: "lost" });
+        }
+        return;
+      }
+      if (synced) {
+        quiet += 1;
+        if (quiet % ASK_TICKS === 0) ask();
+        if (quiet === SILENT_TICKS && snapshot.problem !== "away") {
+          set({ problem: "away", detail: describe("silent") });
+        }
+      }
       if (snapshot.starting && deps.now() - playedAt >= START_LIMIT_MS) {
         pendingPlay = null;
         set({ starting: false, problem: "send" });
@@ -287,10 +357,12 @@ export function createCastSession(deps: {
     },
 
     async stop() {
+      leaving = true;
       try {
         // Until the TV has answered this phone, someone else may be using it.
         await deps.sender.endSession({ stopTv: snapshot.tv !== null });
       } catch {
+        leaving = false;
         set({ problem: "send" });
       }
     },

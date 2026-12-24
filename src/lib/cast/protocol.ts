@@ -63,6 +63,11 @@ export type CastState = {
   passExpiresAt: string | null;
   // The TV's browser, to learn what old dongles run.
   userAgent: string;
+  // Both missing from a TV page loaded before they existed.
+  // The TV itself shows something else: another input, its screensaver, off.
+  hidden?: boolean;
+  // The video that keeps the TV's screensaver away is playing.
+  awake?: boolean;
 };
 
 export type FromTv = { v: 1 } & (

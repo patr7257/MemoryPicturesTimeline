@@ -31,6 +31,19 @@ h2 {
   left: 0;
   overflow: hidden;
 }
+/* Covers the video underneath. */
+#stage {
+  background: #f8f2e5;
+}
+/* Full size on purpose: a browser keeps the screen on only for a silent video
+   that covers a good part of it. */
+#awake {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
 .layer {
   background: #f8f2e5;
   opacity: 0;

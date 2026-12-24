@@ -44,6 +44,10 @@
       requests: 0,
       lastSent: null,
       closed: false,
+      // The TV shows something else (another input, its screensaver, off).
+      hidden: false,
+      // The video that keeps the TV awake is playing.
+      awake: false,
     };
   }
 
@@ -74,7 +78,14 @@
         ended: s.show.ended,
       };
     }
-    return { view: s.view, show: show, passExpiresAt: s.passExpiresAt, userAgent: s.userAgent };
+    return {
+      view: s.view,
+      show: show,
+      passExpiresAt: s.passExpiresAt,
+      userAgent: s.userAgent,
+      hidden: s.hidden,
+      awake: s.awake,
+    };
   }
 
   function sendState(s, effects, always) {
@@ -425,6 +436,10 @@
       else if (currentView(s, event.token) && !event.missing) {
         s.content = copy(s.content, { retry: later(s, s.content.retry) });
       }
+    } else if (event.type === "visibility") {
+      s.hidden = !event.visible;
+    } else if (event.type === "awake") {
+      s.awake = event.on;
     } else if (event.type === "tick") {
       onTick(s, effects);
     }
@@ -464,6 +479,13 @@
     return { name: "idle" };
   }
 
-  var api = { init: init, reduce: reduce, screen: screen };
+  // Whether the TV must be kept from its screensaver: while photos are up or on
+  // their way, not on the name, the end screen or the "open your phone" text.
+  function awake(s) {
+    if (s.closed || s.passOver) return false;
+    return s.show ? !s.show.ended : !!s.content;
+  }
+
+  var api = { init: init, reduce: reduce, screen: screen, awake: awake };
   root.CastTvCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

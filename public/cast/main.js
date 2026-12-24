@@ -8,10 +8,13 @@
   var TICK_MS = 250;
   var TIMEOUT_MS = 20000;
   var MAX_TILES = 15;
+  var AWAKE_URL = "/cast/awake.mp4";
+  var AWAKE_RETRY_MS = 15000;
 
   var core = window.CastTvCore;
   var framework = window.cast.framework;
   var context = framework.CastReceiverContext.getInstance();
+  var player = context.getPlayerManager();
   var stage = document.getElementById("stage");
   var state = core.init(navigator.userAgent, Date.now());
 
@@ -23,6 +26,7 @@
     state = out.state;
     out.effects.forEach(run);
     render();
+    keepAwake();
   }
 
   function run(effect) {
@@ -429,6 +433,51 @@
     shownKey = null;
   }
 
+  // ---- Keeping the TV awake. ----
+
+  // A Google TV starts its screensaver after about 10 minutes without media,
+  // also over a running Cast page (disableIdleTimeout does not stop that:
+  // https://issuetracker.google.com/issues/282046056). So a black, silent video
+  // plays as real Cast media under the photos. Checked on every tick, because a
+  // TV remote or Google Home can pause it. It must never disturb the show.
+  var awakeRetryAt = 0;
+
+  function keepAwake() {
+    try {
+      var PlayerState = framework.messages.PlayerState;
+      var now = player.getPlayerState();
+      var on = now !== PlayerState.IDLE && now !== PlayerState.PAUSED;
+      if (on !== state.awake) {
+        // Comes back here with the two the same.
+        dispatch({ type: "awake", on: on });
+        return;
+      }
+      var wanted = core.awake(state);
+      if (wanted === on || state.lastNow < awakeRetryAt) return;
+      awakeRetryAt = state.lastNow + AWAKE_RETRY_MS;
+      if (!wanted) player.stop();
+      else if (now === PlayerState.PAUSED) player.play();
+      else loadAwake();
+    } catch (error) {
+      // The photos go on without it.
+    }
+  }
+
+  function loadAwake() {
+    var load = new framework.messages.LoadRequestData();
+    load.requestId = 0;
+    load.autoplay = true;
+    load.media = new framework.messages.MediaInformation();
+    load.media.contentId = location.origin + AWAKE_URL;
+    load.media.contentType = "video/mp4";
+    load.media.streamType = framework.messages.StreamType.BUFFERED;
+    load.media.metadata = new framework.messages.GenericMediaMetadata();
+    load.media.metadata.title = "Vacation Timeline";
+    player.load(load).catch(function () {
+      // Tried again after AWAKE_RETRY_MS.
+    });
+  }
+
   // ---- The Cast SDK. ----
 
   context.addCustomMessageListener(NAMESPACE, function (event) {
@@ -449,9 +498,14 @@
     dispatch({ type: "senderDisconnected", senderId: event.senderId });
   });
 
+  context.addEventListener(framework.system.EventType.VISIBILITY_CHANGED, function (event) {
+    dispatch({ type: "visibility", visible: event.isVisible });
+  });
+
   var options = new framework.CastReceiverOptions();
-  // No media plays here, so Google would close the page as idle: core.js has
-  // the limits instead.
+  options.mediaElement = document.getElementById("awake");
+  // Between shows no media plays, so Google would close the page as idle:
+  // core.js has the limits instead.
   options.disableIdleTimeout = true;
   options.customNamespaces = {};
   options.customNamespaces[NAMESPACE] = framework.system.MessageType.JSON;
