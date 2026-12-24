@@ -28,6 +28,7 @@ describe("activeSection", () => {
     expect(activeSection("/timeline")).toBe("timeline");
     expect(activeSection("/vacations")).toBe("vacations");
     expect(activeSection("/upload")).toBe("upload");
+    expect(activeSection("/unsorted")).toBe("upload");
     expect(activeSection("/map")).toBe("map");
     expect(activeSection("/family")).toBe("family");
     expect(activeSection("/people")).toBe("family");
@@ -77,7 +78,7 @@ describe("NAV_TABS", () => {
   });
 
   it("labels the tabs", () => {
-    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Add photos", "Map", "Countries", "Family"]);
+    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Upload images", "Map", "Countries", "Family"]);
   });
 
   it("puts Countries directly after Map", () => {

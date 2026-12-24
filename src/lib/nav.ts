@@ -24,12 +24,12 @@ export type NavTab = {
   label: string;
 };
 
-// Desktop tab order. "Add photos" (upload) is the emphasised primary action.
+// Desktop tab order. "Upload images" is the emphasised primary action.
 // Settings is not a tab: it is behind the avatar.
 export const NAV_TABS: readonly NavTab[] = [
   { key: "timeline", href: "/timeline", label: "Timeline" },
   { key: "vacations", href: "/vacations", label: "Vacations" },
-  { key: "upload", href: "/upload", label: "Add photos" },
+  { key: "upload", href: "/upload", label: "Upload images" },
   { key: "map", href: "/map", label: "Map" },
   { key: "countries", href: "/countries", label: "Countries" },
   { key: "family", href: "/family", label: "Family" },
@@ -92,6 +92,7 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["vacations", "vacations"],
   ["trips", "vacations"],
   ["upload", "upload"],
+  ["unsorted", "upload"],
   ["map", "map"],
   ["countries", "countries"],
   ["family", "family"],

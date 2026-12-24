@@ -1,7 +1,8 @@
 "use client";
 
-// One day of a vacation as a single row of equal square tiles (160px on a
-// phone, 240px from the sm breakpoint) that scrolls sideways. Every row has
+// One day of a vacation as a single row of equal square tiles (240px from the
+// sm breakpoint; on a phone two fill the row, and with more the third peeks in)
+// that scrolls sideways. Every row has
 // the same height whatever its photo count, and photos are cropped to fill
 // (the full photo shows when opened). Touch and trackpads scroll natively;
 // mouse users get arrow buttons that appear only when there is more to see.
@@ -12,6 +13,7 @@ import { imgUrl } from "@/lib/img-url";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import { formatPhotoTime } from "@/lib/trip-view";
 import { useScrollEdges } from "@/lib/use-scroll-edges";
+import { cn } from "@/lib/utils";
 
 export type PhotoDayRowProps = {
   label: string;
@@ -38,20 +40,27 @@ export function PhotoDayRow({ label, photos, noteCounts, onOpen }: PhotoDayRowPr
       <ul
         ref={scroller}
         aria-label={`Photos from ${label}`}
-        // The margin and padding leave room for the focus ring, which the scroller would cut off.
-        className="-m-1 flex scroll-px-1 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain p-1 pb-3 [scrollbar-width:thin]"
+        // The margin and padding leave room for the focus ring, which the scroller
+        // would cut off. On a phone they reach the edge of the screen.
+        className="-mx-4 -my-1 flex scroll-px-4 snap-x snap-mandatory gap-2 overflow-x-auto overscroll-x-contain px-4 pt-1 pb-3 [scrollbar-width:thin] sm:-mx-1 sm:scroll-px-1 sm:px-1"
       >
         {photos.map((p) => {
           const noteCount = noteCounts[p.id] ?? 0;
           const meta = [formatPhotoTime(p.takenAt), p.city].filter(Boolean).join(" · ");
           return (
-            <li key={p.id} className="shrink-0 snap-start">
+            <li
+              key={p.id}
+              className={cn(
+                "aspect-square shrink-0 snap-start sm:w-60",
+                photos.length > 2 ? "w-[43%]" : "w-[calc(50%-0.25rem)]",
+              )}
+            >
               <button
                 type="button"
                 data-photo-tile={p.id}
                 onClick={() => onOpen(p.id)}
                 aria-label={tileLabel(p, noteCount)}
-                className="relative block size-40 cursor-pointer overflow-hidden rounded-sm bg-muted sm:size-60"
+                className="relative block size-full cursor-pointer overflow-hidden rounded-sm bg-muted"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -65,7 +74,7 @@ export function PhotoDayRow({ label, photos, noteCounts, onOpen }: PhotoDayRowPr
                 {noteCount > 0 && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs text-white"
+                    className="pointer-events-none absolute top-1.5 right-1.5 inline-flex items-center gap-1 bg-black/60 px-2 py-0.5 text-xs text-white"
                   >
                     <MessageCircle className="size-3" />
                     {noteCount}

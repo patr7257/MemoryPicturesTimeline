@@ -37,8 +37,8 @@ export default async function SlideshowPage({
     : [];
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
-      <h1 className="font-hand text-4xl">Slideshow: {selectionTitle(names)}{together && ", together"}</h1>
+    <main className="mx-auto max-w-3xl space-y-3 px-4 py-6 sm:px-6 md:space-y-6">
+      <h1 className="font-hand text-4xl leading-none sm:text-5xl">Slideshow: {selectionTitle(names)}{together && ", together"}</h1>
 
       <div className="[&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
         <PeopleFilter pathname="/slideshow" resolved={resolved} />

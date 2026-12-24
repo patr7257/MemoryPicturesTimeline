@@ -313,7 +313,7 @@ export function PeopleTab({
                 aria-pressed={on}
                 onClick={() => chooseFilter(c.id)}
                 className={cn(
-                  "inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-sm transition-colors pointer-fine:min-h-8 sm:px-3",
+                  "inline-flex min-h-11 shrink-0 items-center border px-4 text-sm transition-colors pointer-fine:min-h-8 sm:px-3",
                   on
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground",

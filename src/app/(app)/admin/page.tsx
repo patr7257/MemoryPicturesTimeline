@@ -47,7 +47,7 @@ export default async function AdminPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6">
       <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="font-hand text-4xl">Admin</h1>
+        <h1 className="font-hand text-4xl leading-none sm:text-5xl">Admin</h1>
         {!PLANS_VERIFIED && (
           <a href={PRICING_ISSUE_URL} className="text-sm text-muted-foreground underline underline-offset-2">
             Placeholder prices, not checked yet (issue 18)

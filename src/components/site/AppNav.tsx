@@ -77,7 +77,7 @@ export function AppNav({
                   )}
                   render={<Link href={tab.href} />}
                 >
-                  <Icon data-slot="icon" className="hidden lg:block" />
+                  <Icon data-slot="icon" className="hidden xl:block" />
                   {tab.label}
                 </Button>
               );

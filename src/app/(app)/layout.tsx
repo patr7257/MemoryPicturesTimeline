@@ -29,7 +29,7 @@ export default async function AppLayout({
       />
       <CastBar />
       {/* Phones: clear the fixed 4rem tab bar plus the iPhone home indicator. */}
-      <div className="pr-[env(safe-area-inset-right)] pb-[calc(4rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]">
+      <div data-app className="pr-[env(safe-area-inset-right)] pb-[calc(4rem+env(safe-area-inset-bottom))] pl-[env(safe-area-inset-left)] md:pb-[env(safe-area-inset-bottom)]">
         {children}
         <CastBarSpacer />
       </div>

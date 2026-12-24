@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   typedRoutes: true,
   reactCompiler: true,
+  // The dev badge sits on the first tab of the phone's bottom bar.
+  devIndicators: false,
   // No next/image optimization: thumbnails are pre-generated fixed-size WebP
   // at upload time (sharp) and streamed through the authenticated
   // /api/img/[id]/[size] proxy, so runtime optimization has nothing to add.

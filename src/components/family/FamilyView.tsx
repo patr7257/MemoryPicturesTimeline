@@ -31,8 +31,8 @@ export function FamilyView({
   const byId = new Map(people.map((p) => [p.id, p]));
 
   return (
-    <main className="mx-auto max-w-xl px-4 pt-6 pb-24 sm:px-6">
-      <h1 className="font-hand mb-6 text-4xl">Family</h1>
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-8 md:pb-24 sm:px-6">
+      <h1 className="font-hand mb-5 text-4xl leading-none sm:text-5xl">Family</h1>
       {!hasPerson ? (
         <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
           An admin has not linked your login to a person yet.

@@ -306,7 +306,7 @@ export function PhotoDetail({
             </DialogTitle>
 
             <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2 pb-1 sm:px-4 sm:[@media(max-height:500px)]:absolute sm:[@media(max-height:500px)]:inset-x-0 sm:[@media(max-height:500px)]:top-0 sm:[@media(max-height:500px)]:items-start sm:[@media(max-height:500px)]:px-2">
-              <p className="rounded-full bg-white/10 px-3 py-1 text-xs text-white sm:[@media(max-height:500px)]:w-12 sm:[@media(max-height:500px)]:rounded-md sm:[@media(max-height:500px)]:px-1 sm:[@media(max-height:500px)]:text-center">
+              <p className="bg-white/10 px-3 py-1 text-xs text-white sm:[@media(max-height:500px)]:w-12 sm:[@media(max-height:500px)]:rounded-md sm:[@media(max-height:500px)]:px-1 sm:[@media(max-height:500px)]:text-center">
                 {index + 1} / {photos.length}
               </p>
               <div className="ml-auto flex items-center gap-2 sm:[@media(max-height:500px)]:flex-col-reverse sm:[@media(max-height:500px)]:gap-1">

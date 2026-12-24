@@ -39,7 +39,7 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
           page; sticky still works (clip is no scroll container). */}
       <div
         className={cn(
-          "mx-auto max-w-5xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6",
+          "mx-auto max-w-5xl overflow-x-clip px-4 pt-6 pb-8 sm:px-6 md:pb-24",
           yearList.length > 1 && "xl:grid xl:grid-cols-[6rem_minmax(0,1fr)] xl:gap-x-6",
         )}
       >

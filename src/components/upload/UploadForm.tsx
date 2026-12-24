@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
-import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-react";
+import { CheckCircle2, CircleAlert, ImagePlus, Loader2, RotateCw, Upload } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { createTrip } from "@/actions/trips";
@@ -30,9 +30,9 @@ import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
 import { NoFamilyNote } from "@/components/vacations/NoFamilyNote";
 import { VacationFields } from "@/components/vacations/VacationFields";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 type FileState = {
   file: File;
@@ -381,18 +381,29 @@ export function UploadForm({
         )}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="relative flex flex-col gap-3">
         <Label htmlFor="photos">Photos</Label>
-        <Input
+        <input
           ref={inputRef}
           id="photos"
           type="file"
           accept="image/*"
           multiple
-          className="h-11 py-2 text-base md:pointer-fine:h-8 md:pointer-fine:py-1 md:pointer-fine:text-xs"
+          className="peer sr-only"
           onClick={() => setPickerOpen(true)}
           onChange={(e) => onPick(e.target.files)}
         />
+        {/* The browser's own file button cannot be styled: this label opens it. */}
+        <label
+          htmlFor="photos"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-11 cursor-pointer border-input bg-card text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground md:pointer-fine:h-8 md:pointer-fine:text-xs",
+          )}
+        >
+          <ImagePlus aria-hidden />
+          {files.length > 0 ? "Choose more photos" : "Choose photos"}
+        </label>
       </div>
 
       {compact && (

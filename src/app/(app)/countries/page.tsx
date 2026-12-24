@@ -56,8 +56,8 @@ export default async function CountriesPage({ searchParams }: { searchParams: Pr
   const viewKey = view.mode === "empty" ? "empty" : `${view.mode}:${effective.join(",")}`;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 pt-6 pb-24 sm:px-6">
-      <h1 className="font-hand text-4xl">Countries</h1>
+    <main className="mx-auto max-w-3xl px-4 pt-6 pb-8 sm:px-6 md:pb-24">
+      <h1 className="font-hand text-4xl leading-none sm:text-5xl">Countries</h1>
       {viewer.personId === null && (
         <p className="mt-2 text-sm text-muted-foreground">
           You are not linked to a person yet, so you have no map of your own. An admin can link you

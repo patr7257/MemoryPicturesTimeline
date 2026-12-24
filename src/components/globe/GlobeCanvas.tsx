@@ -94,7 +94,7 @@ export default function GlobeCanvas(props: GlobeCanvasProps) {
   }, [paused]);
 
   const zoomBtn =
-    "grid size-11 place-items-center rounded-full border border-border bg-card/90 text-foreground shadow-sm hover:bg-card focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:size-9";
+    "grid size-11 place-items-center border border-border bg-card/90 text-foreground shadow-sm hover:bg-card focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:size-9";
 
   return (
     <>

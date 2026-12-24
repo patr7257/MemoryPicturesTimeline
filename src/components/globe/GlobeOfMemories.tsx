@@ -183,7 +183,7 @@ export function GlobeOfMemories({
               </p>
             )}
             {status === "ready" && !interacted && (
-              <p className="pointer-events-none absolute top-2.5 left-2.5 rounded-full border border-border bg-card/90 px-3 py-1 text-xs font-semibold">
+              <p className="pointer-events-none absolute top-2.5 left-2.5 border border-border bg-card/90 px-3 py-1 text-xs font-semibold">
                 {coarse ? "Drag to spin, pinch to zoom" : "Drag to spin, Ctrl + scroll to zoom"}
               </p>
             )}

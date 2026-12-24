@@ -155,11 +155,11 @@ export function VacationsOverview({
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6 md:gap-5">
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div>
             <h1 className="font-hand text-4xl leading-none sm:text-5xl">Vacations</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
               Every vacation you can see, with the details to find and edit them.
             </p>
           </div>
@@ -184,7 +184,7 @@ export function VacationsOverview({
           <EmptyAll onCreate={() => setCreating(true)} />
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+            <dl className="grid grid-cols-[1fr_1fr_1.9fr_1fr] divide-x divide-border border border-border bg-card md:grid-cols-4 md:gap-3 md:divide-x-0 md:border-0 md:bg-transparent">
               <Stat label="Vacations" value={String(stats.count)} />
               <Stat label="Photos" value={stats.photos.toLocaleString("en-GB")} />
               <Stat label="Years" value={formatYearSpan(stats)} />
@@ -237,7 +237,11 @@ export function VacationsOverview({
               <ViewSwitch value={state.view} onChange={(view) => update({ view })} />
             </div>
 
-            <p className="flex min-h-6 flex-wrap items-center gap-x-3 text-sm text-muted-foreground" aria-live="polite">
+            {/* Seen only when something is filtered away; the totals are above. */}
+            <p
+              className={cn("flex min-h-6 flex-wrap items-center gap-x-3 text-sm text-muted-foreground", !filtered && "sr-only")}
+              aria-live="polite"
+            >
               <span>
                 Showing {shown.length} of {vacations.length}
               </span>
@@ -360,10 +364,10 @@ function Stat({ label, value }: { label: string; value: string }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="border border-border bg-card px-3 py-2.5 shadow-[0_1px_6px_var(--paper-shadow)]"
+      className="min-w-0 px-1 py-2 text-center md:border md:border-border md:bg-card md:px-3 md:py-2.5 md:text-left md:shadow-[0_1px_6px_var(--paper-shadow)]"
     >
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-hand text-3xl leading-tight">{value}</dd>
+      <dd className="font-hand text-2xl leading-tight whitespace-nowrap md:text-3xl">{value}</dd>
     </motion.div>
   );
 }
@@ -411,7 +415,7 @@ function EmptyAll({ onCreate }: { onCreate: () => void }) {
           render={<Link href="/upload" />}
           className="h-11 md:h-9"
         >
-          Add photos
+          Upload images
         </Button>
       </div>
     </section>

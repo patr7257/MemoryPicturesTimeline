@@ -132,7 +132,8 @@ multi-tenancy work.
   `src/components/filter/PeopleFilter.tsx`: chips from `md` up, one button that
   opens a list on phones. Every "choose from a list" control in the app is
   `src/components/filter/PickSheet.tsx` (no native `<select>`), square like the
-  buttons and inputs. Several people
+  buttons and inputs: a bottom sheet on a phone, a small popup under the button
+  for one choice with a mouse. Several people
   means vacations with any of them, or with `match=all` only those with all of
   them. Pages use `resolved.selection` and `resolved.effective`, never the raw
   params: an id the viewer may not see behaves as absent. On `/countries` the
@@ -268,6 +269,9 @@ multi-tenancy work.
   says what to use where a browser cannot. The receiver (`946FD569`) is
   published at `https://cast.google.com/publish`. Design:
   `docs/superpowers/specs/2026-12-22-chromecast-design.md`.
+- **Corners and text size**: the signed-in app is square (`--radius` is 0 under
+  `[data-app]` in `globals.css`), the public pages are not. Button and label
+  text is `--control-text`, larger on touch screens. `dark:` classes never apply.
 - **Touch and focus**: the app-wide rules (press feedback, 44px controls on
   touch, no text selection on controls, no page bounce, the focus ring) live in
   `globals.css` and `src/components/ui`. A dark surface sets `--focus` to white.

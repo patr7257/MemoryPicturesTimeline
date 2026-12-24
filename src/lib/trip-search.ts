@@ -1,4 +1,4 @@
-// Matching for the vacation picker on "Add photos" and the search on the
+// Matching for the vacation picker on "Upload images" and the search on the
 // timeline. Pure, so it is tested alone.
 
 export type SearchableTrip = {

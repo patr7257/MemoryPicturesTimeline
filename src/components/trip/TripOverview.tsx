@@ -88,7 +88,7 @@ export function TripOverview({
             render={<Link href="/upload" />}
           >
             <ImagePlus data-icon="inline-start" />
-            Add photos
+            Upload images
           </Button>
         </div>
       ) : (

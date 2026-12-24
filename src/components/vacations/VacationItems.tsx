@@ -53,7 +53,7 @@ function People({ trip, className }: { trip: VacationListItem; className?: strin
       {trip.people.map((p) => (
         <li
           key={p.id}
-          className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground"
+          className="bg-accent px-2 py-0.5 text-xs text-accent-foreground"
         >
           {p.name}
         </li>

@@ -21,7 +21,7 @@ export default async function TripLayout({
   const sharing = await getTripSharing(await getViewer(), data.trip);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 pb-24 sm:px-6">
+    <main className="mx-auto max-w-5xl px-4 pb-8 sm:px-6 md:pb-24">
       <TripHeader trip={data.trip} people={data.people} photoCount={data.photos.length} sharing={sharing} />
       <TripTabs tripId={data.trip.id} canManage={data.canManage} />
       <div className="pt-6">{children}</div>

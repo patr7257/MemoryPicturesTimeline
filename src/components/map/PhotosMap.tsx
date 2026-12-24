@@ -100,7 +100,7 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
   }, [open]);
 
   return (
-    <div className="mx-auto h-[max(18rem,min(70dvh,calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] max-w-5xl overflow-hidden rounded-lg border">
+    <div className="mx-auto h-[max(18rem,calc(100dvh-16.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] md:max-h-[70dvh] max-w-5xl overflow-hidden rounded-lg border">
       <Map
         ref={mapRef}
         initialViewState={initialViewState}
