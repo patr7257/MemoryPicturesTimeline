@@ -64,7 +64,8 @@ export function FamilyTab({ ranking }: { ranking: RankingRow[] }) {
           ))}
         </div>
       </div>
-      <ol className="mt-2">
+      {/* The dots ride on full-width layers that reach past the edge. */}
+      <ol className="mt-2 overflow-x-clip">
         {racers.map(({ row, place, score, share }) => (
           <motion.li key={row.personId} layout="position" transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}>
             <Link
