@@ -42,6 +42,7 @@ vi.mock("@/lib/own-family", () => vi.importActual("../lib/own-family"));
 vi.mock("@/lib/person-colors", () => vi.importActual("../lib/person-colors"));
 vi.mock("@/lib/share-rules", () => vi.importActual("../lib/share-rules"));
 vi.mock("@/lib/signup", () => vi.importActual("../lib/signup"));
+vi.mock("@/lib/notifications/announce", () => ({ announceCreated: vi.fn(), announceJoined: vi.fn(), announceShared: vi.fn(), announceTagged: vi.fn() }));
 vi.mock("@/lib/color-queries", () => ({ colorTaken: vi.fn() }));
 vi.mock("@/lib/invite-server", () => ({ sendInvite: vi.fn() }));
 vi.mock("@/lib/r2", () => ({ deleteObjects: vi.fn(), r2Configured: () => false }));

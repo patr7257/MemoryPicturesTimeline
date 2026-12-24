@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Send, Share } from "lucide-react";
 import { toast } from "@/lib/toast";

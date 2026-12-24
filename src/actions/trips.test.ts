@@ -33,6 +33,7 @@ vi.mock("@/lib/quota", () => vi.importActual("../lib/quota"));
 vi.mock("@/lib/share-rules", () => vi.importActual("../lib/share-rules"));
 vi.mock("@/lib/trip-delete", () => vi.importActual("../lib/trip-delete"));
 vi.mock("@/lib/auto-visited-sync", () => ({ syncVisitedForTrip: vi.fn() }));
+vi.mock("@/lib/notifications/announce", () => ({ announceCreated: vi.fn(), announceJoined: vi.fn(), announceShared: vi.fn(), announceTagged: vi.fn() }));
 vi.mock("@/lib/push/copy", () => ({ tripCreatedPayload: vi.fn() }));
 vi.mock("@/lib/push/send", () => ({ broadcastPush: vi.fn() }));
 vi.mock("@/lib/r2", () => ({ deleteObjects: vi.fn(), r2Configured: () => false }));

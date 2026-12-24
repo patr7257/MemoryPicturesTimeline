@@ -65,7 +65,7 @@ export function SubscriptionSettings({
                   {showPlans && <WebOnly> You have bought nothing and pay nothing: the paid plans cannot be bought yet.</WebOnly>}
                 </p>
               )}
-              <p className="mt-1">Extras for you follow you into every family you are in.</p>
+              <p className="mt-1">Your features follow you into every family you are in.</p>
             </ActivePlan>
           </SettingsCard>
           {showPlans && (
