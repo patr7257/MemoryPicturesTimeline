@@ -1,81 +1,73 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 
 import { renameFamily } from "@/actions/family";
 import { renameOwnFamily } from "@/actions/own-family";
+import { FamilyDashboard } from "@/components/family/FamilyDashboard";
 import { FamilyManage } from "@/components/family/FamilyManage";
 import { FamilyName } from "@/components/family/FamilyName";
 import { FamilyPeople } from "@/components/family/FamilyPeople";
-import { FamilyStorage } from "@/components/family/FamilyStorage";
 import { OwnFamilyAdmin } from "@/components/family/OwnFamilyAdmin";
 import { ActivateFamily } from "@/components/settings/ActivateFamily";
-import { ChangeFamily } from "@/components/settings/ChangeFamily";
-import { SettingsPage } from "@/components/settings/parts";
 import { getViewer } from "@/lib/access";
 import { canManageFamily, type Viewer } from "@/lib/access-policy";
 import { getFamilyScope } from "@/lib/active-family-queries";
-import { onlyFamily } from "@/lib/family-admin";
+import { isAppUserAgent } from "@/lib/app-shell";
+import { asksForInvite, onlyFamily } from "@/lib/family-admin";
+import { familyDashboard } from "@/lib/family-dashboard";
+import { getFamilyFigures } from "@/lib/family-dashboard-queries";
 import { findVisibleFamily, getVisiblePeople, type FamilyWithMembers } from "@/lib/family-queries";
 import { getFamilyAdminData } from "@/lib/member-queries";
 import { getOwnFamilies } from "@/lib/own-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
-import { planOf } from "@/lib/plans";
+import { PLANS_VERIFIED } from "@/lib/plans";
+import { pricingVisible } from "@/lib/pricing-copy";
 import { getFamilySubscription } from "@/lib/subscription-queries";
-import { subscriptionAddress } from "@/lib/subscription-tabs";
 
 export const metadata: Metadata = { title: "My family" };
 
-// One family. Which families a viewer may open: canSeeFamily in access-policy.ts.
-export default async function OneFamilyPage({ params }: { params: Promise<{ id: string }> }) {
-  const [viewer, { id }] = await Promise.all([getViewer(), params]);
+// Everything about one family. Which families a viewer may open: canSeeFamily in
+// access-policy.ts.
+export default async function OneFamilyPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string | string[] }>;
+}) {
+  const [viewer, { id }, { tab }] = await Promise.all([getViewer(), params, searchParams]);
   const family = await findVisibleFamily(viewer, id);
   if (!family) notFound();
 
-  const [{ families, active }, plan, parts] = await Promise.all([
+  const [{ active }, plan, figures, parts, ua] = await Promise.all([
     getFamilyScope(viewer),
     getFamilySubscription(viewer, family.id),
-    familyParts(viewer, family),
+    getFamilyFigures(viewer, family),
+    familyParts(viewer, family, asksForInvite(tab)),
+    headers().then((h) => h.get("user-agent") ?? ""),
   ]);
-  const several = families.length > 1;
   return (
-    <SettingsPage
-      key={family.id}
-      title="My family"
-      intro={several ? "The whole site shows the family you pick here, and new vacations are stored with it." : undefined}
-    >
+    <div key={family.id}>
       <ActivateFamily id={family.id} name={family.name} activeId={active?.id ?? null} />
-      <div className="flex flex-col gap-2">
-        <FamilyName familyId={family.id} name={family.name} rename={parts.rename}>
-          {several ? (
-            <ChangeFamily
-              families={families.map((f) => ({ id: f.id, name: f.name }))}
-              familyId={family.id}
-              name="Family"
-              label={family.name}
-              className="max-w-sm flex-1 text-base font-semibold md:pointer-fine:h-10 md:pointer-fine:text-base"
-            />
-          ) : undefined}
-        </FamilyName>
+      <FamilyName name={family.name} rename={parts.rename} />
+      <div className="mt-4 space-y-8">
         {plan && (
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
-              <p>{planOf(plan.plan).name}</p>
-              {plan.isAdmin && (
-                <Link
-                  href={subscriptionAddress("family") as Route}
-                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 pointer-fine:min-h-0"
-                >
-                  Family subscription
-                </Link>
-              )}
-            </div>
-            <FamilyStorage info={plan.storage} counts={plan.counts} />
-          </div>
+          <FamilyDashboard
+            view={familyDashboard({
+              planId: plan.plan,
+              storage: plan.storage,
+              people: family.memberIds.length,
+              figures,
+              isAdmin: plan.isAdmin,
+              admins: plan.admins,
+              showPlans: !isAppUserAgent(ua) && pricingVisible(PLANS_VERIFIED, viewer),
+            })}
+          />
         )}
+        {parts.body}
       </div>
-      {parts.body}
-    </SettingsPage>
+    </div>
   );
 }
 
@@ -83,24 +75,44 @@ type Parts = { rename: React.ComponentProps<typeof FamilyName>["rename"]; body: 
 
 // What this viewer may do: a super admin manages a family that does not run
 // itself, its own admins one that does, and everyone else sees the people.
-async function familyParts(viewer: Viewer, family: FamilyWithMembers): Promise<Parts> {
+async function familyParts(viewer: Viewer, family: FamilyWithMembers, inviteOpen: boolean): Promise<Parts> {
   if (canManageFamily(viewer, family)) {
     const data = await getFamilyAdminData();
     const one = onlyFamily(data, family.id);
     if (!one) notFound();
     return {
       rename: renameFamily.bind(null, family.id),
-      body: <FamilyManage {...one} colors={resolvePersonColors(data.people)} viewerEmail={viewer.email} />,
+      body: (
+        <FamilyManage {...one} colors={resolvePersonColors(data.people)} viewerEmail={viewer.email} inviteOpen={inviteOpen} />
+      ),
     };
   }
 
   const [people, own] = await Promise.all([getVisiblePeople(viewer), getOwnFamilies(viewer)]);
   const mine = own.find((f) => f.id === family.id);
-  if (!mine) return { rename: null, body: <FamilyPeople memberIds={family.memberIds} people={people} /> };
+  if (!mine) {
+    return {
+      rename: null,
+      body: (
+        <section aria-labelledby="family-members" className="flex flex-col gap-3">
+          <h2 id="family-members" className="font-hand text-3xl leading-none">
+            Family members
+          </h2>
+          <FamilyPeople memberIds={family.memberIds} people={people} />
+        </section>
+      ),
+    };
+  }
   return {
     rename: renameOwnFamily.bind(null, family.id),
     body: (
-      <OwnFamilyAdmin familyId={family.id} familyName={family.name} people={mine.people} colors={resolvePersonColors(people)} />
+      <OwnFamilyAdmin
+        familyId={family.id}
+        familyName={family.name}
+        people={mine.people}
+        colors={resolvePersonColors(people)}
+        inviteOpen={inviteOpen}
+      />
     ),
   };
 }

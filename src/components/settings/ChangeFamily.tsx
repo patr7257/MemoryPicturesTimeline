@@ -4,8 +4,7 @@ import { PickSheet } from "@/components/filter/PickSheet";
 
 import { useFamilySwitch } from "./useFamilySwitch";
 
-// The one list that changes the active family: the chevron in the avatar menu,
-// and the field on My family.
+// The one list that changes the active family: the chevron in the avatar menu.
 export function ChangeFamily({
   families,
   familyId,
@@ -17,7 +16,6 @@ export function ChangeFamily({
   familyId: string | null;
   onSwitch?: () => void;
   label: string;
-  name?: string;
   iconOnly?: boolean;
   align?: "start" | "end";
   className?: string;

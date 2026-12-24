@@ -16,7 +16,7 @@ export type AddressTab = {
 };
 
 // Without a request: useSearchParams follows the address.
-export function openAddressTab(id: string, first: string) {
+function openAddressTab(id: string, first: string) {
   const url = new URL(window.location.href);
   if (id === first) url.searchParams.delete("tab");
   else url.searchParams.set("tab", id);

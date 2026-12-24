@@ -25,16 +25,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TabsContent } from "@/components/ui/tabs";
 import type { ActionResult } from "@/lib/action-result";
 import { loginRights } from "@/lib/members";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
 import { LEAVING_NOTE } from "@/lib/share-rules";
 
-import { FAMILY_PANEL, FamilyTabs } from "./FamilyTabs";
+import { FamilyMembers } from "./FamilyMembers";
 import { MemberRow } from "./MemberRow";
-import { OpenInvitations, SendAgain } from "./OpenInvitations";
 import { PersonDot } from "./PersonDot";
+import { SendAgain } from "./SendAgain";
 
 const small = "h-11 px-3 text-sm pointer-fine:h-9";
 const input = "h-11 text-base pointer-fine:h-10 md:text-sm";
@@ -44,11 +43,14 @@ export function OwnFamilyAdmin({
   familyName,
   people,
   colors,
+  inviteOpen,
 }: {
   familyId: string;
   familyName: string;
   people: OwnFamilyPerson[];
   colors: Record<string, string>;
+  // Opens with the form.
+  inviteOpen: boolean;
 }) {
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
@@ -56,15 +58,23 @@ export function OwnFamilyAdmin({
   // The open row, with the address typed there for someone without a login.
   const [editing, setEditing] = useState<{ id: string; email: string } | null>(null);
   const [removing, setRemoving] = useState<OwnFamilyPerson | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(inviteOpen);
+  // A refusal stays on the page as text, in the form or the row it is about.
+  const [error, setError] = useState<{ in: "form" | "row"; text: string } | null>(null);
+  const refusal = (where: "form" | "row") =>
+    error?.in === where && (
+      <p role="alert" className="text-sm font-semibold text-destructive">
+        {error.text}
+      </p>
+    );
 
-  // done runs after a success; a refusal stays on the page as text.
+  // done runs after a success.
   function run(action: () => Promise<ActionResult>, done: () => void) {
     setError(null);
     start(async () => {
       const res = await action();
       if (res.ok) done();
-      else setError(res.error);
+      else setError({ in: "row", text: res.error });
     });
   }
 
@@ -74,28 +84,50 @@ export function OwnFamilyAdmin({
     start(async () => {
       const res = await addToOwnFamily({ familyId, name, email });
       if (!res.ok) {
-        setError(res.error);
+        setError({ in: "form", text: res.error });
         return;
       }
       if (res.mailSent === false) toast.warning(`${name.trim()} is added, but the invitation could not be sent. Try Send again.`);
       else toast.success(res.mailSent ? `${name.trim()} is added and invited` : `${name.trim()} is added`);
       setName("");
       setEmail("");
+      setInviting(false);
     });
   }
 
   const sendAgain = (personId: string) => inviteInOwnFamily({ familyId, personId, email: "" });
 
   return (
-    <FamilyTabs onChange={() => setError(null)}>
-      {error && (
-        <p role="alert" className="pt-2 text-sm font-semibold text-destructive">
-          {error}
-        </p>
-      )}
-
-      <TabsContent value="people" className={FAMILY_PANEL}>
-        <h2 className="sr-only">Family members</h2>
+    <>
+      <FamilyMembers
+        invite={inviting ? 0 : null}
+        onInvite={(open) => {
+          setError(null);
+          setInviting(open);
+        }}
+        form={
+          <form onSubmit={add} className="flex flex-col gap-4 bg-card p-4 shadow-[0_2px_10px_var(--paper-shadow)] sm:p-5">
+            <h3 className="font-hand text-2xl leading-none">Add someone</h3>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`add-name-${familyId}`}>Name</Label>
+                <Input id={`add-name-${familyId}`} className={input} maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={`add-email-${familyId}`}>Email (optional)</Label>
+                <Input id={`add-email-${familyId}`} type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby={`add-help-${familyId}`} />
+              </div>
+            </div>
+            <p id={`add-help-${familyId}`} className="text-sm text-muted-foreground">
+              With an email they are invited to log in. Without one you can still tag them on vacations.
+            </p>
+            {refusal("form")}
+            <Button type="submit" className="h-11 self-start px-5 text-sm" disabled={pending}>
+              {email.trim() ? "Add and invite" : "Add"}
+            </Button>
+          </form>
+        }
+      >
         <ul className="flex flex-col gap-3">
           {people.map((p) => {
             const may = loginRights(p.isSelf, p.login?.status ?? null);
@@ -108,9 +140,17 @@ export function OwnFamilyAdmin({
                 role={p.isAdmin ? "Family admin" : null}
                 isSelf={p.isSelf}
                 logins={p.login ? [p.login] : []}
+                action={may.sendAgain && p.login && <SendAgain name={p.name} email={p.login.email} send={() => sendAgain(p.id)} />}
                 open={open}
                 // Nobody changes their own row: only another admin does.
-                onToggle={p.isSelf ? null : () => setEditing(open ? null : { id: p.id, email: "" })}
+                onToggle={
+                  p.isSelf
+                    ? null
+                    : () => {
+                        setError(null);
+                        setEditing(open ? null : { id: p.id, email: "" });
+                      }
+                }
               >
                 {open && (
                   <div className="flex flex-col gap-4 border-t pt-3">
@@ -136,9 +176,6 @@ export function OwnFamilyAdmin({
                       </form>
                     )}
                     <div className="flex flex-wrap gap-2">
-                      {may.sendAgain && p.login && (
-                        <SendAgain name={p.name} email={p.login.email} send={() => sendAgain(p.id)} />
-                      )}
                       {may.changeRole && (
                         <Button
                           variant="outline"
@@ -159,39 +196,14 @@ export function OwnFamilyAdmin({
                         Remove from the family
                       </Button>
                     </div>
+                    {refusal("row")}
                   </div>
                 )}
               </MemberRow>
             );
           })}
         </ul>
-      </TabsContent>
-
-      <TabsContent value="invite" className={FAMILY_PANEL}>
-        <form onSubmit={add} className="flex flex-col gap-4 bg-card p-4 shadow-[0_2px_10px_var(--paper-shadow)] sm:p-5">
-          <h3 className="font-hand text-2xl leading-none">Add someone</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`add-name-${familyId}`}>Name</Label>
-              <Input id={`add-name-${familyId}`} className={input} maxLength={60} required value={name} onChange={(e) => setName(e.target.value)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={`add-email-${familyId}`}>Email (optional)</Label>
-              <Input id={`add-email-${familyId}`} type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} aria-describedby={`add-help-${familyId}`} />
-            </div>
-          </div>
-          <p id={`add-help-${familyId}`} className="text-sm text-muted-foreground">
-            With an email they are invited to log in. Without one you can still tag them on vacations.
-          </p>
-          <Button type="submit" className="h-11 self-start px-5 text-sm" disabled={pending}>
-            {email.trim() ? "Add and invite" : "Add"}
-          </Button>
-        </form>
-        <OpenInvitations
-          list={people.flatMap((p) => (p.login?.status === "invited" ? [{ id: p.id, name: p.name, email: p.login.email }] : []))}
-          send={sendAgain}
-        />
-      </TabsContent>
+      </FamilyMembers>
 
       <AlertDialog open={removing !== null} onOpenChange={(open) => !open && setRemoving(null)}>
         <AlertDialogContent>
@@ -217,6 +229,6 @@ export function OwnFamilyAdmin({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </FamilyTabs>
+    </>
   );
 }

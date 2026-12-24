@@ -1,6 +1,7 @@
 import type { StorageInfo, VacationCount } from "@/lib/family-storage";
 import { formatBytes } from "@/lib/format-bytes";
 import { bytesOf, usageOf, type UsageLevel } from "@/lib/usage-bar";
+import { cn } from "@/lib/utils";
 
 const FILL: Record<UsageLevel, string> = { ok: "bg-chart-4", near: "bg-chart-3", full: "bg-destructive" };
 
@@ -37,6 +38,39 @@ export function FamilyStorage({ info, counts }: { info: StorageInfo | undefined;
   );
 }
 
+// The bar alone; the text beside it carries the numbers.
+export function Bar({
+  name,
+  text,
+  percent,
+  level,
+  any,
+  className,
+}: {
+  name: string;
+  // What a screen reader says.
+  text: string;
+  percent: number;
+  level: UsageLevel;
+  // A little use still shows.
+  any: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      role="progressbar"
+      aria-label={name}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={text}
+      className={cn("h-2 overflow-hidden rounded-full bg-border", className)}
+    >
+      <div className={`h-full ${FILL[level]}`} style={{ width: `${percent}%`, minWidth: any ? 4 : 0 }} />
+    </div>
+  );
+}
+
 function UsageBar({
   name,
   text,
@@ -60,17 +94,7 @@ function UsageBar({
       <p className="text-sm text-foreground tabular-nums">
         {text}, {label}
       </p>
-      <div
-        role="progressbar"
-        aria-label={name}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-        aria-valuetext={`${text}, ${label}`}
-        className="h-2 overflow-hidden rounded-full bg-border"
-      >
-        <div className={`h-full ${FILL[level]}`} style={{ width: `${percent}%`, minWidth: used > 0 ? 4 : 0 }} />
-      </div>
+      <Bar name={name} text={`${text}, ${label}`} percent={percent} level={level} any={used > 0} />
       {note && <p className="text-sm text-muted-foreground">{note}</p>}
       {level !== "ok" && (
         <p className={level === "full" ? "text-sm text-destructive" : "text-sm text-foreground"}>

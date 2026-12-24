@@ -36,16 +36,17 @@ export function Panel({ title, children }: { title?: string; children: React.Rea
 }
 
 // Equal cards in even rows, whatever the width.
-export function Tiles({ children }: { children: React.ReactNode }) {
-  return <dl className="grid auto-rows-fr grid-cols-1 gap-3 min-[26rem]:grid-cols-2 lg:grid-cols-4">{children}</dl>;
+export function Tiles({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <dl className={cn("grid auto-rows-fr grid-cols-1 gap-3 min-[26rem]:grid-cols-2 lg:grid-cols-4", className)}>{children}</dl>;
 }
 
-export function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
+export function Tile({ label, value, note, children }: { label: string; value: string; note?: string; children?: React.ReactNode }) {
   return (
-    <div className="min-w-0 border border-border bg-card p-4">
+    <div className="flex min-w-0 flex-col border border-border bg-card p-4">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-1 text-2xl font-bold">{value}</dd>
       {note && <dd className="mt-1 text-sm text-pretty text-muted-foreground">{note}</dd>}
+      {children && <dd className="mt-2 flex flex-1 flex-col gap-2">{children}</dd>}
     </div>
   );
 }
