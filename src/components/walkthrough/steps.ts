@@ -73,7 +73,7 @@ export function stepsFor(member: boolean): Step[] {
       : {
           small: "Ready",
           title: "Shall we start?",
-          text: "Look around first, or make it yours.",
+          text: "Take the demo tour first, or make it yours.",
           dark: false,
           Picture: null,
         },

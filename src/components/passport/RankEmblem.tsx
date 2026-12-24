@@ -1,4 +1,5 @@
-import { cn } from "@/lib/utils";
+// Relative: vitest runs without the @/ alias.
+import { cn } from "../../lib/utils";
 import styles from "./passport.module.css";
 
 // One drawing per rank on a 48 grid: from a daydream to a legend.

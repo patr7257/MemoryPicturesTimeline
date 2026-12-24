@@ -46,7 +46,7 @@ export default async function LoginPage({
       </Card>
       <div className="flex flex-wrap items-center justify-center gap-x-2">
         <Link href={demoHref("/timeline")} className="inline-flex min-h-11 items-center px-3 font-semibold underline underline-offset-4">
-          See the example
+          Demo tour
         </Link>
         <HowItWorksButton text="always" className="px-3" />
       </div>

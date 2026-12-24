@@ -13,6 +13,7 @@ import { demoHref } from "../../lib/demo/ids";
 import { reportXp } from "../../lib/passport/report";
 import { cn } from "../../lib/utils";
 import { SignUpButton, useInAppShell } from "../demo/AccountNeededSheet";
+import { askSignupState } from "../demo/signup-state";
 import { Stage } from "./pictures";
 import { stepsFor } from "./steps";
 import { keyMove, stepAfter, swipeMove, type Move } from "./walk";
@@ -25,7 +26,8 @@ const SIDEWAYS = {
 
 const wide = "inline-flex h-14 min-w-0 flex-1 items-center justify-center px-4 text-lg font-bold transition-colors duration-100";
 const filled = "bg-foreground text-background hover:bg-foreground/85";
-const outlined = "border-2 border-foreground bg-transparent text-foreground hover:bg-foreground hover:text-background";
+// One of the two choices at a visitor's end: the same size, whatever it says.
+const choice = "inline-flex h-14 flex-[1_1_9rem] items-center justify-center px-2 text-base font-bold whitespace-nowrap transition-colors duration-100";
 
 type Ends = {
   // Skip, Close and Done.
@@ -57,6 +59,11 @@ export function Walkthrough({ member = false, page = false, className, ...ends }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [count]);
+
+  // Asked on the first step, so the last one opens with the right button.
+  useEffect(() => {
+    if (!member) void askSignupState();
+  }, [member]);
 
   // Next and Back are gone at the ends. If one of them had the focus, the
   // headline takes it, so the keyboard does not start over at the top.
@@ -135,14 +142,7 @@ export function Walkthrough({ member = false, page = false, className, ...ends }
           </div>
         </div>
 
-        <div aria-hidden className="flex shrink-0 justify-center gap-2 py-4">
-          {steps.map((s, i) => (
-            <span
-              key={s.title}
-              className={cn("h-2 transition-all duration-300 motion-reduce:transition-none", i === at ? "w-6" : "w-2", i !== at ? "bg-current opacity-25" : step.dark ? "bg-accent" : "bg-primary")}
-            />
-          ))}
-        </div>
+        <Progress at={at} count={count} dark={step.dark} onBack={last && !member ? () => move("back") : undefined} />
 
         <Actions first={at === 0} last={last} member={member} dark={step.dark} onMove={move} {...ends} />
       </section>
@@ -178,6 +178,31 @@ function Choice() {
   );
 }
 
+// The row of dots. On a visitor's last step it holds Back as well, so that the
+// two choices below stand alone.
+export function Progress({ at, count, dark, onBack }: { at: number; count: number; dark: boolean; onBack?: () => void }) {
+  return (
+    <div className={cn("relative flex shrink-0 items-center justify-center py-4", onBack && "min-h-15")}>
+      {onBack && (
+        <button type="button" aria-label="Back" onClick={onBack} className="absolute top-1/2 left-0 -ml-2.5 grid size-11 -translate-y-1/2 place-items-center hover:bg-foreground/5">
+          <ChevronLeft aria-hidden className="size-5" />
+        </button>
+      )}
+      <div aria-hidden className="flex gap-2">
+        {Array.from({ length: count }, (_, i) => (
+          <span
+            key={i}
+            className={cn("h-2 transition-all duration-300 motion-reduce:transition-none", i === at ? "w-6" : "w-2", i !== at ? "bg-current opacity-25" : dark ? "bg-accent" : "bg-primary")}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const loginLink =
+  "-mx-1 inline-flex min-h-11 items-center px-1 font-bold underline decoration-2 underline-offset-4 transition-colors duration-100 hover:bg-accent hover:text-accent-foreground hover:decoration-primary active:bg-primary active:text-primary-foreground";
+
 // The bottom of a step: Back and Next, and at the end where to go from here.
 export function Actions({
   first,
@@ -191,58 +216,64 @@ export function Actions({
 }: Ends & { first: boolean; last: boolean; member: boolean; dark: boolean; onMove: (to: Move) => void }) {
   // The app's login is its own page; browsers get the dialog on the front page.
   const login = (useInAppShell() ? "/login" : "/?login=1") as Route;
-  return (
-    <div className={cn("flex shrink-0 flex-col gap-2.5", SIDEWAYS.row)}>
-      <div className={cn("flex gap-2.5", SIDEWAYS.half)}>
-        {!first && (
-          <button
-            type="button"
-            aria-label="Back"
-            onClick={() => onMove("back")}
-            className={cn("grid size-14 shrink-0 place-items-center border-2", dark ? "border-background/40 hover:bg-background/10" : "border-foreground/30 hover:bg-foreground/5")}
-          >
-            <ChevronLeft aria-hidden className="size-6" />
-          </button>
-        )}
-        {!last && (
-          <button type="button" onClick={() => onMove("next")} className={cn(wide, dark ? "bg-background text-foreground hover:bg-background/85" : filled)}>
-            Next
-          </button>
-        )}
-        {last && member && (
-          <button
-            type="button"
-            onClick={() => {
-              reportXp("how_it_works");
-              onClose();
-            }}
-            className={cn(wide, filled)}
-          >
-            Done
-          </button>
-        )}
-        {last && !member && (
-          <Link href={demoHref("/timeline")} onClick={onFollow} className={cn(wide, filled)}>
-            Look around
+  if (last && !member) {
+    return (
+      <div className={cn("flex shrink-0 flex-col gap-1.5", SIDEWAYS.row)}>
+        {/* Two equal choices: side by side, or below each other where the words do not fit. */}
+        <div className={cn("flex flex-wrap gap-2.5", SIDEWAYS.half)}>
+          <Link href={demoHref("/timeline")} onClick={onFollow} className={cn(choice, filled)}>
+            Demo tour
           </Link>
-        )}
-      </div>
-      {last && !member && (
-        <div className={cn("flex gap-2.5", SIDEWAYS.half)}>
           {/* The click on the link inside bubbles up to here. */}
-          <div className="min-w-0 flex-1" onClick={onFollow}>
-            <SignUpButton className={cn("h-13 px-3 font-bold", outlined)} />
+          <div className="flex flex-[1_1_9rem]" onClick={onFollow}>
+            <SignUpButton className={cn(choice, "border-0 bg-primary text-primary-foreground hover:bg-primary/85")} />
           </div>
-          {onLogin ? (
-            <button type="button" onClick={onLogin} className="h-13 shrink-0 px-5 font-bold underline decoration-2 underline-offset-4 hover:decoration-primary">
-              Log in
-            </button>
-          ) : (
-            <Link href={login} onClick={onFollow} className="inline-flex h-13 shrink-0 items-center px-5 font-bold underline decoration-2 underline-offset-4 hover:decoration-primary">
-              Log in
-            </Link>
-          )}
         </div>
+        <p className="shrink-0 text-center">
+          Already have an account?{" "}
+          <span className="whitespace-nowrap">
+            {onLogin ? (
+              <button type="button" onClick={onLogin} className={loginLink}>
+                Log in here
+              </button>
+            ) : (
+              <Link href={login} onClick={onFollow} className={loginLink}>
+                Log in here
+              </Link>
+            )}
+            .
+          </span>
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="flex shrink-0 gap-2.5">
+      {!first && (
+        <button
+          type="button"
+          aria-label="Back"
+          onClick={() => onMove("back")}
+          className={cn("grid size-14 shrink-0 place-items-center border-2", dark ? "border-background/40 hover:bg-background/10" : "border-foreground/30 hover:bg-foreground/5")}
+        >
+          <ChevronLeft aria-hidden className="size-6" />
+        </button>
+      )}
+      {last ? (
+        <button
+          type="button"
+          onClick={() => {
+            reportXp("how_it_works");
+            onClose();
+          }}
+          className={cn(wide, filled)}
+        >
+          Done
+        </button>
+      ) : (
+        <button type="button" onClick={() => onMove("next")} className={cn(wide, dark ? "bg-background text-foreground hover:bg-background/85" : filled)}>
+          Next
+        </button>
       )}
     </div>
   );

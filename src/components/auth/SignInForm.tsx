@@ -94,7 +94,7 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
           rel={newTab ? "noopener" : undefined}
           className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
         >
-          Click here to sign up
+          Create account
         </Link>
       </p>
     </div>
