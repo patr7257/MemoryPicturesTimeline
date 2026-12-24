@@ -53,7 +53,7 @@ export function NotificationsView({ first, now }: { first: NotificationPage; now
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 pb-6">
-        <div role="group" aria-label="Show" className="flex">
+        <div role="group" aria-label="Show" className="flex w-full sm:w-auto">
           {[false, true].map((unread) => (
             <Button
               key={String(unread)}
@@ -61,7 +61,7 @@ export function NotificationsView({ first, now }: { first: NotificationPage; now
               variant={onlyUnread === unread ? "default" : "outline"}
               aria-pressed={onlyUnread === unread}
               disabled={busy}
-              className="h-11 px-4 text-sm md:pointer-fine:h-9"
+              className="h-11 flex-1 px-4 text-sm sm:flex-none md:pointer-fine:h-9"
               onClick={() => {
                 if (onlyUnread !== unread) void load(unread, false);
               }}
@@ -82,7 +82,7 @@ export function NotificationsView({ first, now }: { first: NotificationPage; now
         <Button
           variant="ghost"
           nativeButton={false}
-          className="h-11 px-3 text-sm md:pointer-fine:h-9 sm:ml-auto"
+          className="ml-auto h-11 px-3 text-sm md:pointer-fine:h-9"
           render={<Link href="/settings/notifications" />}
         >
           <Settings aria-hidden /> Settings
