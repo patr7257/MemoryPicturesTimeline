@@ -1,6 +1,7 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
+import { signUpLabel } from "@/components/demo/signup-state";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { SIDE_SAFE } from "@/components/public/side-safe";
@@ -18,7 +19,7 @@ const second =
   "inline-flex h-13 items-center rounded-lg text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
 // The public front page. The pictures are drawings: no family's photo is ever
-// shown here. "Look around" opens the example, a made-up family with stock photos.
+// shown here. "Demo tour" opens the example, a made-up family with stock photos.
 export function Landing({
   signupOpen,
   loginOpen,
@@ -28,7 +29,7 @@ export function Landing({
   loginOpen: boolean;
   linkFailed: boolean;
 }) {
-  const start = signupOpen ? "Start for free" : "Sign-up opens soon";
+  const start = signUpLabel(signupOpen);
   return (
     <div className="overflow-x-clip selection:bg-accent">
       <PublicHeader signedIn={false} loginOpen={loginOpen} notice={linkFailed ? LINK_EXPIRED : null} />
@@ -44,7 +45,7 @@ export function Landing({
                 {start}
               </Link>
               <Link href={demoHref("/timeline")} className={second}>
-                Look around
+                Demo tour
               </Link>
               <Link href="/subscriptions" className={second}>
                 See subscriptions

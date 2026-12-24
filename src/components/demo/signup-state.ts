@@ -19,4 +19,4 @@ export async function askSignupState(): Promise<boolean | null> {
 
 /** Never says that sign-up is closed before the site has said so. */
 export const signUpLabel = (open: boolean | null): string =>
-  open === null ? "Sign up" : open ? "Start for free" : "Sign-up opens soon";
+  open === false ? "Sign-up opens soon" : "Create account";

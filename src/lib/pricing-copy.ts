@@ -114,7 +114,7 @@ export const PAGE_TEXT = {
   familyIntro: "One subscription covers the whole family.",
   personHeading: "Extras for you",
   personIntro: "Follows you into every family you are in.",
-  freeAction: "Start for free",
+  freeAction: "Create account",
   freeActionSignedIn: "Go to your timeline",
   notOpenYet: "Opens soon",
   backupHeading: "For the fun of it, not for backup",

@@ -77,7 +77,7 @@ multi-tenancy work.
   `/signup` are public; Log in opens as a dialog from `PublicHeader`. `/login`
   is a page only for the iPhone app and home-screen installs
   (`isAppUserAgent`), any other browser is sent to `/?login=1`. The app's
-  "Click here to sign up" opens `/signup` in Safari. Sign-up works only with
+  "Create account" opens `/signup` in Safari. Sign-up works only with
   `SIGNUP_OPEN=1`: the form stores a `signup_requests` row and mails a sign-in
   link, and `/signup/complete` then makes the person, the login and the family
   (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`).

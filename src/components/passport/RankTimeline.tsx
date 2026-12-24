@@ -27,7 +27,7 @@ export function RankTimeline({
 }: {
   ranks: readonly Rank[];
   progress: RankProgress;
-  // "You are here"
+  // "You are here", or whose passport it is.
   hereLabel: string;
 }) {
   const strip = useRef<HTMLOListElement>(null);
@@ -82,14 +82,14 @@ export function RankTimeline({
               </span>
               <span
                 className={cn(
-                  "mt-1.5 px-1 font-hand font-bold",
-                  here ? "text-2xl/6" : "text-xl/5",
+                  "mt-1.5 font-hand font-bold",
+                  here ? "text-2xl/6" : "text-lg/6",
                   state === "ahead" && "text-muted-foreground",
                 )}
               >
                 {rank.name}
               </span>
-              <span className={cn("mt-1 px-1 text-[13px]/tight tabular-nums", here ? "font-bold" : "text-muted-foreground")}>
+              <span className={cn("mt-0.5 text-[13px]/tight tabular-nums lg:text-xs/tight xl:text-[13px]/tight", here ? "font-bold" : "text-muted-foreground")}>
                 {rank.xpFrom === 0 ? "From the start" : `From ${formatXp(rank.xpFrom)} XP`}
               </span>
               {!here && <span className="sr-only">{state === "reached" ? "Reached" : "Not reached yet"}</span>}

@@ -14,7 +14,7 @@ import { stampDesign } from "../../lib/passport/stamp-catalog";
 import { RankEmblem } from "../passport/RankEmblem";
 import * as samples from "./stamp-samples";
 import { stepsFor } from "./steps";
-import { Actions, Walkthrough } from "./Walkthrough";
+import { Actions, Progress, Walkthrough } from "./Walkthrough";
 
 const nothing = () => {};
 const actions = (over: Partial<ComponentProps<typeof Actions>>) =>
@@ -69,16 +69,25 @@ describe("Walkthrough", () => {
 
   it("ends a visitor's tour with the example, sign-up and login", () => {
     const html = actions({ last: true });
-    expect(html).toMatch(/href="\/demo\/timeline"[^>]*>Look around</);
+    expect(html).toMatch(/href="\/demo\/timeline"[^>]*>Demo tour</);
     expect(html).toContain("[sign up]");
+    // Back stands in the row of dots here, not among the choices.
+    expect(html).not.toContain('aria-label="Back"');
+    expect(html).toContain("Already have an account?");
     expect(html).toContain('href="/?login=1"');
     expect(html).not.toContain(">Next<");
-    expect(actions({ last: true, onLogin: nothing })).toMatch(/<button[^>]*>Log in</);
+    expect(actions({ last: true, onLogin: nothing })).toMatch(/<button[^>]*>Log in here</);
+  });
+
+  it("keeps Back in the row of dots only where it is asked for", () => {
+    const row = { at: 6, count: 7, dark: false };
+    expect(renderToStaticMarkup(createElement(Progress, { ...row, onBack: nothing }))).toContain('aria-label="Back"');
+    expect(renderToStaticMarkup(createElement(Progress, row))).not.toContain("<button");
   });
 
   it("ends a member's replay with Done alone", () => {
     const html = actions({ last: true, member: true });
     expect(html).toContain(">Done<");
-    expect(html).not.toMatch(/Look around|sign up|Log in/);
+    expect(html).not.toMatch(/Demo tour|sign up|Log in/);
   });
 });

@@ -21,8 +21,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("sign-up state", () => {
   it("does not claim that sign-up is closed before the site has answered", () => {
-    expect(signUpLabel(null)).toBe("Sign up");
-    expect(signUpLabel(true)).toBe("Start for free");
+    expect(signUpLabel(null)).toBe("Create account");
+    expect(signUpLabel(true)).toBe("Create account");
     expect(signUpLabel(false)).toBe("Sign-up opens soon");
   });
 

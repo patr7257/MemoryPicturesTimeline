@@ -17,9 +17,10 @@ const GROUPS: { key: XpGroup; title: string }[] = [
 export function RanksTab({ view }: { view: PassportView }) {
   const { progress, ranks, xpLines, challenges, isOwn, person } = view;
   return (
-    <div className="grid gap-4">
+    // Not a grid: the strip of ranks would widen it past a phone's screen.
+    <div className="flex flex-col gap-4">
       <Panel title={`The ${ranks.length === 10 ? "ten" : ranks.length} ranks`}>
-        <RankTimeline ranks={ranks} progress={progress} hereLabel={isOwn ? "You are here" : `${person.name} is here`} />
+        <RankTimeline ranks={ranks} progress={progress} hereLabel={isOwn ? "You are here" : `${person.name.split(" ")[0]} is here`} />
       </Panel>
 
       {challenges && challenges.length > 0 && (
