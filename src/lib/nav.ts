@@ -43,6 +43,40 @@ export function desktopTabs(role: string): readonly NavTab[] {
   return role === "super_admin" ? [...NAV_TABS, ADMIN_TAB] : NAV_TABS;
 }
 
+// The phone's bottom bar: the main pages. Uploading is a button on Vacations and
+// in the account menu there, and super admins get no Admin on a phone.
+export const PHONE_TABS: readonly NavTab[] = NAV_TABS.filter((tab) => tab.key !== "upload");
+
+// The tab the bottom bar highlights: uploading belongs to Vacations there.
+export function phoneSection(section: NavSection | null): NavSection | null {
+  return section === "upload" ? "vacations" : section;
+}
+
+// On these pages the bottom bar is the settings menu.
+export function inSettings(pathname: string): boolean {
+  return pathname === "/settings" || pathname.startsWith("/settings/");
+}
+
+// Where "Back" in the settings menu goes: the last page seen outside settings,
+// with its query, else the timeline. The value comes from browser storage, so
+// anything that is not a known page of this site is ignored.
+export function settingsBackHref(last: string | null): string {
+  if (!last || !last.startsWith("/") || last.startsWith("//")) return "/timeline";
+  const section = activeSection(last);
+  return section && section !== "settings" ? last : "/timeline";
+}
+
+// "Start slideshow" keeps the people filter of the page it is started from.
+export function slideshowHref(search: string): "/slideshow" | `/slideshow?${string}` {
+  const from = new URLSearchParams(search);
+  const kept = new URLSearchParams();
+  for (const person of from.getAll("person")) kept.append("person", person);
+  const match = from.get("match");
+  if (match) kept.set("match", match);
+  const query = kept.toString();
+  return query ? `/slideshow?${query}` : "/slideshow";
+}
+
 // The pages of /settings, in order.
 export const SETTINGS_TABS = [
   { href: "/settings", label: "Profile" },

@@ -107,11 +107,15 @@ multi-tenancy work.
   `q`. The upload page finds the vacation with the same matcher.
 - **App shell**: signed-in pages live in the `src/app/(app)` route group; its
   layout renders `AppNav` (top bar on desktop, bottom tab bar on phones), so
-  pages never render their own site header. `/timeline` is home (`/`
+  pages never render their own site header. The phone bar (`BottomBar`) lists
+  `PHONE_TABS` from `src/lib/nav.ts` and scrolls sideways; on `/settings` it
+  is the settings menu, with "Back" to the page the person came from. The avatar
+  menu (`AccountMenu`, a popover) is the same everywhere: family picker, new
+  vacation, upload, slideshow, cast, settings, sign out. `/timeline` is home (`/`
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. `/account` and `/notifications` redirect there. The Subscription tab
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. The Subscription tab
   shows no prices and no link to them in the iPhone app.
 - **Active family**: a viewer looks at one family at a time, chosen under
   Settings, My family (`/settings/family`) or in the avatar menu, kept in the
@@ -258,7 +262,7 @@ multi-tenancy work.
   Slideshows run on the TV, so the phone may lock; browsing never replaces a
   running show, and only a deliberate tap takes the TV from someone else.
   Every signed-in
-  viewer may cast; "Cast to TV" is in the avatar menu and the More sheet, and
+  viewer may cast; "Cast to TV" is in the avatar menu, and
   says what to use where a browser cannot. The receiver (`946FD569`) is
   published at `https://cast.google.com/publish`. Design:
   `docs/superpowers/specs/2026-12-22-chromecast-design.md`.
