@@ -9,9 +9,9 @@ import { AddressTabs } from "@/components/ui/address-tabs";
 import { TabsContent } from "@/components/ui/tabs";
 import type { StorageInfo, VacationCount } from "@/lib/family-storage";
 import type { PersonAccess } from "@/lib/person-access";
-import { planOf, PLANS } from "@/lib/plans";
+import { planOf } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
-import { activeFamilyPlan, activePersonPlan, recommendAbove, SUBSCRIPTION_TABS, type SubscriptionTab } from "@/lib/subscription-tabs";
+import { activeFamilyPlan, activePersonPlan, markCards, SUBSCRIPTION_TABS, type SubscriptionTab } from "@/lib/subscription-tabs";
 
 import { BILLING_TEXT, PAID_TEXT, familyCards, personCards } from "./plan-cards";
 import { OldPlanLinks } from "./OldPlanLinks";
@@ -37,14 +37,12 @@ export function SubscriptionSettings({
   showPlans,
   access,
   family,
-  severalFamilies,
 }: {
   // False in the iPhone app: then no price, no plan to buy and no link to them.
   showPlans: boolean;
   access: PersonAccess;
   // The active family; null for someone in none.
   family: FamilySubscription | null;
-  severalFamilies: boolean;
 }) {
   const person = activePersonPlan(access);
   const home = activeFamilyPlan(family);
@@ -72,8 +70,8 @@ export function SubscriptionSettings({
             <WebOnly>
               <PlanPicker
                 label="Plans for you"
-                cards={recommendAbove(personCards(), person)}
-                currentId={person.cardId}
+                cards={markCards(personCards(), person)}
+                startBilling={person.billing ?? "monthly"}
                 text={{ ...PICKER_TEXT, current: "Your plan" }}
               />
             </WebOnly>
@@ -99,23 +97,15 @@ export function SubscriptionSettings({
               </SettingsCard>
               {showPlans && family.isAdmin && (
                 <WebOnly>
-                  {founder && (
-                    <p className="text-pretty">
-                      {home.badge} is not for sale and has as much room as {PLANS.max.name}, so none of these would give your family more.
-                    </p>
-                  )}
                   <PlanPicker
+                    // Another active family starts in its own period.
+                    key={home.badge}
                     label="Plans for the family"
-                    cards={recommendAbove(familyCards(), home)}
-                    currentId={home.cardId}
+                    cards={markCards(familyCards(), home)}
+                    startBilling={home.billing ?? "monthly"}
                     text={{ ...PICKER_TEXT, current: "Family's plan" }}
                   />
                 </WebOnly>
-              )}
-              {severalFamilies && (
-                <Link href="/settings/my-family" className="inline-flex min-h-11 items-center self-start font-semibold underline underline-offset-4">
-                  See another of your families
-                </Link>
               )}
             </>
           )}

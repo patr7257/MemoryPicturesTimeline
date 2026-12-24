@@ -37,6 +37,25 @@ export function isSelfLockout(
   return change.type === "remove" || change.role !== "super_admin";
 }
 
+// The roles a super admin can give a login.
+export const LOGIN_ROLES: { id: Role; label: string }[] = [
+  { id: "member", label: "Member" },
+  { id: "super_admin", label: "Super admin" },
+];
+
+// What an admin may do with the login in someone's row on a family's page.
+// status: null for someone without a login. Nobody demotes or removes themselves.
+export function loginRights(isSelf: boolean, status: MemberStatus | null) {
+  const others = status !== null && !isSelf;
+  return { invite: status === null, sendAgain: status === "invited", changeRole: others, removeLogin: others };
+}
+
+// The one word in the row. Someone can have several logins: one in use counts.
+export function loginState(statuses: readonly MemberStatus[]): "Active" | "Invited" | "No login" {
+  if (statuses.includes("active")) return "Active";
+  return statuses.length > 0 ? "Invited" : "No login";
+}
+
 // The invitation mail points at the login page, never at a magic link.
 export function buildLoginUrl(baseUrl: string | undefined): string | null {
   const base = (baseUrl ?? "").trim().replace(/\/+$/, "");
@@ -65,6 +84,8 @@ export type LoginEntry =
       passkeyCount: number;
     }
   | { kind: ConfigLoginKind; email: string; status: MemberStatus; passkeyCount: number };
+
+export type MemberLogin = Extract<LoginEntry, { kind: "member" }>;
 
 // Members first (as given), then env logins that have no member row.
 // userEmails: lowercase emails with a Better Auth user row.

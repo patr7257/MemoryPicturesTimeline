@@ -27,22 +27,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
 import type { ActionResult } from "@/lib/action-result";
+import { loginRights } from "@/lib/members";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
 import { LEAVING_NOTE } from "@/lib/share-rules";
 
 import { FAMILY_PANEL, FamilyTabs } from "./FamilyTabs";
+import { MemberRow } from "./MemberRow";
 import { OpenInvitations, SendAgain } from "./OpenInvitations";
 import { PersonDot } from "./PersonDot";
 
 const small = "h-11 px-3 text-sm pointer-fine:h-9";
 const input = "h-11 text-base pointer-fine:h-10 md:text-sm";
-
-function status(p: OwnFamilyPerson): string {
-  const parts = [p.isAdmin ? "Admin" : null, p.isSelf ? "You" : null];
-  if (!p.login) parts.push("No login");
-  else if (p.login.status === "invited") parts.push("Invited, not logged in yet");
-  return parts.filter(Boolean).join(", ");
-}
 
 export function OwnFamilyAdmin({
   familyId,
@@ -58,7 +53,8 @@ export function OwnFamilyAdmin({
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [inviting, setInviting] = useState<{ id: string; email: string } | null>(null);
+  // The open row, with the address typed there for someone without a login.
+  const [editing, setEditing] = useState<{ id: string; email: string } | null>(null);
   const [removing, setRemoving] = useState<OwnFamilyPerson | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -99,93 +95,75 @@ export function OwnFamilyAdmin({
       )}
 
       <TabsContent value="people" className={FAMILY_PANEL}>
-        <ul className="divide-y divide-border">
-          {people.map((p) => (
-            <li key={p.id} className="flex flex-col gap-2 py-3">
-              <div className="flex items-center gap-2.5">
-                <PersonDot hex={colors[p.id]} />
-                <div className="min-w-0">
-                  <p className="text-base font-semibold">{p.name}</p>
-                  <p className="truncate text-sm text-muted-foreground">
-                    {[status(p), p.login?.email].filter(Boolean).join(". ")}
-                  </p>
-                </div>
-              </div>
-              {!p.isSelf && inviting?.id !== p.id && (
-                <div className="flex flex-wrap gap-1.5">
-                  {p.login === null && (
-                    <Button variant="outline" className={small} disabled={pending} aria-label={`Invite ${p.name}`} onClick={() => setInviting({ id: p.id, email: "" })}>
-                      Invite
-                    </Button>
-                  )}
-                  {p.login && (
-                    <Button
-                      variant="outline"
-                      className={small}
-                      disabled={pending}
-                      aria-label={p.isAdmin ? `Stop ${p.name} being an admin` : `Make ${p.name} an admin`}
-                      onClick={() =>
-                        run(
-                          () => setOwnFamilyRole(familyId, p.id, p.isAdmin ? "member" : "admin"),
-                          () => toast.success(p.isAdmin ? `${p.name} is no longer an admin` : `${p.name} is now an admin`),
-                        )
-                      }
-                    >
-                      {p.isAdmin ? "Remove as admin" : "Make admin"}
-                    </Button>
-                  )}
-                  <Button variant="ghost" className={`${small} text-destructive`} disabled={pending} aria-label={`Remove ${p.name} from the family`} onClick={() => setRemoving(p)}>
-                    Remove
-                  </Button>
-                </div>
-              )}
-              {inviting?.id === p.id && (
-                <form
-                  className="flex flex-wrap items-end gap-2"
-                  onKeyDown={(e) => e.key === "Escape" && setInviting(null)}
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(
-                      () => inviteInOwnFamily({ familyId, personId: p.id, email: inviting.email }),
-                      () => {
-                        setInviting(null);
-                        toast.success("Invitation sent");
-                      },
-                    );
-                  }}
-                >
-                  <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-                    <Label htmlFor={`invite-${p.id}`}>Email for {p.name}</Label>
-                    <Input id={`invite-${p.id}`} type="email" required className={input} value={inviting.email} onChange={(e) => setInviting({ id: p.id, email: e.target.value })} />
+        <h2 className="sr-only">Family members</h2>
+        <ul className="flex flex-col gap-3">
+          {people.map((p) => {
+            const may = loginRights(p.isSelf, p.login?.status ?? null);
+            const open = editing?.id === p.id;
+            return (
+              <MemberRow
+                key={p.id}
+                name={p.name}
+                dot={<PersonDot hex={colors[p.id]} className="size-5" />}
+                role={p.isAdmin ? "Family admin" : null}
+                isSelf={p.isSelf}
+                logins={p.login ? [p.login] : []}
+                open={open}
+                // Nobody changes their own row: only another admin does.
+                onToggle={p.isSelf ? null : () => setEditing(open ? null : { id: p.id, email: "" })}
+              >
+                {open && (
+                  <div className="flex flex-col gap-4 border-t pt-3">
+                    {may.invite && (
+                      <form
+                        className="flex flex-wrap items-end gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          run(
+                            () => inviteInOwnFamily({ familyId, personId: p.id, email: editing.email }),
+                            () => {
+                              setEditing(null);
+                              toast.success("Invitation sent");
+                            },
+                          );
+                        }}
+                      >
+                        <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+                          <Label htmlFor={`invite-${p.id}`}>Email for {p.name}</Label>
+                          <Input id={`invite-${p.id}`} type="email" required className={input} value={editing.email} onChange={(e) => setEditing({ id: p.id, email: e.target.value })} />
+                        </div>
+                        <Button type="submit" className={small} disabled={pending}>Send invitation</Button>
+                      </form>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {may.sendAgain && p.login && (
+                        <SendAgain name={p.name} email={p.login.email} send={() => sendAgain(p.id)} />
+                      )}
+                      {may.changeRole && (
+                        <Button
+                          variant="outline"
+                          className={small}
+                          disabled={pending}
+                          aria-label={p.isAdmin ? `Stop ${p.name} being an admin` : `Make ${p.name} an admin`}
+                          onClick={() =>
+                            run(
+                              () => setOwnFamilyRole(familyId, p.id, p.isAdmin ? "member" : "admin"),
+                              () => toast.success(p.isAdmin ? `${p.name} is no longer an admin` : `${p.name} is now an admin`),
+                            )
+                          }
+                        >
+                          {p.isAdmin ? "Remove as admin" : "Make admin"}
+                        </Button>
+                      )}
+                      <Button variant="outline" className={small} disabled={pending} onClick={() => setRemoving(p)}>
+                        Remove from the family
+                      </Button>
+                    </div>
                   </div>
-                  <Button type="submit" className={small} disabled={pending}>Send invitation</Button>
-                  <Button variant="ghost" className={small} onClick={() => setInviting(null)}>Cancel</Button>
-                </form>
-              )}
-            </li>
-          ))}
-        </ul>
-      </TabsContent>
-
-      <TabsContent value="logins" className={FAMILY_PANEL}>
-        <ul className="divide-y divide-border">
-          {people.map(
-            (p) =>
-              p.login && (
-                <li key={p.id} className="flex items-center gap-3 py-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-base font-semibold">{p.name}</p>
-                    <p className="break-all text-muted-foreground">{p.login.email}</p>
-                    <p className="text-muted-foreground">
-                      {p.login.status === "invited" ? "Invited, not logged in yet" : "Has logged in"}
-                    </p>
-                  </div>
-                  {p.login.status === "invited" && (
-                    <SendAgain name={p.name} email={p.login.email} send={() => sendAgain(p.id)} />
-                  )}
-                </li>
-              ),
-          )}
+                )}
+              </MemberRow>
+            );
+          })}
         </ul>
       </TabsContent>
 
@@ -234,7 +212,7 @@ export function OwnFamilyAdmin({
                 if (target) run(() => removeFromOwnFamily(familyId, target.id), () => toast.success(`${target.name} is removed`));
               }}
             >
-              Remove
+              Remove from the family
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

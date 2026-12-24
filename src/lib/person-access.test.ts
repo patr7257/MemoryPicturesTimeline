@@ -7,7 +7,7 @@ const biggest = PERSON_PLANS[PERSON_PLANS.length - 1].id;
 
 describe("effectivePersonAccess", () => {
   it("gives everyone in a founder family the biggest personal plan", () => {
-    expect(effectivePersonAccess(["founder"])).toEqual({ planId: biggest, reason: "founder-family" });
+    expect(effectivePersonAccess(["founder"])).toEqual({ planId: biggest, reason: "founder-family", billing: "yearly" });
   });
 
   it("needs only one founder family among several", () => {
@@ -16,7 +16,7 @@ describe("effectivePersonAccess", () => {
 
   it("is open to everyone else too while nothing is sold, for another reason", () => {
     for (const plans of [[], ["free"], ["max"], ["nonsense"]]) {
-      expect(effectivePersonAccess(plans)).toEqual({ planId: biggest, reason: "not-sold-yet" });
+      expect(effectivePersonAccess(plans)).toEqual({ planId: biggest, reason: "not-sold-yet", billing: null });
     }
   });
 });

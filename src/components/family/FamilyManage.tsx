@@ -1,6 +1,6 @@
 "use client";
 
-// The people, logins and invitations of one family for a super admin. What goes
+// The people with their logins, and the invitations, of one family for a super admin. What goes
 // across families is on /admin.
 import { useEffect } from "react";
 import type { Route } from "next";

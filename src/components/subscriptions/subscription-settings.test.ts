@@ -36,8 +36,8 @@ const family: FamilySubscription = {
   isAdmin: true,
   admins: ["Alex", "Bo"],
 };
-const open: PersonAccess = { planId: "globetrotter", reason: "not-sold-yet" };
-const founder: PersonAccess = { planId: "globetrotter", reason: "founder-family" };
+const open: PersonAccess = { planId: "globetrotter", reason: "not-sold-yet", billing: null };
+const founder: PersonAccess = { planId: "globetrotter", reason: "founder-family", billing: "yearly" };
 const render = (
   tab: "personal" | "family",
   showPlans: boolean,
@@ -46,7 +46,7 @@ const render = (
 ) => {
   address.tab = tab;
   return renderToStaticMarkup(
-    createElement(SubscriptionSettings, { showPlans, access, family: over && { ...family, ...over }, severalFamilies: false }),
+    createElement(SubscriptionSettings, { showPlans, access, family: over && { ...family, ...over } }),
   );
 };
 // The text of the two tabs themselves.
@@ -55,6 +55,9 @@ const tabsOf = (html: string) =>
 // The markup of one card.
 const card = (html: string, id: string) => html.split("<article").find((part) => part.includes(`id="pick-${id}"`)) ?? "";
 const cardsOf = (html: string) => [...html.matchAll(/id="pick-(\w+)"/g)].map((m) => m[1]);
+
+// The period the switch stands on.
+const periodOf = (html: string) => html.match(/<input[^>]*checked=""[^>]*>/)?.[0].match(/value="(\w+)"/)?.[1];
 
 const PERSON = PERSON_PLANS.map((p) => p.id);
 const FAMILY = PLANS_FOR_SALE.map((p) => p.id);
@@ -86,7 +89,8 @@ describe("Personal features on the web", () => {
   it("tells someone in a founder family why they have everything, and marks that card", () => {
     const html = render("personal", true, { plan: "free" }, founder);
     expect(html).toContain("because you are in a founder family");
-    expect(card(html, "globetrotter")).toContain("Active");
+    expect(periodOf(html)).toBe("yearly");
+    expect(card(html, "globetrotter")).toMatch(/Active.*a year.*Your plan/);
     expect(card(html, "basic") + card(html, "explorer")).not.toContain("Active");
     expect(html).not.toContain("Recommended");
   });
@@ -94,6 +98,7 @@ describe("Personal features on the web", () => {
   it("claims no plan while nothing is sold", () => {
     const html = render("personal", true);
     expect(html).toContain("You have bought nothing");
+    expect(periodOf(html)).toBe("monthly");
     for (const id of PERSON) expect(card(html, id)).not.toContain("Active");
   });
 });
@@ -108,10 +113,12 @@ describe("Family storage on the web", () => {
     expect(card(free, "plus")).toContain("Recommended");
   });
 
-  it("says that founder is not for sale, and marks no card", () => {
+  it("marks Max, yearly, for a founder family", () => {
     const html = render("family", true, { plan: "founder" }, founder);
-    expect(html).toContain("Founder is not for sale and has as much room as Max");
-    for (const id of FAMILY) expect(card(html, id)).not.toContain("Active");
+    expect(periodOf(html)).toBe("yearly");
+    expect(card(html, "max")).toMatch(/Active.*a year.*Family(&#x27;|')s plan/);
+    expect(card(html, "free") + card(html, "plus")).not.toContain("Active");
+    expect(html).not.toMatch(/not for sale|another of your families/);
     expect(html).not.toContain("Recommended");
   });
 
