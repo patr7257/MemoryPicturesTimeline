@@ -17,5 +17,6 @@ export function demoRoute(address: string): "leave" | "ask" | Route {
   if (section === null) return "leave";
   if (section === "upload" || section === "admin" || section === "settings") return "ask";
   if (/^\/trips\/[^/]+\/edit\/?$/.test(path) || wantsNewVacation(new URLSearchParams(query))) return "ask";
-  return demoHref(address);
+  // The example has one family, so its page needs no id.
+  return demoHref(section === "family" ? "/family" : address);
 }

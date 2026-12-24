@@ -12,38 +12,24 @@ import {
   Bell,
   ChevronLeft,
   CreditCard,
-  Globe,
-  Images,
   KeyRound,
-  MapPin,
-  Plane,
-  Stamp,
   User,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
 import { useAppHref } from "@/components/demo/DemoProvider";
+import { TAB_ICONS } from "@/components/site/MainTabs";
 import {
   activeSection,
   appPath,
   inSettings,
-  PHONE_TABS,
-  phoneSection,
+  NAV_TABS,
   SETTINGS_TABS,
   settingsBackHref,
-  type NavSection,
+  tabSection,
 } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-
-const MAIN_ICONS: Partial<Record<NavSection, LucideIcon>> = {
-  timeline: Images,
-  vacations: Plane,
-  passport: Stamp,
-  map: MapPin,
-  countries: Globe,
-  family: Users,
-};
 
 const SETTINGS_ICONS: Record<(typeof SETTINGS_TABS)[number]["href"], LucideIcon> = {
   "/settings": User,
@@ -87,7 +73,7 @@ export function BottomBar() {
   const pathname = usePathname();
   const settings = inSettings(pathname);
   const back = settingsBackHref(useLastPage(pathname));
-  const section = phoneSection(activeSection(appPath(pathname)));
+  const section = tabSection(activeSection(appPath(pathname)));
   const toHref = useAppHref();
 
   return (
@@ -126,10 +112,10 @@ export function BottomBar() {
             indicator="mobile-tab-indicator"
             // Up to five fill the width; from six, half of the sixth shows.
             itemClassName="basis-[calc(100%/5.5)]"
-            items={PHONE_TABS.map((tab) => ({
+            items={NAV_TABS.map((tab) => ({
               href: toHref(tab.href),
               label: tab.label,
-              Icon: MAIN_ICONS[tab.key] ?? Images,
+              Icon: TAB_ICONS[tab.key],
               active: section === tab.key,
             }))}
           />

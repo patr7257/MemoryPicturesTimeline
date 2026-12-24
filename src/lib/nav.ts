@@ -13,47 +13,29 @@ export type NavSection =
   | "admin"
   | "settings";
 
-export type NavTab = {
-  key: NavSection;
-  href:
-    | "/timeline"
-    | "/vacations"
-    | "/upload"
-    | "/passport"
-    | "/map"
-    | "/countries"
-    | "/family"
-    | "/admin";
-  label: string;
-};
+export type TabKey = "timeline" | "vacations" | "passport" | "map" | "countries";
 
-// Desktop tab order. "Upload images" is the emphasised primary action.
-// Settings is not a tab: it is behind the avatar.
+export type NavTab = { key: TabKey; href: `/${TabKey}`; label: string };
+
+// The main pages, the same on a computer and a phone. Uploading, the family,
+// Admin and Settings are in the menu behind the avatar.
 export const NAV_TABS: readonly NavTab[] = [
   { key: "timeline", href: "/timeline", label: "Timeline" },
   { key: "vacations", href: "/vacations", label: "Vacations" },
-  { key: "upload", href: "/upload", label: "Upload images" },
   { key: "passport", href: "/passport", label: "Passport" },
   { key: "map", href: "/map", label: "Map" },
   { key: "countries", href: "/countries", label: "Countries" },
-  { key: "family", href: "/family", label: "Family" },
 ];
 
-// Super admins only, desktop bar only (never the phone tab bar).
-export const ADMIN_TAB: NavTab = { key: "admin", href: "/admin", label: "Admin" };
-
-// The desktop tabs for a role: the admin tab comes last.
-export function desktopTabs(role: string): readonly NavTab[] {
-  return role === "super_admin" ? [...NAV_TABS, ADMIN_TAB] : NAV_TABS;
+// The tab a section highlights: uploading belongs to Vacations. A section that
+// is no tab matches none.
+export function tabSection(section: NavSection | null): NavSection | null {
+  return section === "upload" ? "vacations" : section;
 }
 
-// The phone's bottom bar: the main pages. Uploading is a button on Vacations and
-// in the account menu there, and super admins get no Admin on a phone.
-export const PHONE_TABS: readonly NavTab[] = NAV_TABS.filter((tab) => tab.key !== "upload");
-
-// The tab the bottom bar highlights: uploading belongs to Vacations there.
-export function phoneSection(section: NavSection | null): NavSection | null {
-  return section === "upload" ? "vacations" : section;
+// The sections behind the avatar, which is highlighted on them instead of a tab.
+export function inAccountMenu(section: NavSection | null): boolean {
+  return section === "family" || section === "admin" || section === "settings";
 }
 
 // On these pages the bottom bar is the settings menu.
@@ -84,7 +66,7 @@ export function slideshowHref(search: string): "/slideshow" | `/slideshow?${stri
 // The pages of /settings, in order.
 export const SETTINGS_TABS = [
   { href: "/settings", label: "Profile" },
-  { href: "/settings/family", label: "My family" },
+  { href: "/settings/family", label: "Active family" },
   { href: "/settings/security", label: "Sign-in" },
   { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/subscription", label: "Subscription" },
@@ -121,6 +103,16 @@ export function activeSection(pathname: string): NavSection | null {
   const first = path.split("/").filter(Boolean)[0];
   if (!first) return "timeline";
   return ROOTS.find(([root]) => root === first)?.[1] ?? null;
+}
+
+// Black or white, whichever reads better on a "#rrggbb" background (WCAG contrast).
+export function textOn(hex: string): "#000000" | "#ffffff" {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (light + 0.05) > (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
 }
 
 // First letter for the avatar: name first, then email, "?" as a last resort.

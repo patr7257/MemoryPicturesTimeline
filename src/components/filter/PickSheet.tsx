@@ -40,13 +40,15 @@ type Props = {
   // Names the field where no visible text does: read as "<name>: <label>".
   name?: string;
   describedBy?: string;
+  // Which edge of the button the popup lines up with.
+  align?: "start" | "end";
   // From how many options the list gets a search field.
   searchFrom?: number;
   // What a search leaves; by default the options whose text matches.
   search?: (query: string) => readonly PickOption[];
 };
 
-export function PickSheet({ label, title, Icon, className, id, disabled, name, describedBy, ...list }: Props) {
+export function PickSheet({ label, title, Icon, className, id, disabled, name, describedBy, align = "start", ...list }: Props) {
   const [open, setOpen] = useState(false);
   const mouse = useMediaQuery("(min-width: 768px) and (pointer: fine)");
   const popup = mouse && !list.multiple;
@@ -80,7 +82,7 @@ export function PickSheet({ label, title, Icon, className, id, disabled, name, d
         <Popover.Portal>
           <Popover.Positioner
             side="bottom"
-            align="start"
+            align={align}
             sideOffset={4}
             // Under the button or above it, never beside it.
             collisionAvoidance={{ side: "flip", align: "shift", fallbackAxisSide: "none" }}
@@ -126,7 +128,7 @@ function PickList({
   search,
   compact,
   onClose,
-}: Omit<Props, "label" | "title" | "Icon" | "className" | "id" | "disabled" | "name" | "describedBy"> & {
+}: Omit<Props, "label" | "title" | "Icon" | "className" | "id" | "disabled" | "name" | "describedBy" | "align"> & {
   // In the popup: smaller rows, and the list scrolls under the search field.
   compact: boolean;
   onClose: () => void;

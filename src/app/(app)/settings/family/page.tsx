@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 
 import { FamilyChoice } from "@/components/settings/FamilyChoice";
@@ -7,15 +7,15 @@ import { getViewer } from "@/lib/access";
 import { getFamilyScope } from "@/lib/active-family-queries";
 import { getVisiblePeople } from "@/lib/family-queries";
 
-export const metadata: Metadata = { title: "My family" };
+export const metadata: Metadata = { title: "Active family" };
 
-export default async function MyFamilyPage() {
+export default async function ActiveFamilyPage() {
   const viewer = await getViewer();
   const [{ families, active }, people] = await Promise.all([getFamilyScope(viewer), getVisiblePeople(viewer)]);
   const names = new Map(people.map((p) => [p.id, p.name]));
   return (
     <SettingsPage
-      title="My family"
+      title="Active family"
       intro={
         families.length > 1
           ? "The whole site shows the family you pick here: its people, and the vacations they were on. New vacations are stored with it. You can also switch in the menu behind your initial."
@@ -30,9 +30,14 @@ export default async function MyFamilyPage() {
           families={families.map((f) => ({ id: f.id, name: f.name, people: f.memberIds.flatMap((id) => names.get(id) ?? []).join(", ") }))}
         />
       )}
-      <Link href="/family" className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
-        See the people in your families
-      </Link>
+      {active && (
+        <Link
+          href={`/family/${active.id}` as Route}
+          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+        >
+          See the people in {active.name}
+        </Link>
+      )}
     </SettingsPage>
   );
 }

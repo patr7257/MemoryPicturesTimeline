@@ -30,7 +30,8 @@ multi-tenancy work.
 - **Auth**: Better Auth 1.6 (`src/lib/auth.ts`), passkey plugin from
   `@better-auth/passkey`, magic link via ZeptoMail (`src/lib/email.ts`).
   NO passwords, ever. Who may sign in: rows in the `members` table (invited
-  in the app on `/family`, People tab, each tied to a Person), plus `SUPER_ADMIN_EMAILS`
+  in the app on the family's page or under `/admin`, People tab, each tied to a
+  Person), plus `SUPER_ADMIN_EMAILS`
   env, plus `FAMILY_EMAILS` env as a legacy fallback. Passkeys are managed on
   `/settings/security`, and offered in a dialog after a login on a device that
   has none (`PasskeyPrompt`, rule `shouldOfferPasskey`). Prod rpID is `vacationtimeline.com` (before the move `memories.patrickrobel.dk`; never the bare
@@ -48,10 +49,15 @@ multi-tenancy work.
   `onlyUserIds: tripAudienceUserIds(id)`.
 - **Families**: a family is a named group of People (`families`,
   `family_people`; a person can be in several). Only super admins create
-  families, name them and assign people, on `/family` (tabs `#families` and
+  families and assign people across them, on `/admin` (tabs `#families` and
   `#people`, which also hold invites, logins, roles and person colours;
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
-  For a member `/family` is read-only and shows their own families.
+  `/family/<id>` ("My family") shows one family and names no other: read-only
+  for a member, managed there by a super admin (`FamilyManage`; removing someone
+  takes them out of the family, never out of the app). `canSeeFamily` and
+  `canManageFamily` decide; anyone else gets a 404. `/family` leads to the
+  active family (`familyAddress` in `src/lib/family-admin.ts`, which also places
+  old `?invite=` and `?family=` links); `/people` and `/members` still lead on.
   `canSeePerson` decides who exists for a viewer: a super admin sees
   everyone, a member sees themselves and people sharing a family with them.
   Every people list comes from `getVisiblePeople(viewer)` and
@@ -67,7 +73,7 @@ multi-tenancy work.
   `planShareChange`; decisions in `src/lib/share-rules.ts`). A share from
   another family is never listed, counted or removed. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
-  admins, on `/family`. Every vacation has at least one tagged person:
+  admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms
   cannot save with nobody ticked. Deleting a person (`deletePerson`) also
   deletes, in the same transaction, every vacation on which they were the
@@ -83,7 +89,7 @@ multi-tenancy work.
   (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`).
 - **Families that run themselves** (`families.self_run`, made by sign-up, on the
   Free plan): their admins (`family_people.role`) add, invite, promote and
-  remove people on `/family` (`src/actions/own-family.ts`, rules in
+  remove people on the family's page (`src/actions/own-family.ts`, rules in
   `src/lib/own-family.ts`; the last admin cannot go). Their people carry
   `people.self_run`. A super admin has no extra rights there: such people,
   vacations, photos and notes are invisible to them unless they share a family
@@ -107,24 +113,28 @@ multi-tenancy work.
   `q`. The upload page finds the vacation with the same matcher.
 - **App shell**: signed-in pages live in the `src/app/(app)` route group; its
   layout renders `AppNav` (top bar on desktop, bottom tab bar on phones), so
-  pages never render their own site header. The phone bar (`BottomBar`) lists
-  `PHONE_TABS` from `src/lib/nav.ts` and scrolls sideways; on `/settings` it
+  pages never render their own site header. Both bars list the same main pages,
+  `NAV_TABS` in `src/lib/nav.ts`; the phone bar (`BottomBar`) can scroll
+  sideways, and on `/settings` it
   is the settings menu, with "Back" to the page the person came from. The avatar
-  menu (`AccountMenu`, a popover) is the same everywhere: family picker, new
-  vacation, upload, slideshow, cast, settings, sign out. `/timeline` is home (`/`
+  menu (`AccountMenu`, a popover behind a round avatar, never a name) is the
+  same everywhere: My family with a separate button that changes the active
+  family, new vacation, upload, slideshow, cast, Admin (super admins), settings,
+  sign out. Its look and shared rows are in `AvatarMenu`, which the example's
+  `DemoAccountMenu` uses too. `/timeline` is home (`/`
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
   avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. The Subscription tab
   shows no prices and no link to them in the iPhone app.
 - **Active family**: a viewer looks at one family at a time, chosen under
-  Settings, My family (`/settings/family`) or in the avatar menu, kept in the
+  Settings, Active family (`/settings/family`) or in the avatar menu, kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
   `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It
   narrows the lists and the forms and is never a permission: a link to any
   visible vacation works, and one that fits none of the viewer's families shows
-  in all of them. No page draws a family picker of its own; `/family` and
-  `/admin` manage families and still list them. A new vacation's home family is
+  in all of them. No page draws a family picker of its own; `/admin` manages
+  families and still lists them. A new vacation's home family is
   the active one.
 - **Filter**: one filter on `/timeline`, `/map`, `/vacations`, `/slideshow`
   and `/countries`: repeated `person` query params and `match=all`, resolved by
@@ -141,7 +151,7 @@ multi-tenancy work.
   is no any or all.
 - **Person colours**: `people.color` holds a key of the fixed palette in
   `src/lib/person-colors.ts` (unique per person, set by a super admin on
-  `/family`); `resolvePersonColors` gives a stable fallback for a null.
+  a family's page or `/admin`); `resolvePersonColors` gives a stable fallback for a null.
   "Shared" is one fixed colour. Map colours are hex: MapLibre cannot parse
   oklch.
 - **3D**: `three` is only ever loaded lazily (`next/dynamic` with
@@ -336,13 +346,14 @@ multi-tenancy work.
   of its photos, except photos moved out meanwhile
   (`src/lib/trip-delete.ts`).
 - **Admin** (`/admin`): super admins only (anyone else gets a 404), built
-  for a desktop. Usage and storage per family, plan select, vacations
+  for a desktop, in the avatar menu. Three tabs (`AdminTabs`): Families and
+  People manage everyone, Overview has usage and storage per family, plan select, vacations
   without a home family, unmeasured and unsorted photos, weekly activity in
   Copenhagen time. Reads in `src/lib/admin-queries.ts` (the one place that
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
-  storage, on `/family` (`src/lib/family-storage.ts`).
+  storage, on the family's page (`src/lib/family-storage.ts`).
   `pnpm storage:audit` compares the bucket with the database and deletes
   nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal

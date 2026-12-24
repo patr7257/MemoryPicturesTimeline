@@ -6,6 +6,7 @@ import { DemoNav } from "@/components/demo/DemoNav";
 import { DemoProvider } from "@/components/demo/DemoProvider";
 import { DemoStrip } from "@/components/demo/DemoStrip";
 import { UpdateBanner } from "@/components/site/UpdateBanner";
+import { DEMO_PEOPLE } from "@/lib/demo/data";
 import { demoFamily } from "@/lib/demo/views";
 
 export const metadata: Metadata = {
@@ -22,7 +23,8 @@ export default function DemoLayout({ children }: Readonly<{ children: React.Reac
   return (
     <DemoProvider>
       <DemoLinks>
-        <DemoNav />
+        {/* The first person is the visitor's own, as in the passport. */}
+        <DemoNav viewer={{ name: DEMO_PEOPLE[0].name, family: demoFamily().name }} />
         {/* Phones: clear the bottom bar, as in the app's own layout. */}
         <div
           data-app

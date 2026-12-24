@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -105,7 +107,11 @@ function FamilyCard({
         </form>
       ) : (
         <div className="flex items-center gap-2">
-          <h3 className="font-hand min-w-0 flex-1 truncate text-xl">{family.name}</h3>
+          <h3 className="font-hand min-w-0 flex-1 truncate text-xl">
+            <Link href={`/family/${family.id}` as Route} className="underline-offset-4 hover:underline">
+              {family.name}
+            </Link>
+          </h3>
           <Button
             variant="ghost"
             className={iconBtn}

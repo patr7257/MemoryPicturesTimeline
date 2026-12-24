@@ -1,55 +1,49 @@
-import type { Metadata } from "next";
-import { FamilyAdmin } from "@/components/family/FamilyAdmin";
-import { FamilyView } from "@/components/family/FamilyView";
+import type { Metadata, Route } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
 import { getViewer } from "@/lib/access";
 import { canAdminister } from "@/lib/access-policy";
-import { invitePersonId } from "@/lib/family-admin";
-import { getViewerFamilies, getVisiblePeople } from "@/lib/family-queries";
-import { getFamilyAdminData } from "@/lib/member-queries";
-import { getOwnFamilies, vacationCountLines } from "@/lib/own-family-queries";
-import { resolvePersonColors } from "@/lib/person-colors";
-import { familyStorageViews } from "@/lib/family-storage";
-import { loadFamilyStorage } from "@/lib/family-storage-queries";
+import { getFamilyScope } from "@/lib/active-family-queries";
+import { familyAddress } from "@/lib/family-admin";
 
-export const metadata: Metadata = { title: "Family" };
+export const metadata: Metadata = { title: "My family" };
 
-// /family?invite=<personId>#people opens the invite form for that person.
+// Leads to the page of the active family. Only someone in no family stays here.
 export default async function FamilyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ invite?: string | string[] }>;
+  searchParams: Promise<{ invite?: string | string[]; family?: string | string[] }>;
 }) {
   const viewer = await getViewer();
+  const [{ invite, family }, { families, active }] = await Promise.all([searchParams, getFamilyScope(viewer)]);
+  const superAdmin = canAdminister(viewer);
+  const to = familyAddress({
+    superAdmin,
+    activeId: active?.id ?? null,
+    familyIds: families.map((f) => f.id),
+    invite,
+    family,
+  });
+  if (to) redirect(to);
 
-  if (!canAdminister(viewer)) {
-    // Only the viewer's own families and the people they may see.
-    const [families, people, own] = await Promise.all([
-      getViewerFamilies(viewer),
-      getVisiblePeople(viewer),
-      getOwnFamilies(viewer),
-    ]);
-    const ids = families.map((f) => f.id);
-    const [storage, counts] = await Promise.all([familyStorageViews(ids, loadFamilyStorage), vacationCountLines(ids)]);
-    return (
-      <FamilyView families={families} people={people} hasPerson={viewer.personId !== null} storage={storage} own={own} counts={counts} />
-    );
-  }
-
-  const { invite } = await searchParams;
-  const data = await getFamilyAdminData();
-  const storage = await familyStorageViews(data.families.map((f) => f.id), loadFamilyStorage);
   return (
-    <FamilyAdmin
-      families={data.families}
-      people={data.people}
-      logins={data.logins}
-      colors={resolvePersonColors(data.people)}
-      viewerEmail={viewer.email}
-      storage={storage}
-      invitePersonId={invitePersonId(
-        invite,
-        data.people.map((p) => p.id),
-      )}
-    />
+    <main className="mx-auto max-w-xl px-4 pt-6 pb-8 sm:px-6 md:pb-24">
+      <h1 className="font-hand mb-5 text-4xl leading-none sm:text-5xl">My family</h1>
+      <div className="rounded-lg border border-dashed p-4 text-base text-muted-foreground">
+        {superAdmin ? (
+          <p>
+            There is no family yet.{" "}
+            <Link href={"/admin#families" as Route} className="font-semibold text-foreground underline underline-offset-4">
+              Create the first one
+            </Link>
+          </p>
+        ) : viewer.personId === null ? (
+          <p>Your login is not linked to a person yet. Ask an admin to do that, and your family shows up here.</p>
+        ) : (
+          <p>You are not in a family yet. When an admin adds you to one, you see the people in it here.</p>
+        )}
+      </div>
+    </main>
   );
 }

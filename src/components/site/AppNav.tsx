@@ -3,39 +3,22 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
-import {
-  Globe,
-  Images,
-  MapPin,
-  Plane,
-  Settings,
-  ShieldCheck,
-  Upload,
-  Stamp,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
 
 import { AccountMenu } from "@/components/site/AccountMenu";
 import { BottomBar } from "@/components/site/BottomBar";
-import { Button } from "@/components/ui/button";
+import { MainTabs } from "@/components/site/MainTabs";
 import { HowItWorksButton } from "@/components/walkthrough/HowItWorksButton";
-import { activeSection, desktopTabs, type NavSection } from "@/lib/nav";
+import { activeSection, inAccountMenu } from "@/lib/nav";
 import type { Role } from "@/lib/access-policy";
-import { cn } from "@/lib/utils";
 
-export type NavViewer = { name: string; email: string; role: Role };
-
-const ICONS: Record<NavSection, LucideIcon> = {
-  timeline: Images,
-  vacations: Plane,
-  upload: Upload,
-  passport: Stamp,
-  map: MapPin,
-  countries: Globe,
-  family: Users,
-  admin: ShieldCheck,
-  settings: Settings,
+export type NavViewer = {
+  name: string;
+  email: string;
+  role: Role;
+  // What the person chose for their avatar: letters, and a "#rrggbb" colour.
+  // Without them it is the first letter in the default colour.
+  initials?: string;
+  color?: string | null;
 };
 
 // Rendered inside (app)/layout.tsx on every signed-in page. The layout adds
@@ -62,39 +45,15 @@ export function AppNav({
             Vacation Timeline
           </Link>
 
-          <nav aria-label="Main" className="ml-auto hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1">
-            {desktopTabs(viewer.role).map((tab) => {
-              const Icon = ICONS[tab.key];
-              const active = section === tab.key;
-              const primary = tab.key === "upload";
-              return (
-                <Button
-                  key={tab.key}
-                  variant={primary ? (active ? "default" : "secondary") : "ghost"}
-                  nativeButton={false}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "h-9 px-2 text-[13px] whitespace-nowrap lg:px-3 lg:text-sm",
-                    !primary && active && "bg-muted font-semibold text-foreground",
-                    primary && "mx-0.5",
-                  )}
-                  render={<Link href={tab.href} />}
-                >
-                  <Icon data-slot="icon" className="hidden xl:block" />
-                  {tab.label}
-                </Button>
-              );
-            })}
-          </nav>
+          <MainTabs />
 
-          <div className="ml-auto flex items-center md:ml-2">
-            {/* The bar is full from md up: the button gives back its own padding. */}
-            <HowItWorksButton member className="size-11 md:-mr-1.5 md:-ml-2.5" />
+          <div className="ml-auto flex shrink-0 items-center md:ml-0">
+            <HowItWorksButton member className="size-11" />
             <AccountMenu
               viewer={viewer}
               families={families}
               activeFamilyId={activeFamilyId}
-              current={section === "settings"}
+              current={inAccountMenu(section)}
             />
           </div>
         </div>

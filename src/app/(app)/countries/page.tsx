@@ -61,7 +61,7 @@ export default async function CountriesPage({ searchParams }: { searchParams: Pr
       {viewer.personId === null && (
         <p className="mt-2 text-sm text-muted-foreground">
           You are not linked to a person yet, so you have no map of your own. An admin can link you
-          on the Family page.
+          under Admin, People.
         </p>
       )}
       <CountriesView

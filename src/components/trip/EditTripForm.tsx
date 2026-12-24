@@ -160,7 +160,7 @@ export function EditTripForm({
         <Label>Who was along?</Label>
         {allPeople.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No people to tag yet; add them on the Family page first.
+            No people to tag yet; add them to the family first.
           </p>
         ) : (
           <PeoplePicker
