@@ -3,15 +3,14 @@ import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
 
 import {
-  FAMILY_TABS,
   adminTabFor,
+  asksForInvite,
   cleanFamilyName,
   cleanIds,
   isUuid,
   familyAddress,
   invitePersonId,
   onlyFamily,
-  parseFamilyTab,
   peopleWithoutFamily,
   NO_FAMILY,
   defaultFilter,
@@ -78,19 +77,16 @@ describe("familyAddress", () => {
   });
 });
 
-describe("the tab of a family's page", () => {
+describe("the old tabs of a family's page", () => {
   const base = { superAdmin: false, activeId: "fa", familyIds: ["fa", "fb"] };
 
-  it("has two, and none for logins", () => {
-    expect(FAMILY_TABS.map((t) => t.label)).toEqual(["Family members", "Invite"]);
+  it("open the invite form for invite, and just the page for the others", () => {
+    expect(asksForInvite("invite")).toBe(true);
+    expect(asksForInvite(["invite", "logins"])).toBe(true);
+    for (const raw of [undefined, "", "people", "logins", "nope"]) expect(asksForInvite(raw)).toBe(false);
   });
 
-  it("is Family members unless the address names another, also for the old names", () => {
-    expect(parseFamilyTab("invite")).toBe("invite");
-    for (const raw of [null, undefined, "", "people", "logins", "nope"]) expect(parseFamilyTab(raw)).toBe("people");
-  });
-
-  it("is kept on the way to the family", () => {
+  it("are kept on the way to the family", () => {
     expect(familyAddress({ ...base, tab: "logins" })).toBe("/settings/my-family/fa");
     expect(familyAddress({ ...base, family: "fb", tab: ["invite", "logins"] })).toBe("/settings/my-family/fb?tab=invite");
     expect(familyAddress({ ...base, tab: "nope" })).toBe("/settings/my-family/fa");

@@ -1,5 +1,5 @@
 // Pure helpers for the family page and the Families and People tabs of /admin:
-// name validation, where old addresses lead, which tab opens, the invite deep
+// name validation, where old addresses lead, whether the invite form opens, the invite deep
 // link and the list of people in no family. No I/O.
 import { familyPage } from "./nav";
 import { takenColorsOf } from "./person-colors";
@@ -28,16 +28,10 @@ export function adminTabFor(hash: string, aboutPeople: boolean): AdminTab {
   return aboutPeople ? "people" : "overview";
 }
 
-export const FAMILY_TABS = [
-  { id: "people", label: "Family members" },
-  { id: "invite", label: "Invite" },
-] as const;
-export type FamilyTab = (typeof FAMILY_TABS)[number]["id"];
-
-// The tab of a family's page, from ?tab=. The old "logins" opens the people,
-// whose rows hold the logins.
-export function parseFamilyTab(raw: string | null | undefined): FamilyTab {
-  return FAMILY_TABS.find((t) => t.id === raw)?.id ?? "people";
+// A family's page is one page. Its tabs are gone, but ?tab=invite still opens it
+// with the invite form; the old "people" and "logins" are simply the page.
+export function asksForInvite(tab: string | string[] | undefined): boolean {
+  return (Array.isArray(tab) ? tab[0] : tab) === "invite";
 }
 
 // Where /settings/my-family leads: the page of the active family, or null for
@@ -60,8 +54,7 @@ export function familyAddress(input: {
   if (input.superAdmin && family === NO_FAMILY) return `/admin?family=${NO_FAMILY}#people`;
   const id = family !== undefined && input.familyIds.includes(family) ? family : input.activeId;
   if (id === null) return null;
-  const tab = parseFamilyTab(first(input.tab));
-  return tab === "people" ? familyPage(id) : `${familyPage(id)}?tab=${tab}`;
+  return asksForInvite(input.tab) ? `${familyPage(id)}?tab=invite` : familyPage(id);
 }
 
 // One family out of everything a super admin manages: its people and their

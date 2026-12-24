@@ -1,12 +1,11 @@
 "use client";
 
-// The people with their logins, and the invitations, of one family for a super admin. What goes
-// across families is on /admin.
+// The people of one family with their logins and invitations, for a super admin.
+// What goes across families is on /admin.
 import { useEffect } from "react";
 import type { Route } from "next";
 import { useRouter } from "next/navigation";
 
-import { FamilyTabs, openFamilyTab } from "@/components/family/FamilyTabs";
 import { PeopleTab } from "@/components/family/PeopleTab";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
@@ -19,6 +18,7 @@ export function FamilyManage({
   colors,
   takenColors,
   viewerEmail,
+  inviteOpen,
 }: {
   family: FamilyWithMembers;
   people: AdminPerson[];
@@ -26,6 +26,8 @@ export function FamilyManage({
   colors: Record<string, string>;
   takenColors: Record<string, string[]>;
   viewerEmail: string;
+  // Opens with the form.
+  inviteOpen: boolean;
 }) {
   const router = useRouter();
 
@@ -36,18 +38,16 @@ export function FamilyManage({
   }, [router]);
 
   return (
-    <FamilyTabs>
-      <PeopleTab
-        only={family}
-        openInvite={() => openFamilyTab("invite")}
-        families={[family]}
-        people={people}
-        logins={logins}
-        colors={colors}
-        takenColors={takenColors}
-        viewerEmail={viewerEmail}
-        invitePersonId={null}
-      />
-    </FamilyTabs>
+    <PeopleTab
+      only={family}
+      inviteOpen={inviteOpen}
+      families={[family]}
+      people={people}
+      logins={logins}
+      colors={colors}
+      takenColors={takenColors}
+      viewerEmail={viewerEmail}
+      invitePersonId={null}
+    />
   );
 }

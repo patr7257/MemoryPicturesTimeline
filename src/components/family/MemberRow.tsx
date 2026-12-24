@@ -13,6 +13,7 @@ export function MemberRow({
   role,
   isSelf,
   logins,
+  action,
   open,
   onToggle,
   children,
@@ -23,6 +24,8 @@ export function MemberRow({
   role: string | null;
   isSelf: boolean;
   logins: readonly { email: string; status: MemberStatus }[];
+  // What is still to do for this person: "Send again" for an invitation.
+  action?: React.ReactNode;
   open: boolean;
   // Null when there is nothing this viewer may change.
   onToggle: (() => void) | null;
@@ -31,7 +34,7 @@ export function MemberRow({
   const state = loginState(logins.map((l) => l.status));
   return (
     <li className="flex flex-col gap-3 border bg-card p-3">
-      <div className="flex min-h-11 items-center gap-2">
+      <div className="flex min-h-11 flex-wrap items-center gap-2 sm:flex-nowrap">
         {dot}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -47,6 +50,7 @@ export function MemberRow({
             </p>
           ))}
         </div>
+        {action && <div className="order-last flex w-full flex-wrap gap-2 sm:order-none sm:w-auto">{action}</div>}
         {onToggle && (
           <Button
             variant="ghost"
