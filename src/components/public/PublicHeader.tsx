@@ -8,6 +8,7 @@ import { useState } from "react";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { cn } from "@/lib/utils";
 import { SIDE_SAFE } from "@/components/public/side-safe";
+import { HowItWorksButton } from "@/components/walkthrough/HowItWorksButton";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const quiet =
@@ -33,13 +34,14 @@ export function PublicHeader({
 
   return (
     <header className={cn("mx-auto flex w-full max-w-6xl items-center justify-between gap-3 pt-[max(1rem,env(safe-area-inset-top))]", SIDE_SAFE)}>
-      <Link href="/" className="inline-flex min-h-11 items-center font-hand text-3xl leading-none whitespace-nowrap sm:text-4xl">
+      <Link href="/" className="inline-flex min-h-11 items-center font-hand text-2xl leading-none whitespace-nowrap min-[390px]:text-3xl sm:text-4xl">
         Vacation Timeline
       </Link>
       <nav aria-label="Main" className="flex items-center gap-1">
         <Link href="/subscriptions" className={cn(quiet, "hidden sm:inline-flex")}>
           Subscriptions
         </Link>
+        <HowItWorksButton member={signedIn} text="sm" onLogin={() => change(true)} className="rounded-lg hover:bg-secondary sm:px-4" />
         {signedIn ? (
           <Link href="/timeline" className={quiet}>
             Your timeline

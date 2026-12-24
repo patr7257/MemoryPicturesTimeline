@@ -5,6 +5,7 @@ import { PublicFooter } from "@/components/public/PublicFooter";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { SIDE_SAFE } from "@/components/public/side-safe";
 import { Scene, Stamp, type SceneId } from "@/components/subscriptions/PlanArt";
+import { demoHref } from "@/lib/demo/ids";
 import { PLANS } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,7 @@ const second =
   "inline-flex h-13 items-center rounded-lg px-4 text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
 // The public front page. The pictures are drawings: no family's photo is ever
-// shown here.
+// shown here. "Look around" opens the example, a made-up family with stock photos.
 export function Landing({
   signupOpen,
   loginOpen,
@@ -41,6 +42,9 @@ export function Landing({
             <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
               <Link href="/signup" className={primary}>
                 {start}
+              </Link>
+              <Link href={demoHref("/timeline")} className={second}>
+                Look around
               </Link>
               <Link href="/subscriptions" className={second}>
                 See subscriptions
