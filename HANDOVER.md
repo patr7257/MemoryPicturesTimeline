@@ -10,29 +10,31 @@ holds). Facts a session needs: `CLAUDE.md`.
 
 ## TLDR of session outcome
 
-- **Done, live on the web**: the new name and address, front page, sign-up (closed
-  with `SIGNUP_OPEN` unset), families that run themselves, subscriptions page.
-- **Done, live on the web**: one active family at a time (Settings, My family, and
-  the avatar menu), any or all people in the filter, picker sheets on phones.
-- **Done, live on the web**: passkey offer after a login by mail, a six-digit code
-  in the sign-in mail, one Settings page with tabs, casting for everyone.
-- **Done, live on the web**: a full mobile sweep (safe areas, touch sizes, press
-  feedback, toasts, dialogs, photo viewer, slideshow and map sideways).
-- **Waiting for a new iPhone build**: the launch screen with the app's own mark, and
-  dark status bar text. Everything else in the app comes from the live site.
-- **Not proven**: casting on a real TV (the receiver is published), and whatever
-  only a real iPhone shows (list below).
-- **Not started**: notifications in the iPhone app, account and family deletion,
-  the bundled app, the App Store listing, Stripe.
+- **Done, live on the web**: the passport (stamps, XP, ten numbered ranks, family
+  ranking), the Demo tour with a made-up family, "How it works", invitations by mail
+  link, the flight from the globe, the notification bell and its page.
+- **Done, live on the web**: My family as one page with figures, members and invite;
+  sharing inside the family, with everyone in it by default; own name, initials and
+  colour; the admin dashboard for storage, cost, database and use.
+- **Done, live on the web**: plans with limits for people, vacations and storage, two
+  subscription tabs, and locks with an upgrade popup for the personal plans. The locks
+  are switched off (`PERSON_PLANS_ENFORCED` in `src/lib/plans.ts`): everything is open.
+- **Not proven**: casting past ten minutes on the real TV (the fix is live), the flight's
+  speed on a real iPhone, a real invitation mail, and the iPhone list below.
+- **Waiting for a new iPhone build**: the name "Vacation Timeline" under the icon, the
+  launch screen with the app's own mark, dark status bar text.
+- **Not started**: notifications in the iPhone app, account and family deletion, the
+  bundled app, the App Store listing. Payment is worked on in a session of its own; it
+  plugs in at `src/lib/payments.ts`.
 
 ## Prioritized next steps
 
-1. Take Patrick's fixes from testing the live site and the current TestFlight app.
-   Ask how casting to the TV went.
-2. Ask Patrick to run the cleanup of old notification subscriptions (see Gotchas):
-   write it as a tested script with a dry run first, hand over the line.
-3. When the fixes are live, build the final TestFlight version from main and let
-   Patrick go through the real iPhone list.
+1. Check that the database updates have run: `xp_events`, `person_initials` and
+   `notifications` exist. Until then the bell stays empty and own initials cannot be saved.
+2. Test casting on the real TV: stop casting, cast again, run a slideshow for more than
+   15 minutes with the phone locked, then switch input on the TV.
+3. When Patrick says so, build the final TestFlight version from main and take the real
+   iPhone list with Patrick, one step at a time.
 4. Native notifications in the app (APNs). EndoMonday
    `apps/server/src/apns/` and `apps/web/src/lib/native-push.ts` are the reference;
    this app needs a device token table, `@capacitor/push-notifications`, the Push
@@ -47,7 +49,8 @@ holds). Facts a session needs: `CLAUDE.md`.
 7. The bundled app instead of loading the live site: static interface, bearer
    sign-in, signed image addresses, native photo picker. Then the listing, review
    notes and App Review.
-8. Open sign-up with `SIGNUP_OPEN=1` when 5 and 6 are live.
+8. Open sign-up with `SIGNUP_OPEN=1` when 5 and 6 are live, after a limit on how many
+   invitations one admin can send.
 9. Stripe in test mode, then live once there is a company with a non-home address.
 10. Before April 2027: Apple then accepts only builds made with Xcode 27 and the iOS
     27 SDK (mail ITMS-90725). `.github/workflows/ios.yml` picks the newest Xcode 26.
@@ -76,6 +79,10 @@ cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; $env:GH_CONFIG_DIR = "
 ```
 
 ```powershell
+cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm db:migrate
+```
+
+```powershell
 cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm verify
 ```
 
@@ -93,7 +100,9 @@ cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm storage:audit
   delete the old icon, open `https://vacationtimeline.com`, and add it again. Their
   old notification subscriptions (rows in `push_subscriptions` created before
   2026-12-23 12:16 UTC) keep working and give double notifications that open a login
-  page, until those rows are deleted.
+  page, until those rows are deleted. `pnpm cleanup:old-push`
+  removes them, but only for people who also have a new one (dry run first; it deletes
+  only with `CLEANUP_OLD_PUSH_APPLY=1`).
 - An installed iPhone web app has its own cookies and mail links open in Safari: only
   the code from the mail, or a passkey, signs in there.
 - Web Push does not exist inside the iPhone app.
@@ -107,7 +116,14 @@ cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm storage:audit
   the line; read-only queries and dry runs are allowed. Local dev and production
   share that database, so test against a throwaway Postgres in Docker loaded from
   `drizzle/*.sql`, with `DATABASE_URL` and the mail and storage variables overridden.
-- A family created on `/family` starts on the Free plan: set it to Founder on
+- After a production build in a checkout, delete `.next/dev` before `pnpm dev`: the old
+  cache answers 404 on pages with an id in the address.
+- See the app as another plan under `pnpm dev`: `/dev/plan?as=basic`, `explorer`,
+  `globetrotter`, and `as=off` to stop.
+- The original demo photos are in `C:\Users\pr\Pictures\vacation-timeline-demo`.
+- The daily job writes notifications also when `PUSH_SEND` is off: never call it locally
+  against the shared database.
+- A family created on `/admin` starts on the Free plan: set it to Founder on
   `/admin` until plans are sold.
 - `src/app/og-image.test.ts` stubs every component the root layout mounts.
 - A client component must not import `src/lib/plans.ts` (it carries the prices).
@@ -136,6 +152,7 @@ cd "C:\Users\pr\repos\1-Personal\MemoryPicturesTimeline"; pnpm storage:audit
   the text, or add that?
 - Minimum iOS version 17.0, fine or lower?
 - Close GitHub issue 18 (prices are approved), yes or no?
+- Is the Neon project on the Free plan (1 GB)? The database warning on `/admin` assumes so.
 - Delete the leftover branch `chore/copy-apple-secrets-once` in EndoMonday, yes or no?
 
 ## Environment state
