@@ -12,7 +12,8 @@ import { safePath } from "@/lib/push/client-decisions";
 export function PushBridge() {
   const router = useRouter();
   const pathname = usePathname();
-  const signedOutPage = pathname === "/login";
+  // Pages for someone without an account ask nothing of the server about push.
+  const signedOutPage = /^\/(login|welcome|demo)(\/|$)/.test(pathname);
 
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;

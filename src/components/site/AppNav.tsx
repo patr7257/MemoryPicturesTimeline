@@ -18,6 +18,7 @@ import {
 import { AccountMenu } from "@/components/site/AccountMenu";
 import { BottomBar } from "@/components/site/BottomBar";
 import { Button } from "@/components/ui/button";
+import { HowItWorksButton } from "@/components/walkthrough/HowItWorksButton";
 import { activeSection, desktopTabs, type NavSection } from "@/lib/nav";
 import type { Role } from "@/lib/access-policy";
 import { cn } from "@/lib/utils";
@@ -54,7 +55,7 @@ export function AppNav({
         <div className="mx-auto flex h-14 max-w-5xl items-center xl:max-w-6xl gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3">
           <Link
             href="/timeline"
-            className="flex min-h-11 shrink-0 items-center font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
+            className="flex min-h-11 shrink-0 items-center font-hand text-3xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-3xl"
           >
             Vacation Timeline
           </Link>
@@ -84,7 +85,9 @@ export function AppNav({
             })}
           </nav>
 
-          <div className="ml-auto md:ml-2">
+          <div className="ml-auto flex items-center md:ml-2">
+            {/* The bar is full from md up: the button gives back its own padding. */}
+            <HowItWorksButton member className="size-11 md:-mr-1.5 md:-ml-2.5" />
             <AccountMenu
               viewer={viewer}
               families={families}
