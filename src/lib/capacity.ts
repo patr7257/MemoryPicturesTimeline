@@ -2,8 +2,9 @@
 // /admin and the warning mail. Pure, no database access. Months are calendar
 // months in Copenhagen, written yyyy-mm.
 import { DATABASE_LIMIT_BYTES, formatBytes, GB, planOf, R2_FREE, R2_RATES, USD_TO_DKK } from "./plans";
+import { WARN_FROM } from "./usage-bar";
 
-export const WARN_FRACTION = 0.8;
+export const WARN_FRACTION = WARN_FROM;
 export const FREE_STORAGE_BYTES = R2_FREE.storageGb * GB;
 
 export type MonthRow = { month: string; photos: number; bytes: number };

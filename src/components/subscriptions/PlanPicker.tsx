@@ -21,7 +21,8 @@ export type PickerText = {
   checkoutAction: string;
   // On a card that costs nothing and is not theirs.
   free: string;
-  // On the card of the plan they have now.
+  // On the card of the plan they have now: at its top, and in place of a button.
+  active: string;
   current: string;
 };
 
@@ -33,8 +34,8 @@ export function PlanPicker({
 }: {
   label: string;
   cards: (FamilyCard | PersonCard)[];
-  // An id that is none of the cards marks none.
-  currentId: string;
+  // Null, or an id that is none of the cards, marks none.
+  currentId: string | null;
   text: PickerText;
 }) {
   const [billing, setBilling] = useState<Billing>("monthly");
@@ -51,10 +52,17 @@ export function PlanPicker({
                 aria-labelledby={`pick-${plan.id}`}
                 className={cn(
                   "flex h-full flex-col bg-card px-4 pt-6 pb-4 shadow-[0_2px_10px_var(--paper-shadow)]",
-                  plan.recommended && "ring-2 ring-accent",
+                  plan.id === currentId ? "ring-2 ring-primary" : plan.recommended && "ring-2 ring-accent",
                 )}
               >
-                {plan.recommended && <Tape>{text.recommended}</Tape>}
+                {plan.id === currentId ? (
+                  <p className="absolute -top-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
+                    <Check aria-hidden className="size-4" strokeWidth={3} />
+                    {text.active}
+                  </p>
+                ) : (
+                  plan.recommended && <Tape>{text.recommended}</Tape>
+                )}
                 {"stamps" in plan ? (
                   <div className="flex h-16 items-center justify-center">
                     {plan.stamps.map((s) => (

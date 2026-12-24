@@ -170,7 +170,11 @@ multi-tenancy work.
   where a person sets their own name, initials (`person_initials`, default from the
   name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
   Subscription tab keeps two things apart: the person's own subscription and the
-  family's, whose plans only an admin of the family sees. In the iPhone app it
+  family's, a tab each (`?tab=family`, `AddressTabs`, the same component as on the
+  family page), and both tabs always carry a badge with what is active
+  (`src/lib/subscription-tabs.ts`, tested: a founder family has no card, nobody
+  "has" a personal plan while nothing is sold, and "Recommended" sits only above
+  the active plan). Only an admin of the family sees the family's plans. In the iPhone app it
   shows no price, no plan to buy and no link to them (`WebOnly`, and the server
   asks `isAppUserAgent`).
 - **Passport** (`/passport`, tabs `?tab=ranks` and `?tab=family`,
@@ -435,9 +439,13 @@ multi-tenancy work.
   (`src/lib/trip-delete.ts`).
 - **Admin** (`/admin`): super admins only (anyone else gets a 404), built
   for a desktop, in the avatar menu. Three tabs (`AdminTabs`): Families and
-  People manage everyone, Overview has usage and storage per family, plan select, vacations
-  without a home family, unmeasured and unsorted photos, weekly activity in
-  Copenhagen time. Reads in `src/lib/admin-queries.ts` (the one place that
+  People manage everyone, Overview is the dashboard (`AdminOverview`): warnings from
+  80%, storage against R2's free gigabytes, growth with an estimate, cost, families
+  by fullness with plan select, database size, use of the app, and what to tidy up.
+  Its arithmetic is pure in `src/lib/capacity.ts`; the prices and limits of R2 and
+  Neon, with the day they were checked, are in `src/lib/plans.ts`. The same warnings
+  are mailed to `SUPER_ADMIN_EMAILS` by the daily cron route, at most weekly each
+  (`capacity-mail.ts`, keys `capacity:...` in `push_dispatch_log`, only with `PUSH_SEND=1`). Reads in `src/lib/admin-queries.ts` (the one place that
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
