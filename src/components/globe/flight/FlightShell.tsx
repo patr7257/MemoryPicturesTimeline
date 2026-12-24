@@ -217,7 +217,8 @@ export function FlightShell({ target, stage, view, quiet, open, arrived, onDone 
       raf = requestAnimationFrame(frame);
       const ms = last ? now - last : 0;
       last = now;
-      const dt = Math.min(0.1, ms / 1000);
+      // By the clock on the wall: a hiccup costs frames, not time.
+      const dt = Math.min(0.35, ms / 1000);
       if (landing >= 0) {
         // The film goes on under the closing haze.
         if (mode === "film" && playing && !playing.lost() && haze.style.opacity !== "1") {

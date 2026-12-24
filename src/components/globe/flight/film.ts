@@ -403,6 +403,13 @@ export function createFilm(opts: {
     const utc = plan.departUtc + share * plan.hours;
     const sun = sunSpot(utc);
     u.uSun.value.copy(v3(latLngToVec(sun.lat, sun.lng)));
+    // The globe one leaves is lit from the front, as it is drawn: a dark side in
+    // the middle of it would look like a stain. The true hour comes with the dive.
+    const hour = smoother(plan.dive * 0.42, plan.dive * 0.85, t);
+    if (hour < 1) {
+      s.copy(eyeAt).normalize().addScaledVector(u.uRight.value, -0.45).addScaledVector(u.uUp.value, 0.4).normalize();
+      u.uSun.value.lerp(s, 1 - hour).normalize();
+    }
     u.uUpHere.value.copy(up);
     // As low as the clouds: night falls on the plane when it falls on them.
     u.uWhere.value.copy(up).multiplyScalar(1 + Math.min(tall, CLOUD_TOP));

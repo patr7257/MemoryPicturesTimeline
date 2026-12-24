@@ -6,7 +6,6 @@
 import { useImperativeHandle, useRef, type Ref } from "react";
 
 import type { Progress } from "@/lib/flight-plan";
-import { cn } from "@/lib/utils";
 
 export type ProgressHandle = { show: (progress: Progress, circling: boolean) => void };
 
@@ -67,7 +66,11 @@ export function ProgressLine({
         className="relative mt-1 h-6"
       >
         <span className="absolute inset-x-2.5 top-1/2 -mt-px border-t-2 border-dashed border-muted-foreground/45" />
-        <span ref={flown} className={cn("absolute inset-x-2.5 top-1/2 -mt-[1.5px] h-[3px] origin-left bg-primary", !still && "scale-x-0")} />
+        <span
+          ref={flown}
+          className="absolute inset-x-2.5 top-1/2 -mt-[1.5px] h-[3px] origin-left bg-primary"
+          style={still ? undefined : { transform: "scaleX(0)" }}
+        />
         <span className="absolute top-1/2 left-0 size-2.5 -translate-y-1/2 rounded-full bg-primary" />
         <span className="absolute top-1/2 right-0 size-2.5 -translate-y-1/2 rounded-full border-2 border-primary bg-card" />
         {!still && (

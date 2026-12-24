@@ -46,7 +46,7 @@ vec3 sunAt(vec3 p){
 vec3 skyLight(float mu){
   float day=smoothstep(-.16,.4,mu);
   float dusk=exp(-pow((mu-.02)/.16,2.));
-  return vec3(.34,.50,.80)*day+vec3(.25,.145,.165)*dusk+vec3(.0055,.0115,.030);
+  return vec3(.34,.50,.80)*day+vec3(.25,.145,.165)*dusk+vec3(.0060,.0135,.040);
 }
 float hg(float c,float g){float g2=g*g;return (1.-g2)/pow(1.+g2-2.*g*c,1.5);}
 
