@@ -10,6 +10,7 @@
   var MAX_TILES = 15;
   var AWAKE_URL = "/cast/awake.mp4";
   var AWAKE_RETRY_MS = 15000;
+  var AWAKE_STALL_MS = 30000;
 
   var core = window.CastTvCore;
   var framework = window.cast.framework;
@@ -439,21 +440,29 @@
   // also over a running Cast page (disableIdleTimeout does not stop that:
   // https://issuetracker.google.com/issues/282046056). So a black, silent video
   // plays as real Cast media under the photos. Checked on every tick, because a
-  // TV remote or Google Home can pause it. It must never disturb the show.
+  // TV remote or Google Home can pause it. While the TV shows something else the
+  // SDK pauses it, and it stays so. It must never disturb the show.
   var awakeRetryAt = 0;
+  var stalledSince = null;
 
   function keepAwake() {
     try {
       var PlayerState = framework.messages.PlayerState;
       var now = player.getPlayerState();
-      var on = now !== PlayerState.IDLE && now !== PlayerState.PAUSED;
-      if (on !== state.awake) {
+      if (now !== PlayerState.BUFFERING) stalledSince = null;
+      else if (stalledSince === null) stalledSince = state.lastNow;
+      var on =
+        now === PlayerState.PLAYING ||
+        (stalledSince !== null && state.lastNow - stalledSince < AWAKE_STALL_MS);
+      // While hidden the phone keeps being told how it was when the TV left.
+      if (on !== state.awake && !state.hidden) {
         // Comes back here with the two the same.
         dispatch({ type: "awake", on: on });
         return;
       }
       var wanted = core.awake(state);
-      if (wanted === on || state.lastNow < awakeRetryAt) return;
+      if (wanted ? on || state.hidden : now === PlayerState.IDLE) return;
+      if (state.lastNow < awakeRetryAt) return;
       awakeRetryAt = state.lastNow + AWAKE_RETRY_MS;
       if (!wanted) player.stop();
       else if (now === PlayerState.PAUSED) player.play();
@@ -504,6 +513,8 @@
 
   var options = new framework.CastReceiverOptions();
   options.mediaElement = document.getElementById("awake");
+  // No pause or seek buttons on other devices for a video nobody sees.
+  options.supportedCommands = framework.messages.Command.STREAM_VOLUME;
   // Between shows no media plays, so Google would close the page as idle:
   // core.js has the limits instead.
   options.disableIdleTimeout = true;

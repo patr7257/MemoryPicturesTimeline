@@ -299,7 +299,8 @@ export function createCastSession(deps: {
         return;
       }
       playedAt = deps.now();
-      set({ starting: true, problem: null });
+      // Only an answer from the TV says it is back.
+      set({ starting: true, problem: snapshot.problem === "away" ? "away" : null });
       if (synced) playNow(show);
       else pendingPlay = show;
     },
@@ -314,6 +315,8 @@ export function createCastSession(deps: {
 
     // The page is visible again: ask what the TV is doing.
     refresh() {
+      // The time to reconnect starts now.
+      if (gone !== null) gone = 0;
       if (synced) {
         // An answer is due before SILENT_TICKS.
         quiet = ASK_TICKS;
@@ -333,18 +336,20 @@ export function createCastSession(deps: {
 
     // Called every few seconds: retries an unanswered hello, renews an old pass,
     // gives up on a slideshow that never started.
-    // Also notices a TV that has left.
-    tick() {
+    // Also notices a TV that has left, but only while the page is visible: a
+    // phone about to lock or a tab in the background proves nothing.
+    tick(visible = true) {
       if (!snapshot.sender.connected) {
-        if (gone !== null && ++gone >= LOST_TICKS) {
+        if (visible && gone !== null && ++gone >= LOST_TICKS) {
           gone = null;
           set({ problem: "lost" });
         }
         return;
       }
-      if (synced) {
+      if (synced && visible) {
         quiet += 1;
-        if (quiet % ASK_TICKS === 0) ask();
+        // On every tick before the alarm: one question can get lost.
+        if (quiet % ASK_TICKS === 0 || (quiet > ASK_TICKS && quiet < SILENT_TICKS)) ask();
         if (quiet === SILENT_TICKS && snapshot.problem !== "away") {
           set({ problem: "away", detail: describe("silent") });
         }

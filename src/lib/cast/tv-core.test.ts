@@ -558,6 +558,28 @@ describe("keeping the TV awake", () => {
     expect(awake()).toBe(false);
   });
 
+  it("lasts 30 minutes after the last command for a still picture, however long a show runs", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 200, data: {} });
+    wait(29 * MIN);
+    // Only asking is no command.
+    msg("a", { type: "status" });
+    expect(awake()).toBe(true);
+    wait(MIN);
+    expect(awake()).toBe(false);
+    play(3);
+    wait(3 * 60 * MIN);
+    expect(awake()).toBe(true);
+    msg("a", { type: "control", action: "pause" });
+    wait(29 * MIN);
+    expect(awake()).toBe(true);
+    wait(MIN);
+    expect(awake()).toBe(false);
+    msg("a", { type: "control", action: "resume" });
+    expect(awake()).toBe(true);
+  });
+
   it("stops at the text that asks for the phone", () => {
     hello("a", "anna")();
     play(3);

@@ -107,6 +107,7 @@ beforeEach(async () => {
           MessageType: { JSON: "JSON" },
         },
         messages: {
+          Command: { STREAM_VOLUME: 4 },
           PlayerState: { IDLE: "IDLE", PLAYING: "PLAYING", PAUSED: "PAUSED", BUFFERING: "BUFFERING" },
           StreamType: { BUFFERED: "BUFFERED" },
           LoadRequestData: class {},
@@ -261,4 +262,33 @@ it("tells the phone when the TV shows something else", async () => {
   await start();
   system.visibilitychanged({ isVisible: false });
   expect(sendCustomMessage.mock.calls.at(-1)?.[2]).toMatchObject({ type: "state", state: { hidden: true } });
+});
+
+it("leaves the video alone while the TV is on another input", async () => {
+  await start();
+  say({ type: "control", action: "pause" });
+  // The SDK pauses the video by itself then.
+  player.state = "PAUSED";
+  system.visibilitychanged({ isVisible: false });
+  await pass(60_000);
+  player.state = "IDLE";
+  await pass(60_000);
+  expect(player.play).not.toHaveBeenCalled();
+  expect(player.load).toHaveBeenCalledTimes(1);
+  // What a phone hears that comes back later: it was on when the TV left.
+  say({ type: "status" });
+  expect(sendCustomMessage.mock.calls.at(-1)?.[2]).toMatchObject({ state: { hidden: true, awake: true } });
+  system.visibilitychanged({ isVisible: true });
+  await pass(1_000);
+  expect(player.load).toHaveBeenCalledTimes(2);
+});
+
+it("loads the video again when it hangs", async () => {
+  await start();
+  say({ type: "control", action: "pause" });
+  player.state = "BUFFERING";
+  await pass(29_000);
+  expect(player.load).toHaveBeenCalledTimes(1);
+  await pass(3_000);
+  expect(player.load).toHaveBeenCalledTimes(2);
 });

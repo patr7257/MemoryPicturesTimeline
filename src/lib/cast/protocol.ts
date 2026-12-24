@@ -66,7 +66,8 @@ export type CastState = {
   // Both missing from a TV page loaded before they existed.
   // The TV itself shows something else: another input, its screensaver, off.
   hidden?: boolean;
-  // The video that keeps the TV's screensaver away is playing.
+  // The video that keeps the TV's screensaver away is playing. While hidden:
+  // whether it was when the TV left.
   awake?: boolean;
 };
 

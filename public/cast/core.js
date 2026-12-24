@@ -10,6 +10,7 @@
 
   var END_CLOSE_MS = 10 * 60 * 1000;
   var IDLE_CLOSE_MS = 30 * 60 * 1000;
+  var STILL_AWAKE_MS = 30 * 60 * 1000;
   var RETRY_FIRST_MS = 1000;
   var RETRY_MAX_MS = 30 * 1000;
   var EXPIRED_TEXT = "Open Vacations on your phone to continue";
@@ -27,6 +28,8 @@
       noPhoneSince: now,
       // Since when no show has been running (none, paused or pass over).
       idleSince: now,
+      // When the phone last asked for something.
+      commandAt: now,
       // The checked phone, its pass, and who it belongs to.
       active: null,
       pass: null,
@@ -200,6 +203,7 @@
 
   // A message from the checked phone.
   function command(s, effects, message) {
+    if (message.type !== "status") s.commandAt = s.lastNow;
     if (message.type === "show" && message.view) {
       s.view = message.view;
       if (!s.show && !s.passOver) fetchView(s, effects);
@@ -480,9 +484,13 @@
   }
 
   // Whether the TV must be kept from its screensaver: while photos are up or on
-  // their way, not on the name, the end screen or the "open your phone" text.
+  // their way, not on the name, the end screen or the "open your phone" text. A
+  // picture that stands still gives the TV its screensaver back after a while,
+  // however long a forgotten phone or laptop stays connected.
   function awake(s) {
     if (s.closed || s.passOver) return false;
+    if (running(s)) return true;
+    if (s.lastNow - Math.max(s.commandAt, s.idleSince) >= STILL_AWAKE_MS) return false;
     return s.show ? !s.show.ended : !!s.content;
   }
 

@@ -396,6 +396,33 @@ describe("a TV that leaves", () => {
     expect(problem(t)).toBeNull();
   });
 
+  it("is not reported when ticks ran before the phone froze, or while it was hidden", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS - 1);
+    t.session.refresh();
+    ticks(t, 1);
+    expect(problem(t)).toBeNull();
+    for (let i = 0; i < LOST_TICKS; i++) t.session.tick(false);
+    expect(problem(t)).toBeNull();
+    ticks(t, LOST_TICKS - 1);
+    expect(problem(t)).toBe("lost");
+  });
+
+  it("is asked again on every tick before the alarm, and stays away when a show is started", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.sent.length = 0;
+    t.session.refresh();
+    ticks(t, SILENT_TICKS - ASK_TICKS - 1);
+    expect(t.types()).toEqual(["status", "status", "status"]);
+    ticks(t, 1);
+    expect(problem(t)).toBe("away");
+    t.session.play(show);
+    expect(problem(t)).toBe("away");
+  });
+
   it("is reported when the reconnect does not last", async () => {
     const t = await connectedSetup();
     t.state({ show: running });

@@ -75,7 +75,7 @@ export const PROBLEMS: Record<NonNullable<CastSnapshot["problem"]>, string> = {
   send: "The TV did not get that. Try again.",
   taken_over: "Someone else is using the TV. Choose Take over first.",
   away: "The TV is no longer showing Vacation Timeline. To start again, press Stop casting and then Cast to TV.",
-  lost: "The TV has stopped showing Vacation Timeline. Choose Cast to TV to start again.",
+  lost: "No longer connected to the TV. Choose Cast to TV to connect again.",
 };
 
 async function fetchPass(): Promise<CastPassResponse> {
@@ -132,7 +132,10 @@ export function CastProvider({ children }: { children: React.ReactNode }) {
       session.setView(currentView());
       const offState = sender.subscribeState(session.setSender);
       const offMessage = sender.subscribeMessage(session.receive);
-      const timer = window.setInterval(session.tick, TICK_MS);
+      const timer = window.setInterval(
+        () => session.tick(document.visibilityState === "visible"),
+        TICK_MS,
+      );
       const visible = () => {
         if (document.visibilityState === "visible") session.refresh();
       };
@@ -172,21 +175,23 @@ export function CastProvider({ children }: { children: React.ReactNode }) {
   const problem = snapshot?.problem ?? null;
   const detail = snapshot?.detail ?? null;
   const connected = snapshot?.sender.connected ?? false;
-  const saidGone = useRef(false);
+  const saidAway = useRef(false);
   useEffect(() => {
     // The options are all given each time: a toast with the same id keeps the
     // ones it had.
     if (problem) {
-      const gone = problem === "away" || problem === "lost";
-      saidGone.current = gone;
-      toast.error(PROBLEMS[problem], {
+      const away = problem === "away";
+      const lost = problem === "lost";
+      saidAway.current = away;
+      // Lost is no error: the TV also closes by itself after a show.
+      (lost ? toast.warning : toast.error)(PROBLEMS[problem], {
         id: "cast",
-        // Stays until a tap: the phone may be lying on the table.
-        duration: gone ? Infinity : ERROR_TOAST_MS,
-        description: gone ? detail : undefined,
+        // Away stays until a tap: the phone may be lying on the table.
+        duration: away ? Infinity : ERROR_TOAST_MS,
+        description: away || lost ? detail : undefined,
       });
-    } else if (saidGone.current && connected) {
-      saidGone.current = false;
+    } else if (saidAway.current && connected) {
+      saidAway.current = false;
       toast.success("Connected to the TV again.", {
         id: "cast",
         duration: 4_000,
