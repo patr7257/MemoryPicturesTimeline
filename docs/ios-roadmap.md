@@ -30,7 +30,7 @@ check it live before relying on it).
 | Sign-in | Passkeys (Face ID) and email magic link only. No Google, so Sign in with Apple is not required (guideline 4.8) |
 | Payments | In-app auto-renewable subscription (In-App Purchase), via RevenueCat |
 | Seller | Enkeltmandsvirksomhed (CVR) on the existing Individual Apple Developer account, same account as EndoMonday |
-| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Vacations"; App Store name "Family Vacation Timeline" proposed, must be unique worldwide |
+| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Vacation Timeline"; App Store name "Family Vacation Timeline" proposed, must be unique worldwide |
 
 ## Open decisions
 
