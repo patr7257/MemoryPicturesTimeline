@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Subscription" };
 
 export default async function SubscriptionPage() {
   const viewer = await getViewer();
-  const [{ families, active }, plans, ua] = await Promise.all([
+  const [{ active }, plans, ua] = await Promise.all([
     getFamilyScope(viewer),
     // Their own families: a super admin can also look at others.
     plansOf(viewer.familyIds),
@@ -26,8 +26,6 @@ export default async function SubscriptionPage() {
     <SubscriptionSettings
       showPlans={!isAppUserAgent(ua) && pricingVisible(PLANS_VERIFIED, viewer)}
       access={effectivePersonAccess(plans)}
-      family={family}
-      severalFamilies={families.length > 1}
-    />
+      family={family}    />
   );
 }

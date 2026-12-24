@@ -5,6 +5,8 @@ import {
   deriveStatus,
   isSelfLockout,
   isValidEmail,
+  loginRights,
+  loginState,
   mergeLogins,
   normalizeEmail,
   parseRole,
@@ -34,6 +36,22 @@ describe("parseRole", () => {
     expect(parseRole("super_admin")).toBe("super_admin");
     expect(parseRole("admin")).toBeNull();
     expect(parseRole(undefined)).toBeNull();
+  });
+});
+
+describe("what a row on a family's page offers", () => {
+  it("changes or removes anyone's login but one's own", () => {
+    expect(loginRights(false, "active")).toEqual({ invite: false, sendAgain: false, changeRole: true, removeLogin: true });
+    expect(loginRights(true, "active")).toEqual({ invite: false, sendAgain: false, changeRole: false, removeLogin: false });
+  });
+  it("sends an unused invitation again, and invites only someone without a login", () => {
+    expect(loginRights(false, "invited").sendAgain).toBe(true);
+    expect(loginRights(false, null)).toEqual({ invite: true, sendAgain: false, changeRole: false, removeLogin: false });
+  });
+  it("says in one word whether they can log in", () => {
+    expect(loginState([])).toBe("No login");
+    expect(loginState(["invited"])).toBe("Invited");
+    expect(loginState(["invited", "active"])).toBe("Active");
   });
 });
 

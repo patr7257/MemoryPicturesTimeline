@@ -1,6 +1,6 @@
 "use client";
 
-// The three parts of a family's page for those who manage it, kept in the
+// The parts of a family's page for those who manage it, kept in the
 // address as ?tab=. The children are the TabsContent of each.
 import { AddressTabs, openAddressTab } from "@/components/ui/address-tabs";
 import { FAMILY_TABS, type FamilyTab } from "@/lib/family-admin";

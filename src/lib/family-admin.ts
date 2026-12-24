@@ -29,13 +29,13 @@ export function adminTabFor(hash: string, aboutPeople: boolean): AdminTab {
 }
 
 export const FAMILY_TABS = [
-  { id: "people", label: "People" },
-  { id: "logins", label: "Logins" },
+  { id: "people", label: "Family members" },
   { id: "invite", label: "Invite" },
 ] as const;
 export type FamilyTab = (typeof FAMILY_TABS)[number]["id"];
 
-// The tab of a family's page, from ?tab=.
+// The tab of a family's page, from ?tab=. The old "logins" opens the people,
+// whose rows hold the logins.
 export function parseFamilyTab(raw: string | null | undefined): FamilyTab {
   return FAMILY_TABS.find((t) => t.id === raw)?.id ?? "people";
 }

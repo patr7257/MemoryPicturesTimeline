@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export function SettingsNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Settings" className="hidden md:block">
+    <nav aria-label="Settings" className="mt-6 hidden md:block">
       <ul className="grid list-none grid-cols-1 gap-1.5 p-0">
         {SETTINGS_TABS.map((tab) => {
           const active = onSettingsTab(tab.href, path);

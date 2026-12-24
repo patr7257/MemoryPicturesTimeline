@@ -29,16 +29,17 @@ export type PickerText = {
 export function PlanPicker({
   label,
   cards,
-  currentId,
+  startBilling,
   text,
 }: {
   label: string;
-  cards: (FamilyCard | PersonCard)[];
-  // Null, or an id that is none of the cards, marks none.
-  currentId: string | null;
+  // active: the plan they have, in the period they have it in (markCards).
+  cards: ((FamilyCard | PersonCard) & { active: Record<Billing, boolean> })[];
+  // The period shown first.
+  startBilling: Billing;
   text: PickerText;
 }) {
-  const [billing, setBilling] = useState<Billing>("monthly");
+  const [billing, setBilling] = useState<Billing>(startBilling);
   return (
     <div className="@container mt-6">
       <BillingSwitch value={billing} onChange={setBilling} text={text} />
@@ -46,16 +47,17 @@ export function PlanPicker({
       <ul aria-label={label} className="mt-9 grid list-none grid-cols-1 gap-8 p-0 @xl:grid-cols-3 @xl:gap-3">
         {cards.map((plan) => {
           const price = plan.price[billing];
+          const active = plan.active[billing];
           return (
             <li key={plan.id} className="relative">
               <article
                 aria-labelledby={`pick-${plan.id}`}
                 className={cn(
                   "flex h-full flex-col bg-card px-4 pt-6 pb-4 shadow-[0_2px_10px_var(--paper-shadow)]",
-                  plan.id === currentId ? "ring-2 ring-primary" : plan.recommended && "ring-2 ring-accent",
+                  active ? "ring-2 ring-primary" : plan.recommended && "ring-2 ring-accent",
                 )}
               >
-                {plan.id === currentId ? (
+                {active ? (
                   <p className="absolute -top-3.5 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 bg-primary px-3 py-1 text-sm font-bold text-primary-foreground">
                     <Check aria-hidden className="size-4" strokeWidth={3} />
                     {text.active}
@@ -104,7 +106,7 @@ export function PlanPicker({
                   </p>
                   {/* Keeps its height in both periods, so the cards do not jump. */}
                   <p className="min-h-5 text-sm @xl:min-h-10">{price.note}</p>
-                  {plan.id === currentId ? (
+                  {active ? (
                     <p className="mt-3 flex h-12 items-center justify-center gap-2 bg-secondary px-2 font-bold">
                       <Check aria-hidden className="size-5 shrink-0" strokeWidth={3} />
                       {text.current}

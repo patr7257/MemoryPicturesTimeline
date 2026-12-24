@@ -18,17 +18,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { LoginEntry } from "@/lib/members";
+import { LOGIN_ROLES, type LoginEntry, type MemberLogin as MemberEntry } from "@/lib/members";
 
 type Person = { id: string; name: string };
-type MemberEntry = Extract<LoginEntry, { kind: "member" }>;
 
 const btn = "h-11 pointer-fine:h-8";
 const pickClass = "text-base sm:text-sm md:pointer-fine:h-9 md:pointer-fine:text-sm";
-const ROLES = [
-  { id: "member", label: "Member" },
-  { id: "super_admin", label: "Super admin" },
-];
 
 function StatusBadge({ entry }: { entry: LoginEntry }) {
   if (entry.status === "invited") return <Badge variant="outline">Invited</Badge>;
@@ -47,14 +42,11 @@ export function LoginsList({
   people,
   viewerEmail,
   onLinkConfigLogin,
-  oneFamily = false,
 }: {
   logins: LoginEntry[];
   people: Person[];
   viewerEmail: string;
   onLinkConfigLogin: (email: string) => void;
-  // On a family's own page, where this is a tab beside Invite.
-  oneFamily?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -98,12 +90,12 @@ export function LoginsList({
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-labelledby="members-heading">
-        <h2 id="members-heading" className={oneFamily ? "sr-only" : "font-hand text-2xl"}>
+        <h2 id="members-heading" className="font-hand text-2xl">
           Logins
         </h2>
         {members.length === 0 && (
           <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            No logins here. Use {oneFamily ? "the Invite tab" : "the form above"}: add someone with their email and they can request a sign-in link on the login page and add a passkey.
+            No logins here. Use the form above: add someone with their email and they can request a sign-in link on the login page and add a passkey.
           </p>
         )}
         <ul className="flex flex-col gap-2">
@@ -141,8 +133,8 @@ export function LoginsList({
                       <PickSheet
                         title="Role"
                         name="Role"
-                        label={ROLES.find((r) => r.id === editRole)?.label ?? editRole}
-                        options={ROLES}
+                        label={LOGIN_ROLES.find((r) => r.id === editRole)?.label ?? editRole}
+                        options={LOGIN_ROLES}
                         value={[editRole]}
                         onPick={([id]) => setEditRole(id)}
                         disabled={self}

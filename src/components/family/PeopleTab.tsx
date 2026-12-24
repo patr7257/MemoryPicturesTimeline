@@ -16,7 +16,9 @@ import { AddOrInviteForm } from "@/components/family/AddOrInviteForm";
 import { ColorSwatches } from "@/components/family/ColorSwatches";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
 import { FAMILY_PANEL } from "@/components/family/FamilyTabs";
+import { LoginEditor } from "@/components/family/LoginEditor";
 import { LoginsList } from "@/components/family/LoginsList";
+import { MemberRow } from "@/components/family/MemberRow";
 import { OpenInvitations } from "@/components/family/OpenInvitations";
 import { PersonDot } from "@/components/family/PersonDot";
 import {
@@ -45,12 +47,13 @@ import {
 import { cn } from "@/lib/utils";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
-import type { LoginEntry } from "@/lib/members";
+import type { LoginEntry, MemberLogin } from "@/lib/members";
 import { isPaletteKey, takenColorsOf } from "@/lib/person-colors";
 import { LEAVING_NOTE, soleTripsNote } from "@/lib/share-rules";
 
 const FILTER_PARAM = "family";
 const btn = "h-11 pointer-fine:h-8";
+const rowBtn = "h-11 px-3 text-sm pointer-fine:h-9";
 const iconBtn = "size-11 pointer-fine:size-7";
 const inputCls = "h-11 text-base pointer-fine:h-8 sm:text-xs";
 
@@ -63,16 +66,17 @@ function PersonCard({
   families,
   takenKeys,
   hex,
-  removeLabel,
+  own = null,
   onRemove,
   onInvite,
 }: {
   person: AdminPerson;
-  // Null on one family's own page: other families are not shown there.
-  families: FamilyWithMembers[] | null;
+  families: FamilyWithMembers[];
   takenKeys: ReadonlySet<string>;
   hex: string;
-  removeLabel: string;
+  // On one family's own page, where no other family is shown: a calm row with
+  // the person's logins behind the pencil.
+  own?: { logins: MemberLogin[]; people: { id: string; name: string }[]; viewerEmail: string } | null;
   onRemove: (p: AdminPerson) => void;
   onInvite: (personId: string) => void;
 }) {
@@ -113,48 +117,106 @@ function PersonCard({
     });
   }
 
+  const nameForm = (
+    <form onSubmit={saveName} onKeyDown={(e) => e.key === "Escape" && cancelRename()} className="flex items-center gap-2">
+      <Input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        aria-label={`New name for ${person.name}`}
+        className={inputCls}
+        // On the family's page the pencil opens more than the name.
+        autoFocus={own === null}
+      />
+      <Button
+        type="submit"
+        variant="ghost"
+        className={iconBtn}
+        disabled={pending}
+        aria-label="Save name"
+      >
+        <Check />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        className={iconBtn}
+        aria-label="Cancel"
+        onClick={cancelRename}
+      >
+        <X />
+      </Button>
+    </form>
+  );
+  const dot = (
+    <Button
+      variant="ghost"
+      className="-ml-1.5 size-11 shrink-0 pointer-fine:size-8"
+      aria-expanded={choosing}
+      aria-label={`Colour of ${person.name}`}
+      title="Colour"
+      onClick={() => setChoosing((open) => !open)}
+    >
+      <PersonDot hex={hex} className="size-5" />
+    </Button>
+  );
+  const colourChoice = choosing && (
+    <div className="flex flex-col gap-1">
+      <span className="text-sm font-medium">
+        Colour{!isPaletteKey(person.color) && " (none yet, a fallback is shown)"}
+      </span>
+      <ColorSwatches
+        label={`Colour for ${person.name}`}
+        current={isPaletteKey(person.color) ? person.color : null}
+        takenKeys={takenKeys}
+        disabled={pending}
+        onPick={pickColor}
+      />
+    </div>
+  );
+
+  if (own) {
+    const email = own.viewerEmail.toLowerCase();
+    return (
+      <MemberRow
+        name={person.name}
+        dot={dot}
+        role={own.logins.some((l) => l.role === "super_admin") ? "Super admin" : null}
+        isSelf={own.logins.some((l) => l.email === email)}
+        logins={own.logins}
+        open={renaming}
+        onToggle={() => (renaming ? cancelRename() : setRenaming(true))}
+      >
+        {colourChoice}
+        {renaming && (
+          <div className="flex flex-col gap-4">
+            {nameForm}
+            {own.logins.map((l) => (
+              <LoginEditor key={`${l.id}:${l.role}`} login={l} people={own.people} isSelf={l.email === email} />
+            ))}
+            <div className="flex flex-wrap gap-2 border-t pt-3">
+              {!hasLogin && (
+                <Button className={rowBtn} onClick={() => onInvite(person.id)}>
+                  <UserPlus data-icon="inline-start" />
+                  Invite {person.name}
+                </Button>
+              )}
+              <Button variant="outline" className={rowBtn} onClick={() => onRemove(person)}>
+                Remove from the family
+              </Button>
+            </div>
+          </div>
+        )}
+      </MemberRow>
+    );
+  }
+
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-card p-3">
       {renaming ? (
-        <form onSubmit={saveName} onKeyDown={(e) => e.key === "Escape" && cancelRename()} className="flex items-center gap-2">
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label={`New name for ${person.name}`}
-            className={inputCls}
-            autoFocus
-          />
-          <Button
-            type="submit"
-            variant="ghost"
-            className={iconBtn}
-            disabled={pending}
-            aria-label="Save name"
-          >
-            <Check />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className={iconBtn}
-            aria-label="Cancel"
-            onClick={cancelRename}
-          >
-            <X />
-          </Button>
-        </form>
+        nameForm
       ) : (
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            className="-ml-1.5 size-11 shrink-0 pointer-fine:size-8"
-            aria-expanded={choosing}
-            aria-label={`Colour of ${person.name}`}
-            title="Colour"
-            onClick={() => setChoosing((open) => !open)}
-          >
-            <PersonDot hex={hex} className="size-5" />
-          </Button>
+          {dot}
           <h3 className="font-hand min-w-0 flex-1 truncate text-xl">{person.name}</h3>
           {hasLogin ? (
             <Badge variant="secondary">Has login</Badge>
@@ -173,7 +235,7 @@ function PersonCard({
             variant="ghost"
             className={iconBtn}
             onClick={() => onRemove(person)}
-            aria-label={removeLabel}
+            aria-label={`Delete ${person.name}`}
           >
             <Trash2 />
           </Button>
@@ -190,31 +252,16 @@ function PersonCard({
         </ul>
       )}
 
-      {choosing && (
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-medium">
-            Colour{!isPaletteKey(person.color) && " (none yet, a fallback is shown)"}
-          </span>
-          <ColorSwatches
-            label={`Colour for ${person.name}`}
-            current={isPaletteKey(person.color) ? person.color : null}
-            takenKeys={takenKeys}
-            disabled={pending}
-            onPick={pickColor}
-          />
-        </div>
-      )}
+      {colourChoice}
 
-      {families && (
-        <FamilyChecks
-          legend={`Families of ${person.name}`}
-          options={families}
-          selected={picked}
-          saved={person.familyIds}
-          disabled={pending}
-          onChange={setPicked}
-        />
-      )}
+      <FamilyChecks
+        legend={`Families of ${person.name}`}
+        options={families}
+        selected={picked}
+        saved={person.familyIds}
+        disabled={pending}
+        onChange={setPicked}
+      />
       {dirty && (
         <div className="flex gap-2">
           <Button className={btn} disabled={pending} onClick={saveFamilies}>
@@ -358,7 +405,7 @@ export function PeopleTab({
     <section aria-labelledby="people-heading" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 id="people-heading" className={only ? "sr-only" : "font-hand flex-1 text-2xl"}>
-          People{activeName && !only ? `: ${activeName}` : ""}
+          {only ? "Family members" : `People${activeName && `: ${activeName}`}`}
         </h2>
         {!only && missingColors > 0 && (
           <Button variant="outline" className={btn} disabled={pending} onClick={giveColors}>
@@ -377,10 +424,16 @@ export function PeopleTab({
             <PersonCard
               key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
               person={p}
-              families={only ? null : families}
+              families={families}
               takenKeys={new Set(taken[p.id])}
               hex={colors[p.id]}
-              removeLabel={only ? `Remove ${p.name} from the family` : `Delete ${p.name}`}
+              own={
+                only && {
+                  logins: shownLogins.filter((l): l is MemberLogin => l.kind === "member" && l.personId === p.id),
+                  people: personOptions,
+                  viewerEmail,
+                }
+              }
               onRemove={setDeleting}
               onInvite={(id) => startInvite(id, "", true)}
             />
@@ -395,7 +448,6 @@ export function PeopleTab({
       people={personOptions}
       viewerEmail={viewerEmail}
       onLinkConfigLogin={(email) => startInvite(null, email, false)}
-      oneFamily={only !== null}
     />
   );
   const removeDialog = (
@@ -442,9 +494,6 @@ export function PeopleTab({
       <>
         <TabsContent value="people" className={FAMILY_PANEL}>
           {peopleList}
-        </TabsContent>
-        <TabsContent value="logins" className={FAMILY_PANEL}>
-          {loginsList}
         </TabsContent>
         <TabsContent value="invite" className={FAMILY_PANEL}>
           {addForm}

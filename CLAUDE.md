@@ -54,9 +54,13 @@ multi-tenancy work.
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
   `/settings/my-family/<id>` ("My family", `familyPage` in `src/lib/nav.ts`) is
   the one page of a family: read-only for a member; for who manages it the tabs
-  People, Logins and Invite (`?tab=`, `FamilyTabs`), drawn by `FamilyManage` for a
+  Family members and Invite (`?tab=`, `FamilyTabs`; the old `?tab=logins` opens
+  the first), drawn by `FamilyManage` for a
   super admin (removing someone takes them out of the family, never out of the
-  app) and by `OwnFamilyAdmin` in a family that runs itself. `canSeeFamily` and
+  app) and by `OwnFamilyAdmin` in a family that runs itself. Both list people with
+  `MemberRow`: name, role, login state and email, everything that changes something
+  behind the pencil (`loginRights` in `src/lib/members.ts`; nobody demotes or
+  removes their own login). `LoginsList` is only on `/admin`. `canSeeFamily` and
   `canManageFamily` decide; anyone else gets a 404. Without an id it leads to the
   active family (`familyAddress` in `src/lib/family-admin.ts`, which also places
   old `?invite=` and `?family=` links); the old addresses (`/family`, `/people`,
@@ -166,15 +170,18 @@ multi-tenancy work.
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` redirects there. Profile is
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones, where
+  "Settings" is a heading for screen readers only and the page's own one is seen. `/account` redirects there. Profile is
   where a person sets their own name, initials (`person_initials`, default from the
   name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
   Subscription tab keeps two things apart: the person's own subscription and the
   family's, a tab each (`?tab=family`, `AddressTabs`, the same component as on the
   family page), and both tabs always carry a badge with what is active
-  (`src/lib/subscription-tabs.ts`, tested: a founder family has no card, nobody
-  "has" a personal plan while nothing is sold, and "Recommended" sits only above
-  the active plan). Only an admin of the family sees the family's plans. In the iPhone app it
+  (`src/lib/subscription-tabs.ts`, tested). "Active" belongs to one card in one billing period (`markCards`), and the
+  cards open on that period: a founder family is on the Max card, and what nobody
+  is billed for counts as yearly (`UNBILLED_PERIOD` in `person-access.ts`). A plan
+  that costs nothing is active in both periods, nobody "has" a personal plan while
+  nothing is sold, and "Recommended" sits only above the active plan. Only an admin of the family sees the family's plans. In the iPhone app it
   shows no price, no plan to buy and no link to them (`WebOnly`, and the server
   asks `isAppUserAgent`).
 - **Passport** (`/passport`, tabs `?tab=ranks` and `?tab=family`,
