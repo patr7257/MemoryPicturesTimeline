@@ -14,9 +14,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 // newTab: inside the iPhone app a new tab is Safari, where the sign-up belongs.
-export function SignInForm({ newTab = false }: { newTab?: boolean }) {
+// address: filled in for someone whose address is known already.
+// signup: false for someone who was invited, and so has an account.
+export function SignInForm({
+  newTab = false,
+  address = "",
+  signup = true,
+}: {
+  newTab?: boolean;
+  address?: string;
+  signup?: boolean;
+}) {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(address);
   const [sent, setSent] = useState(false);
   const [sending, setSending] = useState(false);
 
@@ -86,17 +96,19 @@ export function SignInForm({ newTab = false }: { newTab?: boolean }) {
         </form>
       )}
 
-      <p className="border-t border-border pt-4 text-center text-sm">
-        Don&apos;t have an account?{" "}
-        <Link
-          href="/signup"
-          target={newTab ? "_blank" : undefined}
-          rel={newTab ? "noopener" : undefined}
-          className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
-        >
-          Click here to sign up
-        </Link>
-      </p>
+      {signup && (
+        <p className="border-t border-border pt-4 text-center text-sm">
+          Don&apos;t have an account?{" "}
+          <Link
+            href="/signup"
+            target={newTab ? "_blank" : undefined}
+            rel={newTab ? "noopener" : undefined}
+            className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4"
+          >
+            Click here to sign up
+          </Link>
+        </p>
+      )}
     </div>
   );
 }

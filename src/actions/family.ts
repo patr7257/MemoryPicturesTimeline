@@ -17,11 +17,10 @@ import {
 } from "@/db/schema";
 import { getAdminOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
-import { sendInviteEmail } from "@/lib/email";
 import { cleanFamilyName, cleanIds, isUuid } from "@/lib/family-admin";
 import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familiesOverCap } from "@/lib/home-family";
+import { sendInvite } from "@/lib/invite-server";
 import {
-  buildLoginUrl,
   isSelfLockout,
   isValidEmail,
   normalizeEmail,
@@ -396,15 +395,6 @@ export async function setPersonFamilies(
 // ---------- logins (moved from members.ts, logic unchanged) ----------
 
 // mailSent is null when no mail was asked for.
-async function deliverInvite(email: string, inviterName: string): Promise<boolean> {
-  const loginUrl = buildLoginUrl(process.env.BETTER_AUTH_URL);
-  if (!loginUrl) {
-    console.warn("members: BETTER_AUTH_URL not set, invite mail not sent");
-    return false;
-  }
-  return sendInviteEmail(email, inviterName, loginUrl);
-}
-
 export async function inviteMember(input: {
   personId: string;
   email: string;
@@ -428,10 +418,12 @@ export async function inviteMember(input: {
   if (inserted.length === 0) return fail("That email already has a login");
 
   refresh();
-  const mailSent = input.sendEmail ? await deliverInvite(email, viewer.name) : null;
-  return { ok: true, mailSent };
+  if (!input.sendEmail) return { ok: true, mailSent: null };
+  const sent = await sendInvite({ memberId: inserted[0].id, by: viewer.name });
+  return { ok: true, mailSent: sent.ok };
 }
 
+// Refused for someone who has logged in already, and when sent too often.
 export async function resendInvite(memberId: string): Promise<ActionResult> {
   const viewer = await getAdminOrNull();
   if (!viewer) return fail(NOT_ADMIN);
@@ -439,8 +431,7 @@ export async function resendInvite(memberId: string): Promise<ActionResult> {
     ? await getDb().query.members.findFirst({ where: eq(members.id, memberId) })
     : undefined;
   if (!member) return fail("That member no longer exists");
-  const sent = await deliverInvite(member.email, viewer.name);
-  return sent ? { ok: true } : fail("The mail could not be sent");
+  return sendInvite({ memberId: member.id, by: viewer.name, again: true });
 }
 
 export async function updateMember(input: {

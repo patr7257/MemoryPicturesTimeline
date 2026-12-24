@@ -77,7 +77,7 @@ export function PasskeyPrompt({ userId, hasPasskeys }: { userId: string; hasPass
           </span>
           <DialogTitle className="font-hand text-4xl leading-tight">Skip the email next time</DialogTitle>
           <DialogDescription className="text-base text-pretty">
-            Create a passkey, and you log in on this device with your face, fingerprint or screen lock.
+            Create a passkey, and next time you open the app with your face, fingerprint or screen lock. Otherwise we mail you a new link each time.
           </DialogDescription>
         </DialogHeader>
         {error && (

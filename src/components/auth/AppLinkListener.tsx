@@ -4,10 +4,12 @@ import { useEffect } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import {
+  inviteUrlFromOpenedUrl,
   isAppShell,
   shouldHandleAppLink,
   verifyUrlFromOpenedUrl,
 } from "@/lib/app-shell";
+import { hasUnsavedWork } from "@/lib/stale-bundle";
 
 // The native bridge on window.Capacitor. @capacitor/app is NOT in the web
 // bundle, so there is no registerPlugin: the bridge's own addListener and
@@ -66,7 +68,11 @@ export function AppLinkListener() {
 
     async function open(url: unknown, source: "launch" | "open") {
       if (typeof url !== "string" || inflight.has(url)) return;
-      const target = verifyUrlFromOpenedUrl(url, window.location.origin);
+      // An invitation opens its page, also for someone signed in: the page says
+      // who that is and asks. Never over an upload that is still running.
+      const invite = inviteUrlFromOpenedUrl(url, window.location.origin);
+      if (invite !== null && hasUnsavedWork(document as never)) return;
+      const target = invite ?? verifyUrlFromOpenedUrl(url, window.location.origin);
       if (target === null) return;
       let handled: string[] = [];
       try {
@@ -77,9 +83,11 @@ export function AppLinkListener() {
       }
       inflight.add(url);
       try {
-        const signedIn = await isSignedIn();
+        const signedIn = invite === null ? await isSignedIn() : false;
         if (signedIn === null) return;
-        if (!shouldHandleAppLink({ url, handled, signedIn, source })) return;
+        // Tapping the invitation in the mail twice shows it twice.
+        const before = invite !== null && source === "open" ? [] : handled;
+        if (!shouldHandleAppLink({ url, handled: before, signedIn, source })) return;
         try {
           recordHandled(handled, url); // before navigating: the next page must see it
         } catch {
