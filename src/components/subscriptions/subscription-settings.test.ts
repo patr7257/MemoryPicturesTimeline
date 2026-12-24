@@ -66,6 +66,22 @@ beforeEach(() => {
   shell.inApp = false;
 });
 
+// What the switch says they have, per period.
+const hintsOf = (html: string) =>
+  [...html.matchAll(/value="(monthly|yearly)"[^>]*\/><span[^>]*>(.*?)<\/label>/g)].map((m) => m[2].replace(/<[^>]*>/g, ""));
+
+describe("the switch between monthly and yearly", () => {
+  it("names the plan they have in the period they have it in", () => {
+    expect(hintsOf(render("personal", true, {}, founder))).toEqual(["Monthly", "YearlyActive: Globetrotter"]);
+    expect(hintsOf(render("family", true, { plan: "founder" }, founder))).toEqual(["Monthly", "YearlyActive: Max"]);
+  });
+
+  it("names a free plan in both periods, and nothing while nothing is sold", () => {
+    expect(hintsOf(render("family", true, { plan: "free" }))).toEqual(["MonthlyActive: Free", "YearlyActive: Free"]);
+    expect(hintsOf(render("personal", true))).toEqual(["Monthly", "Yearly"]);
+  });
+});
+
 describe("the tabs", () => {
   it("carry what is active, also the one that is not open", () => {
     for (const tab of ["personal", "family"] as const) {
