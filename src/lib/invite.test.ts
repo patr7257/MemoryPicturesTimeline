@@ -148,10 +148,10 @@ describe("sending again", () => {
 
 describe("familyLabel", () => {
   it.each([
-    ["Holm", "The Holm family"],
-    ["The Holm family", "The Holm family"],
+    ["Holm", "the Holm family"],
+    ["The Holm family", "the Holm family"],
     ["Familien Holm", "Familien Holm"],
     ["The Holms", "The Holms"],
-    ["Theodor", "The Theodor family"],
+    ["Theodor", "the Theodor family"],
   ])("%s reads as %s", (name, label) => expect(familyLabel(name)).toBe(label));
 });

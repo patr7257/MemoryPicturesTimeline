@@ -73,9 +73,9 @@ function sameHash(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-// "Holm" and "The Holm family" both read as "The Holm family".
+// Inside a sentence: "Holm" and "The Holm family" both read as "the Holm family".
 export function familyLabel(name: string): string {
-  return /famil/i.test(name) || /^the\s/i.test(name) ? name : `The ${name} family`;
+  return /famil/i.test(name) || /^the\s/i.test(name) ? name.replace(/^The /, "the ") : `the ${name} family`;
 }
 
 export type Issued =
