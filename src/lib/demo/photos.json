@@ -1,4 +1,584 @@
 {
+ "demo-photo-rome-2008-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LpGIl,oga}of.Aoeoffl-=WBayj[",
+  "title": "Roman Forum 3",
+  "author": "Kurt Kaiser",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Roman_Forum_3.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-rome-2008-s2": {
+  "width": 768,
+  "height": 1024,
+  "blurhash": "LcF$LxD%ayxu~qD%ofxutlITogt7",
+  "title": "Rome: Fountain Trevi",
+  "author": "Bruce_of_Oz",
+  "sourceUrl": "https://www.flickr.com/photos/56588525@N00/3138600723",
+  "licence": "Public domain",
+  "licenceUrl": "https://creativecommons.org/publicdomain/mark/1.0"
+ },
+ "demo-photo-rome-2008-s3": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LAEf7ys$9Zxa~WnhWBog0in%xYf*",
+  "title": "Helados artesanos italianos",
+  "author": "Juan Emilio Prades Bel",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Helados_artesanos_italianos.jpg",
+  "licence": "CC BY 4.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/4.0"
+ },
+ "demo-photo-rome-2008-s4": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "LaBft[ngM_n$%%RiV?WBTgRjaJae",
+  "title": "Roma, Piazza di Santa Maria in Trastevere (1)",
+  "author": "Luca Nebuloni",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Roma,_Piazza_di_Santa_Maria_in_Trastevere_(1).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-rome-2008-s5": {
+  "width": 1024,
+  "height": 680,
+  "blurhash": "LZDTCmsloIs:%%RkkCa#%%M|j=j]",
+  "title": "Rome_Panorama_Dome_St-Pierre_1",
+  "author": "gerard.colombat",
+  "sourceUrl": "https://www.flickr.com/photos/124225476@N04/14537365706",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-skagen-2009-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LwIFxqozayog%%flayflo2ayofaz",
+  "title": "Skagen - panoramio (5)",
+  "author": "Tanya Dedyukhina",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Skagen_-_panoramio_(5).jpg",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ "demo-photo-lofoten-2010-s1": {
+  "width": 1200,
+  "height": 801,
+  "blurhash": "LvEW8yxuaet7?woza}og%Nfkf6bI",
+  "title": "Reine---Lofoten-Islands",
+  "author": "Peleg",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Reine---Lofoten-Islands.JPG",
+  "licence": "Public domain",
+  "licenceUrl": ""
+ },
+ "demo-photo-lofoten-2010-s2": {
+  "width": 1200,
+  "height": 718,
+  "blurhash": "LgFr*9soaef5_4s.ofj[?bj]bIof",
+  "title": "RB 20180620 Reine Lofoten-37",
+  "author": "Monster4711",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:RB_20180620_Reine_Lofoten-37.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-barcelona-2011-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LJGQtg}@ENRk-VRkS5NxS%EjxZM{",
+  "title": "040-Barcelona-St-Josep-La-Boqueria",
+  "author": "MartinThoma",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:040-Barcelona-St-Josep-La-Boqueria.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-barcelona-2011-s2": {
+  "width": 1200,
+  "height": 969,
+  "blurhash": "LrBhK9a#ogog*0bHWVj]x]bHaxjs",
+  "title": "Sagrada Familia (7923337972)",
+  "author": "amaianos from Galicia",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Sagrada_Familia_(7923337972).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-skagen-2012-s1": {
+  "width": 1024,
+  "height": 768,
+  "blurhash": "LcHUkA%hbwjc_4x^kDxaK7ogjEoJ",
+  "title": "Skagen house",
+  "author": "Jonas Lamis",
+  "sourceUrl": "https://www.flickr.com/photos/65841983@N00/162397324",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-skagen-2012-s2": {
+  "width": 1023,
+  "height": 575,
+  "blurhash": "Le9T4nskyFtmE=a_S6WZUuShRkaJ",
+  "title": "Skagen Lighthouse and Adjacent Buildings",
+  "author": "Eric Gross Photography",
+  "sourceUrl": "https://www.flickr.com/photos/96227224@N00/15427304321",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-paris-2013-s1": {
+  "width": 1200,
+  "height": 675,
+  "blurhash": "LeGkze%2V@t7?wt7R%bb-?t7jFkC",
+  "title": "Luxembourg Gardens, Paris (52132606371)",
+  "author": "Mustang Joe",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Luxembourg_Gardens,_Paris_(52132606371).jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-paris-2013-s2": {
+  "width": 1200,
+  "height": 816,
+  "blurhash": "LAD[wc0M03-:01%f~Ur?%MxrIURR",
+  "title": "Pcs34560 Opencafe 02",
+  "author": "pcs34560",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pcs34560_Opencafe_02.jpg",
+  "licence": "Public domain",
+  "licenceUrl": ""
+ },
+ "demo-photo-crete-2014-s1": {
+  "width": 1200,
+  "height": 804,
+  "blurhash": "LdCalZj0t8t6SVNJR.ofWXsAoLt7",
+  "title": "Greece Crete Elafonisi Beach The Sun Holidays",
+  "author": "jarekgrafik",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Greece_Crete_Elafonisi_Beach_The_Sun_Holidays.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-crete-2014-s2": {
+  "width": 1200,
+  "height": 801,
+  "blurhash": "LRHn1x?G5VV_vzD$NaW:_N%MR+WB",
+  "title": "Taverna Crete (1294684589)",
+  "author": "Wolfgang Staudt from Saarbruecken, Germany",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Taverna_Crete_(1294684589).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-scotland-2015-s1": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "L=Eg5Vx]WEj??wtSayj[%ha~axay",
+  "title": "The Quiraing, Portree, United Kingdom (Unsplash tDPxPcOnlCg)",
+  "author": "George Hiles hilesy",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:The_Quiraing,_Portree,_United_Kingdom_(Unsplash_tDPxPcOnlCg).jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-scotland-2015-s2": {
+  "width": 1200,
+  "height": 1600,
+  "blurhash": "LbF6OlMxITtR?wV?Mwogx]t6VrjE",
+  "title": "Edinburgh 2024",
+  "author": "August Dominus",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Edinburgh_2024.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-skagen-2016-s1": {
+  "width": 1200,
+  "height": 1793,
+  "blurhash": "LZF?9HNetSbc_4IptSbcM{M{Rjj]",
+  "title": "Den tilsandede kirke",
+  "author": "Alex Hoekerd",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Den_tilsandede_kirke.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-skagen-2016-s2": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "L2FY.K^,R5~q00E1WAkD049G9FW;",
+  "title": "Råbjerg Mile (59541442)",
+  "author": "Peter Leth",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:R%C3%A5bjerg_Mile_(59541442).jpeg",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ "demo-photo-skagen-2016-s3": {
+  "width": 1200,
+  "height": 759,
+  "blurhash": "L{LqhIxuWXof_4off6j]%MaeWBj[",
+  "title": "Grenen 2015-07-28-11",
+  "author": "Szilas",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Grenen_2015-07-28-11.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-marrakech-2017-s1": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "L8HKOb4mbw}rD*1NoHn5E1t,,Bic",
+  "title": "Souk in Marrakech (54258286120)",
+  "author": "Jorge Franganillo",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Souk_in_Marrakech_(54258286120).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-marrakech-2017-s2": {
+  "width": 1200,
+  "height": 803,
+  "blurhash": "LHA[+6$$I;oK}?$$R*WWt7s.WVS3",
+  "title": "Jemaa el-Fnaa at night",
+  "author": "procsilas",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Jemaa_el-Fnaa_at_night.jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-tyrol-2018-s1": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "L*Ne3CozM|t7~Wofj[ofI:WCxaay",
+  "title": "Achensee 1",
+  "author": "Dimitry Anikin",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Achensee_1.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-tyrol-2018-s2": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LUC?}_NzDgelt:x^I9r:x_o#skRi",
+  "title": "Pedestrian way, Seefeld in Tirol A",
+  "author": "Stefano Vigorelli",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Pedestrian_way,_Seefeld_in_Tirol_A.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-japan-2019-s1": {
+  "width": 1200,
+  "height": 675,
+  "blurhash": "LWJa+Yx]kExu_3tQR,WB~qogogxt",
+  "title": "Shibuya Pedestrian Scramble (30003087044)",
+  "author": "tilex",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Shibuya_Pedestrian_Scramble_(30003087044).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-japan-2019-s2": {
+  "width": 1200,
+  "height": 1600,
+  "blurhash": "LBG~?.s;56=x_Oaf%gV@.SxD9tOY",
+  "title": "Fushimi Inari Taisha- Part I - FushimiInari232",
+  "author": "lumoplank",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Fushimi_Inari_Taisha-_Part_I_-_FushimiInari232.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-japan-2019-s3": {
+  "width": 1200,
+  "height": 1800,
+  "blurhash": "LRFiPy-:4nof~pjZ4nRjWBV@D$Rj",
+  "title": "Ruas para motos - Street for bikes (7842182814)",
+  "author": "Cesar I. Martins from Jundiai, Brazil",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ruas_para_motos_-_Street_for_bikes_(7842182814).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-japan-2019-s4": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "L7CtO554S~u0?]DiMza203%{xtZk",
+  "title": "August 2009 Nara tourism -19223",
+  "author": "Syced",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:August_2009_Nara_tourism_-19223.jpeg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-japan-2019-s5": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LIGu8f}?4?5Qt,VsxbbE04E1^*$P",
+  "title": "福山ラーメン 2022年12月3日",
+  "author": "太閤検地",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:%E7%A6%8F%E5%B1%B1%E3%83%A9%E3%83%BC%E3%83%A1%E3%83%B3_2022%E5%B9%B412%E6%9C%883%E6%97%A5.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-vienna-2019-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LwGvI*WBRitS.AxvWAf,IV%MofWE",
+  "title": "Prater - Winer Riesenrad - panoramio",
+  "author": "Mister No",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Prater_-_Winer_Riesenrad_-_panoramio.jpg",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ "demo-photo-vienna-2019-s2": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LULNSpIv~q_2OHxC%LIV-p-:D%M|",
+  "title": "Original sacher torte",
+  "author": "Fooding Around",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Original_sacher_torte.jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-bornholm-2020-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LjI}nnRk9Z-p~XxuM{WAogt7WBIU",
+  "title": "Stråhytten, Melsted",
+  "author": "Danish Agency for Culture",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Str%C3%A5hytten,_Melsted.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-bornholm-2020-s2": {
+  "width": 1200,
+  "height": 675,
+  "blurhash": "L~ENJ6xuoyt7cbt6s.kCXBWBaxjY",
+  "title": "Hammershus Castle Ruins, Bornholm",
+  "author": "Socket0",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Hammershus_Castle_Ruins,_Bornholm.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-bornholm-2020-s3": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LfHUzroGIAof~pn}MxfQ.SRPRPod",
+  "title": "Svaneke houses1",
+  "author": "Ipigott",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Svaneke_houses1.JPG",
+  "licence": "Public domain",
+  "licenceUrl": ""
+ },
+ "demo-photo-bornholm-2020-s4": {
+  "width": 1200,
+  "height": 799,
+  "blurhash": "LJF%S:Rrs,Ip0u9HxttS#;j[fiWB",
+  "title": "Dueodde - sandy beaches",
+  "author": "Marcel Huisman",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Dueodde_-_sandy_beaches.jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-sweden-2021-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "L{DUJsRiV?ay%%WXf5j[NNo#ozj]",
+  "title": "Asasjön 110706",
+  "author": "Ulkl",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Asasj%C3%B6n_110706.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-sweden-2021-s2": {
+  "width": 1200,
+  "height": 890,
+  "blurhash": "LyD^N0XAWEWB?wR,WBayt7RjRjof",
+  "title": "Kalmar Schloss 1",
+  "author": "Nikolaus Kellermann",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kalmar_Schloss_1.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-bornholm-2021-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "L~H.c;xuazof~qt7aykC-;aeayaz",
+  "title": "3740 Svaneke, Denmark - panoramio (21)",
+  "author": "t.przechlewski",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:3740_Svaneke,_Denmark_-_panoramio_(21).jpg",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0"
+ },
+ "demo-photo-lisbon-2022-s1": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "LBFFpd~q.SRj009aWTxut,-S$dRj",
+  "title": "Lisboa (Portugal). (24832635188)",
+  "author": "Txemari. (Navarra). from Navarra, España",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Lisboa_(Portugal)._(24832635188).jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-lisbon-2022-s2": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "L2C$+ar$rV.700N7InX50CtW?FMc",
+  "title": "Coffee and nata at Coimbra old station (53297858944)",
+  "author": "Jon Worth from Germany",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Coffee_and_nata_at_Coimbra_old_station_(53297858944).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-iceland-2022-s1": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "LMA^tex^V;xv?wofROog?dofWEoz",
+  "title": "Skogafoss At Night (167821181)",
+  "author": "Alpár Bakó",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Skogafoss_At_Night_(167821181).jpeg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-iceland-2022-s2": {
+  "width": 1200,
+  "height": 570,
+  "blurhash": "LQGI_+-ojDxv~q%Ls:ofxuM{WCRk",
+  "title": "Vatnajökull glacier",
+  "author": "DCheretovich",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Vatnaj%C3%B6kull_glacier.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-iceland-2022-s3": {
+  "width": 1200,
+  "height": 801,
+  "blurhash": "LlJRaONGbIxa~po#WXofafaeWBWB",
+  "title": "Reynisdrangar Sea Stacks at Reynisfjara Beach",
+  "author": "Redido964",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Reynisdrangar_Sea_Stacks_at_Reynisfjara_Beach.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-iceland-2022-s4": {
+  "width": 1200,
+  "height": 1480,
+  "blurhash": "LsJk$M%19aR:.AoeozW=57Rk%2of",
+  "title": "Strokkur Shows Its Stuff (3015989125)",
+  "author": "cogdogblog",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Strokkur_Shows_Its_Stuff_(3015989125).jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-iceland-2022-s5": {
+  "width": 1200,
+  "height": 776,
+  "blurhash": "LNDSaV%2oaNG_4xuIWRj_3ogM|WA",
+  "title": "Iceland (Unsplash 4F42IqLRjf4)",
+  "author": "timothy muza timothymuza",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Iceland_(Unsplash_4F42IqLRjf4).jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-usa-2023-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LRD0fv?ExYoJ_4%1s.s+-:%0t8of",
+  "title": "Grand Canyon National Park - HCP - September 30, 2022 - 01 - Mather Point",
+  "author": "Vulturesong",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Grand_Canyon_National_Park_-_HCP_-_September_30,_2022_-_01_-_Mather_Point.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-usa-2023-s2": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "L~B}6BWrkDn%cIkCkCazN~jsaekC",
+  "title": "Monument Valley in AZ",
+  "author": "Jeff Hollett",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Monument_Valley_in_AZ.jpg",
+  "licence": "Public domain",
+  "licenceUrl": ""
+ },
+ "demo-photo-usa-2023-s3": {
+  "width": 1200,
+  "height": 817,
+  "blurhash": "LSHK;4-p-:M|~qR-xuRjxas.WBof",
+  "title": "Brooklyn Bridge New York City",
+  "author": "Karl Döringer",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Brooklyn_Bridge_New_York_City.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-amsterdam-2023-s1": {
+  "width": 1200,
+  "height": 1800,
+  "blurhash": "LcG9Ko-;I9Ri.TxvM_bE.9o#adt7",
+  "title": "Amsterdam Hollandrad an der Spiegelgracht Dirk Schmidt 06 2015",
+  "author": "Dirk Schmidt",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Amsterdam_Hollandrad_an_der_Spiegelgracht_Dirk_Schmidt_06_2015.JPG",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-amsterdam-2023-s2": {
+  "width": 1200,
+  "height": 899,
+  "blurhash": "L~C*IeRkaxj]yGV[j?fkR;WBj[az",
+  "title": "Reeds and a windmill at Zaanse Schans",
+  "author": "Z3lvs",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Reeds_and_a_windmill_at_Zaanse_Schans.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-dolomites-2024-s1": {
+  "width": 1200,
+  "height": 900,
+  "blurhash": "LyE44IWZx]t6.TRjbca#b{WBRjWD",
+  "title": "Seceda, Puez-Geisler, Dolomites - Flickr - Dmitry Djouce",
+  "author": "Dmitry Djouce from London",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Seceda,_Puez-Geisler,_Dolomites_-_Flickr_-_Dmitry_Djouce.jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-dolomites-2024-s2": {
+  "width": 1200,
+  "height": 800,
+  "blurhash": "LPAAq5krM|s:%jt8f*kDXpt7ofbI",
+  "title": "Braies lakua",
+  "author": "Jolaus",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Braies_lakua.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-dolomites-2024-s3": {
+  "width": 1200,
+  "height": 1600,
+  "blurhash": "LpIh]dfl-;tR_NWX%Moz.8ofs,of",
+  "title": "Cima grande",
+  "author": "Unknown (see source page)",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Cima_grande.JPG",
+  "licence": "Public domain",
+  "licenceUrl": ""
+ },
+ "demo-photo-skagen-2024-s1": {
+  "width": 768,
+  "height": 1024,
+  "blurhash": "LVG+H=MH%3xV.AVqtSRjx_t6IAo#",
+  "title": "Skagen house",
+  "author": "Jonas Lamis",
+  "sourceUrl": "https://www.flickr.com/photos/65841983@N00/162397636",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-croatia-2025-s1": {
+  "width": 1200,
+  "height": 742,
+  "blurhash": "L9Eo=EWX00t8?wof9ZNG00oLM_M{",
+  "title": "Spectacular Cloud over Rovinj (42208147252)",
+  "author": "Bernd Thaller from Graz, Austria",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Spectacular_Cloud_over_Rovinj_(42208147252).jpg",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
+ "demo-photo-croatia-2025-s2": {
+  "width": 1200,
+  "height": 1818,
+  "blurhash": "LFDJ#F?uI^9aH;-.9FE1~W-qtURq",
+  "title": "Plitvička Jezera 27 juli 2023 Img 10",
+  "author": "David Castor (user:dcastor)",
+  "sourceUrl": "https://commons.wikimedia.org/wiki/File:Plitvi%C4%8Dka_Jezera_27_juli_2023_Img_10.jpg",
+  "licence": "CC0",
+  "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en"
+ },
+ "demo-photo-skagen-2026-s1": {
+  "width": 1023,
+  "height": 548,
+  "blurhash": "LcEx-DjZRkof~pWCRkWX-=NHR*oL",
+  "title": "the end of (Denmark #31 Skagen)",
+  "author": "Nelson Lourenço",
+  "sourceUrl": "https://www.flickr.com/photos/76825766@N03/14829042734",
+  "licence": "CC BY 2.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/2.0"
+ },
  "demo-photo-amsterdam-2023-f1": {
   "width": 864,
   "height": 1152,
