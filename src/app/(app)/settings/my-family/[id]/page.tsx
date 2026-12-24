@@ -57,17 +57,19 @@ export default async function OneFamilyPage({ params }: { params: Promise<{ id: 
           ) : undefined}
         </FamilyName>
         {plan && (
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <p>{planOf(plan.plan).name}</p>
-            {plan.counts ? <p className="tabular-nums">{plan.counts}</p> : <FamilyStorage info={plan.storage} />}
-            {plan.isAdmin && (
-              <Link
-                href={"/settings/subscription#family-plan" as Route}
-                className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 pointer-fine:min-h-0"
-              >
-                Family subscription
-              </Link>
-            )}
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <p>{planOf(plan.plan).name}</p>
+              {plan.isAdmin && (
+                <Link
+                  href={"/settings/subscription#family-plan" as Route}
+                  className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 pointer-fine:min-h-0"
+                >
+                  Family subscription
+                </Link>
+              )}
+            </div>
+            <FamilyStorage info={plan.storage} counts={plan.counts} />
           </div>
         )}
       </div>

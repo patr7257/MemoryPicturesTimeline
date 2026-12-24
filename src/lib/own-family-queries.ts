@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { user } from "@/db/auth-schema";
 import { families, familyPeople, members, people, trips } from "@/db/schema";
 import type { Viewer } from "@/lib/access-policy";
+import type { VacationCount } from "@/lib/family-storage";
 import type { MemberStatus } from "@/lib/members";
 import { planOf } from "@/lib/plans";
 
@@ -60,8 +61,8 @@ export async function getOwnFamilies(viewer: Viewer): Promise<OwnFamily[]> {
   });
 }
 
-// "3 of 10 vacations" for the families on a plan that counts them.
-export async function vacationCountLines(familyIds: readonly string[]): Promise<Record<string, string>> {
+// How many vacations the families have, for those on a plan that counts them.
+export async function vacationCounts(familyIds: readonly string[]): Promise<Record<string, VacationCount>> {
   if (familyIds.length === 0) return {};
   const list = await getDb()
     .select({ id: families.id, plan: families.plan })
@@ -75,10 +76,10 @@ export async function vacationCountLines(familyIds: readonly string[]): Promise<
     .where(inArray(trips.familyId, counted.map((f) => f.id)))
     .groupBy(trips.familyId);
   const used = new Map(rows.map((x) => [x.id, Number(x.n)]));
-  return Object.fromEntries(
-    counted.map((f) => {
-      const plan = planOf(f.plan);
-      return [f.id, `${used.get(f.id) ?? 0} of ${plan.maxVacations} vacations, up to ${plan.maxPhotosPerVacation} photos in each`];
-    }),
-  );
+  const out: Record<string, VacationCount> = {};
+  for (const f of counted) {
+    const { maxVacations, maxPhotosPerVacation } = planOf(f.plan);
+    if (maxVacations !== null) out[f.id] = { used: used.get(f.id) ?? 0, max: maxVacations, photosPerVacation: maxPhotosPerVacation };
+  }
+  return out;
 }
