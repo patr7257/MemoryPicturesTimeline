@@ -124,6 +124,6 @@ export const PAGE_TEXT = {
   placeholderNotice: "Only super admins can see this page. The prices are proposals and nothing can be bought yet.",
   placeholderLink: "The pricing issue",
   backToApp: "Back to the app",
-  signIn: "Sign in",
+  signIn: "Log in",
   choosePlan: "Choose",
 } as const;

@@ -10,12 +10,12 @@ import { viewerInitial } from "@/lib/nav";
 
 import { useDemo } from "./DemoProvider";
 
-export type DemoViewer = { name: string; family: string };
+export type DemoViewer = { name: string; color: string; family: string };
 
 export function DemoAccountMenu({ viewer, current }: { viewer: DemoViewer; current: boolean }) {
   const demo = useDemo();
   return (
-    <AvatarMenu initials={viewerInitial(viewer.name, "")} current={current}>
+    <AvatarMenu initials={viewerInitial(viewer.name, "")} color={viewer.color} current={current}>
       {(close) => {
         const ask = () => {
           close();

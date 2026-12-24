@@ -8,6 +8,7 @@ import { DemoStrip } from "@/components/demo/DemoStrip";
 import { UpdateBanner } from "@/components/site/UpdateBanner";
 import { DEMO_PEOPLE } from "@/lib/demo/data";
 import { demoFamily } from "@/lib/demo/views";
+import { resolvePersonColors } from "@/lib/person-colors";
 
 export const metadata: Metadata = {
   title: { default: "Example", template: "%s (example) | Vacation Timeline" },
@@ -20,11 +21,12 @@ export const metadata: Metadata = {
 // Built ahead of time: no session, no database, nothing to write to. What may be
 // imported from here is checked by import-guard.test.ts.
 export default function DemoLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const color = resolvePersonColors(DEMO_PEOPLE)[DEMO_PEOPLE[0].id];
   return (
     <DemoProvider>
       <DemoLinks>
         {/* The first person is the visitor's own, as in the passport. */}
-        <DemoNav viewer={{ name: DEMO_PEOPLE[0].name, family: demoFamily().name }} />
+        <DemoNav viewer={{ name: DEMO_PEOPLE[0].name, color, family: demoFamily().name }} />
         {/* Phones: clear the bottom bar, as in the app's own layout. */}
         <div
           data-app
