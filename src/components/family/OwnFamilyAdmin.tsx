@@ -1,6 +1,6 @@
 "use client";
 
-// What an admin of a family that runs itself sees on /family: everyone in it,
+// What an admin of a family that runs itself sees on its page: everyone in it,
 // who can log in, and the ways to add, invite, promote and remove. Every rule
 // is checked again in src/actions/own-family.ts.
 import { useState, useTransition } from "react";
@@ -29,6 +29,7 @@ import { Label } from "@/components/ui/label";
 import type { ActionResult } from "@/lib/action-result";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
 
+import { FamilyName } from "./FamilyName";
 import { PersonDot } from "./PersonDot";
 
 const small = "h-11 px-3 text-sm pointer-fine:h-9";
@@ -55,7 +56,6 @@ export function OwnFamilyAdmin({
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [familyDraft, setFamilyDraft] = useState<string | null>(null);
   const [inviting, setInviting] = useState<{ id: string; email: string } | null>(null);
   const [removing, setRemoving] = useState<OwnFamilyPerson | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,32 +88,7 @@ export function OwnFamilyAdmin({
 
   return (
     <div className="flex flex-col gap-6">
-      {familyDraft === null ? (
-        <div className="flex flex-wrap items-center gap-x-3">
-          <h2 id={`family-${familyId}`} className="font-hand text-3xl">
-            {familyName}
-          </h2>
-          <Button variant="ghost" className={small} onClick={() => setFamilyDraft(familyName)}>
-            Rename
-          </Button>
-        </div>
-      ) : (
-        <form
-          className="flex flex-wrap items-end gap-2"
-          onKeyDown={(e) => e.key === "Escape" && setFamilyDraft(null)}
-          onSubmit={(e) => {
-            e.preventDefault();
-            run(() => renameOwnFamily(familyId, familyDraft), () => setFamilyDraft(null));
-          }}
-        >
-          <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-            <Label htmlFor={`rename-${familyId}`}>Family name</Label>
-            <Input id={`rename-${familyId}`} className={input} maxLength={60} required value={familyDraft} onChange={(e) => setFamilyDraft(e.target.value)} />
-          </div>
-          <Button type="submit" className={small} disabled={pending}>Save</Button>
-          <Button variant="ghost" className={small} onClick={() => setFamilyDraft(null)}>Cancel</Button>
-        </form>
-      )}
+      <FamilyName familyId={familyId} name={familyName} rename={(next) => renameOwnFamily(familyId, next)} />
 
       {error && (
         <p role="alert" className="text-sm font-semibold text-destructive">

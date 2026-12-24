@@ -91,6 +91,18 @@ export function canSeePerson(v: Viewer, p: PersonFacts): boolean {
   return v.personId === p.id || sharesFamily(v.familyIds, p.familyIds);
 }
 
+export type FamilyAccessFacts = { id: string; selfRun?: boolean };
+
+// A family's page: the people in it, and super admins for a family that does
+// not run itself.
+export function canSeeFamily(v: Viewer, f: FamilyAccessFacts): boolean {
+  return v.familyIds.includes(f.id) || canManageFamily(v, f);
+}
+
+// Managing a family's people and logins as a super admin. A family that runs
+// itself is managed by its own admins only (own-family.ts).
+export const canManageFamily = (v: Viewer, f: FamilyAccessFacts): boolean => isSuperAdmin(v) && !f.selfRun;
+
 export type TripAccessFacts = {
   createdBy: string | null;
   personIds: readonly string[];

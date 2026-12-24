@@ -1,9 +1,4 @@
 // The line below the header that says what this is, on every page of the example.
-import Link from "next/link";
-import { Play } from "lucide-react";
-
-import { demoHref } from "@/lib/demo/ids";
-
 export function DemoStrip({ family }: { family: string }) {
   return (
     <aside aria-label="About this example" className="border-b border-border bg-accent/50">
@@ -15,14 +10,6 @@ export function DemoStrip({ family }: { family: string }) {
           This is {family}. They are made up.
           <span className="hidden md:inline"> Yours starts empty and fills up with your own photos.</span>
         </p>
-        {/* In the app this is in the menu behind the avatar, which the example has not. */}
-        <Link
-          href={demoHref("/slideshow")}
-          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold underline-offset-4 hover:underline"
-        >
-          <Play aria-hidden className="size-4" />
-          Slideshow
-        </Link>
       </div>
     </aside>
   );

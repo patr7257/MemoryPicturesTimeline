@@ -26,6 +26,7 @@ type Who = "new" | "existing";
 // the first refusal.
 export function AddOrInviteForm({
   families,
+  oneFamily = false,
   people,
   filter,
   initialPersonId,
@@ -34,6 +35,8 @@ export function AddOrInviteForm({
   onDone,
 }: {
   families: { id: string; name: string }[];
+  // On a family's own page: everyone added joins it, and no families to choose.
+  oneFamily?: boolean;
   people: AdminPerson[];
   filter: string;
   initialPersonId: string | null;
@@ -73,6 +76,8 @@ export function AddOrInviteForm({
   const hasEmail = email.trim().length > 0;
   const input = { who, name, personId, familyIds, currentFamilyIds, email };
   const plan = planSubmit(input);
+  // Without families to change, only the invitation is left for them.
+  const inviteOnly = oneFamily && who === "existing";
 
   function chooseWho(next: Who) {
     setWho(next);
@@ -205,13 +210,15 @@ export function AddOrInviteForm({
           />
           <p id="add-invite-person-hint" className="text-xs text-muted-foreground">
             {inFilter.length === 0
-              ? "Everyone in this view already has a login."
-              : "People in the family shown above who have no login yet."}
+              ? "Everyone here already has a login."
+              : oneFamily
+                ? "People in this family who have no login yet."
+                : "People in the family shown above who have no login yet."}
           </p>
         </div>
       )}
 
-      {(who === "new" || personId !== "") && (
+      {!oneFamily && (who === "new" || personId !== "") && (
         <FamilyChecks
           legend={who === "new" ? "Families" : `Families of ${knownPerson?.name ?? "this person"}`}
           options={families}
@@ -223,7 +230,7 @@ export function AddOrInviteForm({
 
       <div className="flex flex-col gap-2">
         <label htmlFor="add-invite-email" className="text-sm font-medium">
-          Email (optional)
+          {inviteOnly ? "Email" : "Email (optional)"}
         </label>
         <Input
           id="add-invite-email"
@@ -236,8 +243,9 @@ export function AddOrInviteForm({
           className={inputClass}
         />
         <p id="add-invite-email-hint" className="text-xs text-muted-foreground">
-          Leave empty for someone who will not sign in. They can still be tagged on vacations and
-          have their own countries map.
+          {inviteOnly
+            ? "They sign in with this address."
+            : "Leave empty for someone who will not sign in. They can still be tagged on vacations and have their own countries map."}
         </p>
       </div>
 
@@ -277,7 +285,7 @@ export function AddOrInviteForm({
       )}
 
       <Button type="submit" disabled={!plan.ok || pending} className="h-11 pointer-fine:h-8 sm:self-start">
-        {submitLabel(input)}
+        {inviteOnly ? "Invite" : submitLabel(input)}
       </Button>
     </form>
   );

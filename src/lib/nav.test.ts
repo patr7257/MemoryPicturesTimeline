@@ -2,16 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeSection,
-  ADMIN_TAB,
   appPath,
-  desktopTabs,
+  inAccountMenu,
   inSettings,
   NAV_TABS,
-  PHONE_TABS,
-  phoneSection,
   SETTINGS_TABS,
   settingsBackHref,
   slideshowHref,
+  tabSection,
+  textOn,
   viewerInitial,
 } from "./nav";
 
@@ -84,59 +83,41 @@ describe("appPath", () => {
 });
 
 describe("NAV_TABS", () => {
-  it("lists the desktop tabs in the agreed order", () => {
-    expect(NAV_TABS.map((t) => t.key)).toEqual([
-      "timeline",
-      "vacations",
-      "upload",
-      "passport",
-      "map",
-      "countries",
-      "family",
-    ]);
+  it("lists the main pages in the agreed order", () => {
+    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Passport", "Map", "Countries"]);
   });
 
-  it("labels the tabs", () => {
-    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Upload images", "Passport", "Map", "Countries", "Family"]);
-  });
-
-  it("puts Countries directly after Map", () => {
-    const i = NAV_TABS.findIndex((t) => t.key === "map");
-    expect(NAV_TABS[i + 1]).toEqual({ key: "countries", href: "/countries", label: "Countries" });
+  it("gives every tab an address in its own section", () => {
+    for (const tab of NAV_TABS) expect(activeSection(tab.href)).toBe(tab.key);
   });
 });
 
-describe("desktopTabs", () => {
-  it("adds the admin tab last, for a super admin only", () => {
-    expect(desktopTabs("super_admin").map((t) => t.key)).toEqual([
-      "timeline",
-      "vacations",
-      "upload",
-      "passport",
-      "map",
-      "countries",
-      "family",
-      "admin",
-    ]);
-    expect(desktopTabs("super_admin")).toContain(ADMIN_TAB);
-    expect(ADMIN_TAB).toEqual({ key: "admin", href: "/admin", label: "Admin" });
-  });
-
-  it("leaves the tabs unchanged for a member", () => {
-    expect(desktopTabs("member")).toBe(NAV_TABS);
-    expect(NAV_TABS.some((t) => t.key === "admin")).toBe(false);
-  });
-});
-
-describe("phone bottom bar", () => {
-  it("lists the main pages, without uploading or admin", () => {
-    expect(PHONE_TABS.map((t) => t.key)).toEqual(["timeline", "vacations", "passport", "map", "countries", "family"]);
-  });
-
+describe("tabSection", () => {
   it("counts uploading as Vacations", () => {
-    expect(phoneSection("upload")).toBe("vacations");
-    expect(phoneSection("map")).toBe("map");
-    expect(phoneSection(null)).toBeNull();
+    expect(tabSection(activeSection("/upload"))).toBe("vacations");
+    expect(tabSection(activeSection("/unsorted"))).toBe("vacations");
+    expect(tabSection("map")).toBe("map");
+    expect(tabSection(null)).toBeNull();
+  });
+});
+
+describe("inAccountMenu", () => {
+  it("is true for the pages behind the avatar", () => {
+    for (const path of ["/family", "/family/abc", "/admin", "/settings", "/settings/family"]) {
+      expect(inAccountMenu(activeSection(path))).toBe(true);
+    }
+  });
+
+  it("is false on the main pages, on uploading and on unknown pages", () => {
+    for (const path of [...NAV_TABS.map((t) => t.href), "/upload", "/nope"]) {
+      expect(inAccountMenu(activeSection(path))).toBe(false);
+    }
+  });
+});
+
+describe("SETTINGS_TABS", () => {
+  it("has no tab called My family: that is the family's own page", () => {
+    expect(SETTINGS_TABS.map((t) => t.label)).toEqual(["Profile", "Active family", "Sign-in", "Notifications", "Subscription"]);
   });
 });
 
@@ -178,6 +159,13 @@ describe("slideshowHref", () => {
   it("is bare without a filter", () => {
     expect(slideshowHref("")).toBe("/slideshow");
     expect(slideshowHref("q=rome")).toBe("/slideshow");
+  });
+});
+
+describe("textOn", () => {
+  it("is white on dark colours and black on light ones", () => {
+    for (const dark of ["#000000", "#a33200", "#5d48b1", "#962d76"]) expect(textOn(dark)).toBe("#ffffff");
+    for (const light of ["#ffffff", "#a4af0a", "#61a4ff", "#e88761"]) expect(textOn(light)).toBe("#000000");
   });
 });
 

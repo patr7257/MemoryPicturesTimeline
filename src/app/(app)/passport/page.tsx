@@ -24,7 +24,7 @@ export default async function PassportPage({
         <h1 className="font-hand text-4xl">Passport</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           You are not linked to a person yet, so you have no passport of your own. An admin can link you
-          on the Family page.
+          under Admin, People.
         </p>
       </main>
     );

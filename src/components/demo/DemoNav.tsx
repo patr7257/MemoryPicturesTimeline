@@ -1,27 +1,24 @@
 "use client";
 
-// The top bar of the example: the app's own bar (AppNav) with "Log in" where the
-// avatar would be. The phone's bottom bar is the app's.
+// The top bar of the example: the app's own bar (AppNav) with "Log in" beside the
+// example person's menu. The phone's bottom bar is the app's.
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
 
 import { BottomBar } from "@/components/site/BottomBar";
+import { MainTabs } from "@/components/site/MainTabs";
 import { Button } from "@/components/ui/button";
 import { HowItWorksButton } from "@/components/walkthrough/HowItWorksButton";
 import { demoHref } from "@/lib/demo/ids";
-import { activeSection, appPath, NAV_TABS } from "@/lib/nav";
-import { cn } from "@/lib/utils";
+import { activeSection, appPath, inAccountMenu } from "@/lib/nav";
 
 import { useLoginHref } from "./AccountNeededSheet";
-import { useDemo } from "./DemoProvider";
+import { DemoAccountMenu, type DemoViewer } from "./DemoAccountMenu";
 
-const TAB = "h-9 px-2 text-[13px] whitespace-nowrap lg:px-3 lg:text-sm";
-
-export function DemoNav() {
+export function DemoNav({ viewer }: { viewer: DemoViewer }) {
   const section = activeSection(appPath(usePathname()));
-  const demo = useDemo();
   const login = useLoginHref();
   return (
     <MotionConfig reducedMotion="user">
@@ -34,29 +31,9 @@ export function DemoNav() {
             Vacation Timeline
           </Link>
 
-          <nav aria-label="Main" className="ml-auto hidden min-w-0 items-center gap-0.5 md:flex lg:gap-1">
-            {NAV_TABS.map((tab) =>
-              tab.key === "upload" ? (
-                // Next to "Log in" there is no room for it below lg; the Vacations page has it too.
-                <Button key={tab.key} variant="secondary" onClick={demo?.ask} className={cn(TAB, "mx-0.5 hidden lg:inline-flex")}>
-                  {tab.label}
-                </Button>
-              ) : (
-                <Button
-                  key={tab.key}
-                  variant="ghost"
-                  nativeButton={false}
-                  aria-current={section === tab.key ? "page" : undefined}
-                  className={cn(TAB, section === tab.key && "bg-muted font-semibold text-foreground")}
-                  render={<Link href={demoHref(tab.href)} />}
-                >
-                  {tab.label}
-                </Button>
-              ),
-            )}
-          </nav>
+          <MainTabs />
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
             <HowItWorksButton />
             <Button
               variant="outline"
@@ -66,6 +43,7 @@ export function DemoNav() {
             >
               Log in
             </Button>
+            <DemoAccountMenu viewer={viewer} current={inAccountMenu(section)} />
           </div>
         </div>
       </header>

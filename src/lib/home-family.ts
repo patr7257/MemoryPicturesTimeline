@@ -30,7 +30,7 @@ export function canMoveHomeFamily(v: Viewer, currentFamilyId: string | null): bo
 }
 
 export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
-export const NO_FAMILY_ADMIN = "Create a family first on the Family page";
+export const NO_FAMILY_ADMIN = "Create a family first under Admin, Families";
 export const NOT_YOUR_FAMILY = "Pick one of your own families";
 export const CANNOT_MOVE_HOME = "Only someone in this vacation's home family or a super admin can move it";
 export const FAMILY_HAS_VACATIONS = "Move or delete this family's vacations first";

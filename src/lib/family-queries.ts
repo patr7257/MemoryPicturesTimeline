@@ -6,7 +6,7 @@ import { asc, eq, inArray, or } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { families, familyPeople, people } from "@/db/schema";
-import { isSuperAdmin, peopleScope, type PersonFacts, type Viewer } from "@/lib/access-policy";
+import { canSeeFamily, isSuperAdmin, peopleScope, type PersonFacts, type Viewer } from "@/lib/access-policy";
 
 // Ids reach these functions from URLs and forms; a malformed one would make
 // Postgres reject the whole uuid comparison, so it is dropped as unknown.
@@ -44,6 +44,12 @@ export async function getViewerFamilies(viewer: Viewer): Promise<FamilyWithMembe
     selfRun: f.selfRun,
     memberIds: links.filter((l) => l.familyId === f.id).map((l) => l.personId),
   }));
+}
+
+// The family of a page's address, or null when it does not exist for this viewer.
+export async function findVisibleFamily(viewer: Viewer, familyId: string): Promise<FamilyWithMembers | null> {
+  const family = (await getViewerFamilies(viewer)).find((f) => f.id === familyId);
+  return family && canSeeFamily(viewer, family) ? family : null;
 }
 
 export type PersonChoice = { id: string; name: string; color: string | null };

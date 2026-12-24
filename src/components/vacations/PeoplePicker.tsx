@@ -1,8 +1,8 @@
 "use client";
 
 // Toggle chips for tagging people on a vacation. Controlled: the parent owns
-// the selected ids. New people are created on the Family page with their
-// families, so there is no inline "add a person" here.
+// the selected ids. New people are added on the family's page or under
+// Admin with their families, so there is no inline "add a person" here.
 //
 // With `families` only their people are offered (the active family, see
 // src/lib/active-family.ts); someone already tagged from outside it is listed
