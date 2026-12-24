@@ -37,7 +37,7 @@ export type FlightShellProps = {
 };
 
 // The drawn flight takes over when the film is not ready by then.
-const WAIT_MS = 1100;
+const WAIT_MS = 1600;
 // A double tap on "Open" must not skip the flight it starts.
 const TAP_SKIP_AFTER_MS = 500;
 // Longest wait for a page that does not come, circling or in the haze.

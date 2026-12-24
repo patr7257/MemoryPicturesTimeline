@@ -530,6 +530,17 @@ export function createFilm(opts: {
       [width, height, ratio] = [48, 48, 1];
       size();
       draw(plan.dive + 0.6);
+      // All of that was only handed over: ready is when the graphics card is done,
+      // or the flight would start with a frozen picture.
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      for (let i = 0; fence && i < 200 && !gl.isContextLost(); i++) {
+        const state = gl.clientWaitSync(fence, 0, 0);
+        if (state !== gl.TIMEOUT_EXPIRED) break;
+        await new Promise<void>((resolve) => setTimeout(resolve, 25));
+      }
+      if (fence) gl.deleteSync(fence);
     },
     draw,
     setRoute,
