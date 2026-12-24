@@ -26,7 +26,7 @@ export function DemoNav({ viewer }: { viewer: DemoViewer }) {
         <div className="mx-auto flex h-14 max-w-5xl items-center gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] md:gap-3 xl:max-w-6xl">
           <Link
             href={demoHref("/timeline")}
-            className="flex min-h-11 shrink-0 items-center font-hand text-[1.7rem] leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
+            className="flex min-h-11 shrink-0 items-center font-hand text-2xl leading-none whitespace-nowrap md:text-xl lg:text-2xl xl:text-4xl"
           >
             Vacation Timeline
           </Link>
