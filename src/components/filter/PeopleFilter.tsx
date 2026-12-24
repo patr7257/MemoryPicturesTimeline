@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 
+import { useAppHref } from "@/components/demo/DemoProvider";
 import {
   filterQuery,
   MAX_PEOPLE_FILTER,
@@ -52,11 +53,12 @@ export function PeopleFilter({
   matching?: boolean;
 }) {
   const router = useRouter();
+  const toHref = useAppHref();
   const { people, selection } = resolved;
   const [draftMatch, setDraftMatch] = useState(selection.match);
   if (people.length === 0) return null;
 
-  const hrefFor = (next: FilterSelection) => ({ pathname, query: { ...keep, ...filterQuery(next, { emptyAs }) } });
+  const hrefFor = (next: FilterSelection) => ({ pathname: toHref(pathname), query: { ...keep, ...filterQuery(next, { emptyAs }) } });
   const names = people.filter((p) => selection.personIds.includes(p.id)).map((p) => p.name);
   const several = matching && selection.personIds.length > 1;
 
@@ -64,7 +66,7 @@ export function PeopleFilter({
     const { query } = hrefFor({ personIds, match: draftMatch });
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) for (const v of [value].flat()) if (v) params.append(key, v);
-    router.push(`${pathname}${params.size > 0 ? `?${params}` : ""}` as Route);
+    router.push(`${toHref(pathname)}${params.size > 0 ? `?${params}` : ""}` as Route);
   }
 
   return (

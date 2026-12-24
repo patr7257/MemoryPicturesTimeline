@@ -17,6 +17,8 @@ import { toast } from "@/lib/toast";
 import { deletePhoto } from "@/actions/photos";
 import { CastButton } from "@/components/cast/CastButton";
 import { usePhotoCastView } from "@/components/cast/useCastPageViews";
+import { AccountNeededSheet } from "@/components/demo/AccountNeededSheet";
+import { useDemo } from "@/components/demo/DemoProvider";
 import { PostcardBack, type PostcardBackState } from "@/components/trip/PostcardBack";
 import { PostcardFront } from "@/components/trip/PostcardFront";
 import { SavePhotoButton } from "@/components/trip/SavePhotoButton";
@@ -108,8 +110,12 @@ export function PhotoDetail({
   const [discard, setDiscard] = useState<Pending>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, startDelete] = useTransition();
+  // In the example every edit button asks for an account. The sheet is a child of
+  // this dialog: opened from outside it, a tap on it would close the photo.
+  const inDemo = useDemo() !== null;
+  const [asking, setAsking] = useState(false);
   // Any open editor (the location map included) holds the arrow keys and F.
-  const blocked = deleteOpen || discard !== null || draft.editing;
+  const blocked = asking || deleteOpen || discard !== null || draft.editing;
 
   const near = photo ? nearestLocated(photos, photo.id) : null;
   const nearbyLocation =
@@ -406,6 +412,7 @@ export function PhotoDetail({
                       onStateChange={setDraft}
                       onTurn={flip}
                       onMoved={onPhotoDeleted}
+                      ask={inDemo ? () => setAsking(true) : null}
                     />
                   </div>
                 </div>
@@ -441,7 +448,7 @@ export function PhotoDetail({
                 <Button
                   variant="ghost"
                   className={`${iconBtn} text-red-200 hover:text-red-100`}
-                  onClick={() => setDeleteOpen(true)}
+                  onClick={() => (inDemo ? setAsking(true) : setDeleteOpen(true))}
                   aria-label="Delete photo"
                 >
                   <Trash2 className="size-5" />
@@ -459,6 +466,8 @@ export function PhotoDetail({
             </div>
           </div>
         )}
+
+        {inDemo && <AccountNeededSheet open={asking} onOpenChange={setAsking} />}
 
         <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
           <AlertDialogContent>

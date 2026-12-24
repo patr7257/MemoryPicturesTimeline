@@ -19,9 +19,11 @@ import {
   type ComponentProps,
 } from "react";
 import { createPortal } from "react-dom";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { tripHref } from "@/lib/demo/ids";
 import { flightEligible } from "@/lib/globe-math";
 import { reportXp } from "@/lib/passport/report";
 import { raiseVeil } from "./flight-veil";
@@ -56,14 +58,12 @@ export function preloadFlight(): Promise<void> {
 
 const LazyOverlay = lazy(loadOverlayModule);
 
-type TripHref = `/trips/${string}`;
-
 type FlightApi = {
   // True while the overlay is mounted (the page's own globe pauses).
   flying: boolean;
   // Starts a flight to `href`. Returns true when it took over the navigation
   // (the caller must preventDefault), false when it declined (plain link).
-  start: (target: FlightTarget, href: TripHref) => boolean;
+  start: (target: FlightTarget, href: Route) => boolean;
   preload: () => void;
 };
 
@@ -76,7 +76,7 @@ export function useFlight(): FlightApi | null {
 
 export function FlightProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [flight, setFlight] = useState<{ target: FlightTarget; href: TripHref } | null>(null);
+  const [flight, setFlight] = useState<{ target: FlightTarget; href: Route } | null>(null);
   const busy = useRef(false);
   const navigated = useRef(false);
 
@@ -95,7 +95,7 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const start = useCallback(
-    (target: FlightTarget, href: TripHref): boolean => {
+    (target: FlightTarget, href: Route): boolean => {
       if (busy.current) return true; // a flight is already on its way
       if (prefersReducedMotion() || !flightEligible(target.lat, target.lng)) return false;
       busy.current = true;
@@ -173,7 +173,7 @@ type FlightLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
 // menu, stay ordinary link behaviour.
 export function FlightLink({ trip, onClick, onPointerEnter, onFocus, ...rest }: FlightLinkProps) {
   const flight = useFlight();
-  const href = `/trips/${trip.id}` as const;
+  const href = tripHref(trip.id);
   return (
     <Link
       href={href}

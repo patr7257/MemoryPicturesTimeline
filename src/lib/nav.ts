@@ -1,10 +1,12 @@
 // Pure navigation model: which tabs exist and which section a pathname is in.
 // Kept free of React so it is unit tested (see nav.test.ts).
+import { DEMO_PREFIX } from "./demo/ids";
 
 export type NavSection =
   | "timeline"
   | "vacations"
   | "upload"
+  | "passport"
   | "map"
   | "countries"
   | "family"
@@ -17,6 +19,7 @@ export type NavTab = {
     | "/timeline"
     | "/vacations"
     | "/upload"
+    | "/passport"
     | "/map"
     | "/countries"
     | "/family"
@@ -30,6 +33,7 @@ export const NAV_TABS: readonly NavTab[] = [
   { key: "timeline", href: "/timeline", label: "Timeline" },
   { key: "vacations", href: "/vacations", label: "Vacations" },
   { key: "upload", href: "/upload", label: "Upload images" },
+  { key: "passport", href: "/passport", label: "Passport" },
   { key: "map", href: "/map", label: "Map" },
   { key: "countries", href: "/countries", label: "Countries" },
   { key: "family", href: "/family", label: "Family" },
@@ -93,6 +97,7 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["trips", "vacations"],
   ["upload", "upload"],
   ["unsorted", "upload"],
+  ["passport", "passport"],
   ["map", "map"],
   ["countries", "countries"],
   ["family", "family"],
@@ -103,6 +108,13 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["notifications", "settings"],
   ["account", "settings"],
 ];
+
+// The page of the app that a page of the example shows: "/demo/map" is "/map".
+// Any other address is returned as it is.
+export function appPath(pathname: string): string {
+  if (pathname === DEMO_PREFIX) return "/";
+  return pathname.startsWith(`${DEMO_PREFIX}/`) ? pathname.slice(DEMO_PREFIX.length) : pathname;
+}
 
 export function activeSection(pathname: string): NavSection | null {
   const path = pathname.split(/[?#]/)[0];

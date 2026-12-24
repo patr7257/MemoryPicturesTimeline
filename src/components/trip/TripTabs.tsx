@@ -6,15 +6,21 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { useDemo } from "@/components/demo/DemoProvider";
+import { tripHref } from "@/lib/demo/ids";
 import { cn } from "@/lib/utils";
+
+const TAB = "font-hand inline-flex min-h-11 items-center border-b-2 px-4 text-2xl transition-colors";
 
 export function TripTabs({ tripId, canManage }: { tripId: string; canManage: boolean }) {
   const pathname = usePathname();
-  const base = `/trips/${tripId}`;
+  const base: string = tripHref(tripId);
+  const demo = useDemo();
   const tabs = [
     { href: base, label: "Overview", active: pathname === base },
     { href: `${base}/slideshow`, label: "Slideshow", active: pathname.startsWith(`${base}/slideshow`) },
-    ...(canManage
+    // The example has no edit page: there the tab is the button below.
+    ...(canManage && !demo
       ? [{ href: `${base}/edit`, label: "Edit", active: pathname.startsWith(`${base}/edit`) }]
       : []),
   ];
@@ -28,7 +34,7 @@ export function TripTabs({ tripId, canManage }: { tripId: string; canManage: boo
               href={t.href as Route}
               aria-current={t.active ? "page" : undefined}
               className={cn(
-                "font-hand inline-flex min-h-11 items-center border-b-2 px-4 text-2xl transition-colors",
+                TAB,
                 t.active
                   ? "border-primary text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
@@ -38,6 +44,17 @@ export function TripTabs({ tripId, canManage }: { tripId: string; canManage: boo
             </Link>
           </li>
         ))}
+        {canManage && demo && (
+          <li>
+            <button
+              type="button"
+              onClick={demo.ask}
+              className={cn(TAB, "cursor-pointer border-transparent text-muted-foreground hover:text-foreground")}
+            >
+              Edit
+            </button>
+          </li>
+        )}
       </ul>
     </nav>
   );
