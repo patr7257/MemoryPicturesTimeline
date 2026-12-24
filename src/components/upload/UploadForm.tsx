@@ -27,6 +27,8 @@ import {
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
+import { UploadAudience } from "@/components/upload/UploadAudience";
+import { NewVacationSharing, useNewSharing } from "@/components/vacations/NewVacationSharing";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
 import { NoFamilyNote } from "@/components/vacations/NoFamilyNote";
 import { VacationFields } from "@/components/vacations/VacationFields";
@@ -84,6 +86,7 @@ export function UploadForm({
       : emptyDraft(viewerPersonId),
   );
   const familyId = families?.[0]?.id ?? "";
+  const [shareWith, setShareWith] = useNewSharing(familyId);
   // The vacation created during this upload, so the select can show it.
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
@@ -152,6 +155,7 @@ export function UploadForm({
           locationName: draft.locationName || null,
           description: draft.description || null,
           personIds: draft.personIds,
+          shareWith,
         }),
       );
       if (!res.ok) {
@@ -377,8 +381,18 @@ export function UploadForm({
               disabled={busy}
               families={byFamily ? families : undefined}
             />
+            <NewVacationSharing
+              family={families?.[0]}
+              people={people}
+              tagged={draft.personIds}
+              viewerPersonId={viewerPersonId}
+              value={shareWith}
+              onChange={setShareWith}
+              disabled={busy}
+            />
           </div>
         )}
+        {tripId !== "new" && <UploadAudience target={tripId} />}
       </div>
 
       <div className="relative flex flex-col gap-3">

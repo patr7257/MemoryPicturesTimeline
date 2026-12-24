@@ -69,12 +69,20 @@ multi-tenancy work.
   member sees outside their families: people on a vacation they can open
   (tagged, uploader, commenter).
 - **Tagging and sharing**: a member tags only people they can see
-  (`refusedTags`); whoever may edit a vacation may remove any tag. "Share
-  with people" lets the creator, a tagged person or a super admin show a
-  vacation to people in their own families without tagging them
-  (`setTripShares`: `findVisibleTrip`, then `canShareTrip`, then
-  `planShareChange`; decisions in `src/lib/share-rules.ts`). A share from
-  another family is never listed, counted or removed. Someone a vacation
+  (`refusedTags`); whoever may edit a vacation may remove any tag. A tag
+  ("Who was there") makes it their own vacation: stamps, XP and visited countries
+  count tags only. A share ("Who can see it", `trip_shares`) only shows it. The
+  creator, a tagged person or a super admin may share, and only with the people of
+  the vacation's home family, which they must be in or manage (`shareFamily`; the
+  active family while a vacation has none). `setTripShares`: `findVisibleTrip`,
+  then `canShareTrip`, then `planShareChange`; decisions in
+  `src/lib/share-rules.ts`. A share with someone outside that family is listed
+  apart and can only be taken off; one with a person the viewer may not see is
+  never listed, counted or removed. `createTrip` shares a new vacation with
+  everyone in its home family unless `shareWith` names fewer
+  (`decideNewShares`), tagged people included, so untagging does not hide it.
+  Someone who joins the family later does not see older vacations until they are
+  shared: "Everyone" on the vacation. Photos follow their vacation. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
   admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms
@@ -409,7 +417,9 @@ multi-tenancy work.
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
-  storage, on the family's page (`src/lib/family-storage.ts`).
+  storage, on the family's page and under Subscription (`src/lib/family-storage.ts`;
+  the bar is `FamilyStorage`, which warns from `WARN_FROM` in
+  `src/lib/usage-bar.ts`; a plan that counts vacations shows those instead).
   `pnpm storage:audit` compares the bucket with the database and deletes
   nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal

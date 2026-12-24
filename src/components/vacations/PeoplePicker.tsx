@@ -28,10 +28,8 @@ export type PeoplePickerProps = {
   alsoOnIds?: string[];
 };
 
-export const VISIBILITY_NOTE =
-  "Only the people you tag here, anyone it is shared with, you, and the admins can see this vacation.";
-// In a family that runs itself nobody else can: not its admins, not a super admin.
-const SELF_RUN_NOTE = "Only the people you tag here, anyone it is shared with, and you can see this vacation.";
+// Being there is not the same as being shown it: that is "Who can see it".
+const TAG_NOTE = "It counts as their own vacation, with stamps and points, and they can always see it.";
 // A vacation always keeps at least one person: the forms disable saving
 // while nobody is ticked, and this line says why.
 export const PICK_SOMEONE_HINT = "Pick at least one person";
@@ -72,7 +70,6 @@ function NameChip({
 }
 
 export function PeoplePicker({ people, value, onChange, disabled = false, families, alsoOnIds = [] }: PeoplePickerProps) {
-  const note = families && families.length > 0 && families.every((f) => f.selfRun) ? SELF_RUN_NOTE : VISIBILITY_NOTE;
   const members = families && new Set(families.flatMap((f) => f.memberIds));
   const offered = members ? people.filter((p) => members.has(p.id)) : people;
   const also = people.filter((p) => alsoOnIds.includes(p.id) && !offered.includes(p));
@@ -114,7 +111,7 @@ export function PeoplePicker({ people, value, onChange, disabled = false, famili
         </div>
       )}
       <PickSomeone value={value} />
-      <p className="text-xs text-muted-foreground">{note}</p>
+      <p className="text-xs text-muted-foreground">{TAG_NOTE}</p>
     </div>
   );
 }
