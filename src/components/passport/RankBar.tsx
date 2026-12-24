@@ -1,4 +1,6 @@
 import type { RankProgress } from "@/lib/passport/types";
+// Relative: vitest runs without the @/ alias.
+import { RANKS } from "../../lib/passport/ranks";
 import { formatXp } from "./race";
 import { RankEmblem } from "./RankEmblem";
 
@@ -33,7 +35,14 @@ export function RankBar({
           />
         </span>
         <span className="mt-0.5 block text-[13px]/4 text-muted-foreground tabular-nums">
-          {celebrate ? <strong className="text-primary">New rank! {toNext}</strong> : toNext}
+          {celebrate ? (
+            <strong className="text-primary">{`New rank, ${rank.level} of ${RANKS.length}! ${toNext}`}</strong>
+          ) : (
+            <>
+              <strong className="text-foreground">{`Rank ${rank.level} of ${RANKS.length}`}</strong>
+              {`, ${next ? toNext : "the highest there is"}`}
+            </>
+          )}
         </span>
       </span>
     </button>

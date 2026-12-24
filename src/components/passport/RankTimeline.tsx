@@ -87,7 +87,8 @@ export function RankTimeline({
                   state === "ahead" && "text-muted-foreground",
                 )}
               >
-                {rank.name}
+                <span className="sr-only">{`Rank ${rank.level}: `}</span>
+                <span>{rank.name}</span>
               </span>
               <span className={cn("mt-0.5 text-[13px]/tight tabular-nums lg:text-xs/tight xl:text-[13px]/tight", here ? "font-bold" : "text-muted-foreground")}>
                 {rank.xpFrom === 0 ? "From the start" : `From ${formatXp(rank.xpFrom)} XP`}

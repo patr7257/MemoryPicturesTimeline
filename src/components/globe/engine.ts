@@ -220,25 +220,6 @@ export function createArcTube(
   return new THREE.Mesh(geo, mat);
 }
 
-export function createPin(p: THREE.Vector3, color: string, scale: number): THREE.Group {
-  const g = new THREE.Group();
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.014, 16, 12),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.45 }),
-  );
-  const stem = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.0026, 0.0012, 0.04, 6),
-    new THREE.MeshStandardMaterial({ color: new THREE.Color("#6b5547") }),
-  );
-  head.position.y = 0.045;
-  stem.position.y = 0.02;
-  g.add(head, stem);
-  g.position.copy(p);
-  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p.clone().normalize());
-  g.scale.setScalar(scale);
-  return g;
-}
-
 // Map-pin sprite texture: a round head tapering to a tip, a thin dark outline
 // (reads on land and sea) and a light inner dot. The tip sits PIN_TIP_V of the
 // way up from the bottom edge: use it as the sprite's centre.
@@ -276,49 +257,6 @@ export function pinTexture(fill: string, outline: string, dot: string): THREE.Ca
   const t = canvasTexture(c);
   t.anisotropy = 4;
   return t;
-}
-
-// Font stack for text drawn into canvases: the app's handwriting font when
-// it resolves, else a script fallback. Canvas cannot read CSS variables.
-export function handFont(): string {
-  try {
-    const v = getComputedStyle(document.documentElement).getPropertyValue("--font-hand").trim();
-    if (v) return v;
-  } catch {
-    // fall through
-  }
-  return '"Segoe Script", cursive';
-}
-
-export function createLabelSprite(text: string, scale: number, font: string): THREE.Sprite {
-  const c = makeCanvas(320, 112);
-  const g = c.getContext("2d")!;
-  g.font = `700 58px ${font}`;
-  const tw = Math.min(320 - 16, g.measureText(text).width + 48);
-  const x = (320 - tw) / 2;
-  const [y, w, h, r] = [14, tw, 84, 24];
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-  g.fillStyle = "rgba(253,251,246,.96)";
-  g.fill();
-  g.lineWidth = 3;
-  g.strokeStyle = COL.primary;
-  g.stroke();
-  g.fillStyle = COL.ink;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.fillText(text, 160, 58, 320 - 56);
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({ map: canvasTexture(c), depthWrite: false, transparent: true }),
-  );
-  sprite.center.set(0.5, 0);
-  sprite.scale.set(0.2 * scale, 0.07 * scale, 1);
-  return sprite;
 }
 
 export type Gpu = { renderer: THREE.WebGLRenderer; canvas: HTMLCanvasElement; low: boolean };
