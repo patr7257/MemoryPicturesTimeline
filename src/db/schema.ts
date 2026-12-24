@@ -32,6 +32,16 @@ export const people = pgTable("people", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// The letters a person chose for their avatar. No row means the default from the
+// name. A table of its own and not a column on people: until its migration has
+// run, only this read fails, and it is made to (src/lib/profile-queries.ts).
+export const personInitials = pgTable("person_initials", {
+  personId: uuid("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  initials: text("initials").notNull(),
+});
+
 // A named group of people. Members see the people who share a family with them.
 export const families = pgTable(
   "families",

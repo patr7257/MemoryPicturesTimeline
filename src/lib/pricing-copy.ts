@@ -125,4 +125,5 @@ export const PAGE_TEXT = {
   placeholderLink: "The pricing issue",
   backToApp: "Back to the app",
   signIn: "Sign in",
+  choosePlan: "Choose",
 } as const;

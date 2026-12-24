@@ -31,6 +31,16 @@ export const SHARED_COLOR: Hex = "#2b2d4a";
 // Drawn by the map at partial opacity over the hovered country.
 export const HOVER_TINT: Hex = "#fffdf7";
 
+// Black or white, whichever reads better on the colour (WCAG contrast).
+export function textOn(hex: string): "#000000" | "#ffffff" {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (light + 0.05) > (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+}
+
 export function isPaletteKey(x: unknown): x is string {
   return typeof x === "string" && PALETTE.some((p) => p.key === x);
 }

@@ -8,6 +8,7 @@ import { CastProvider } from "@/components/cast/CastProvider";
 import { ActivityReporter } from "@/components/push/ActivityReporter";
 import { getViewer } from "@/lib/access";
 import { getFamilyScope } from "@/lib/active-family-queries";
+import { getOwnAvatar } from "@/lib/profile-queries";
 import { AppNav } from "@/components/site/AppNav";
 import { UpdateBanner } from "@/components/site/UpdateBanner";
 
@@ -17,14 +18,15 @@ export default async function AppLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
-  const [{ families, active }, [oneKey]] = await Promise.all([
+  const [{ families, active }, [oneKey], avatar] = await Promise.all([
     getFamilyScope(viewer),
     getDb().select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, viewer.userId)).limit(1),
+    getOwnAvatar(viewer),
   ]);
   return (
     <CastProvider>
       <AppNav
-        viewer={{ name: viewer.name, email: viewer.email, role: viewer.role }}
+        viewer={{ name: viewer.name, email: viewer.email, role: viewer.role, ...avatar }}
         families={families.map(({ id, name }) => ({ id, name }))}
         activeFamilyId={active?.id ?? null}
       />

@@ -78,6 +78,13 @@
       "when": 1798118381067,
       "tag": "0010_passport_xp_events",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798121107799,
+      "tag": "0011_person_initials",
+      "breakpoints": true
     }
   ]
 }
