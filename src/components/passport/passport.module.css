@@ -3,14 +3,14 @@
 .desk {
   container-type: size;
   position: relative;
-  height: clamp(31rem, calc(100svh - var(--around)), 54rem);
-  --around: calc(17.75rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  height: clamp(30rem, calc(100svh - var(--around)), 54rem);
+  --around: calc(18.5rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
   overflow-x: clip;
   touch-action: pan-y pinch-zoom;
   outline: none;
 }
 .titled {
-  --around: calc(21rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  --around: calc(21.5rem + env(safe-area-inset-top) + env(safe-area-inset-bottom));
 }
 @media (min-width: 768px) {
   .desk {

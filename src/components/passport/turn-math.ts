@@ -34,9 +34,10 @@ export function turnLeaves(turn: Turn, count: number): number[] {
   return [...new Set([turn.front - 1, turn.front, turn.back, turn.back + 1])].filter(inBook(count));
 }
 
-// The leaves kept in the page: enough to turn twice in either direction.
+// The leaves kept in the page: enough to turn in either
+// direction, and the next page ahead.
 export function leafWindow(spread: number, count: number): number[] {
-  return [-3, -2, -1, 0, 1, 2].map((d) => spread + d).filter(inBook(count));
+  return [-2, -1, 0, 1, 2].map((d) => spread + d).filter(inBook(count));
 }
 
 export type LeafPose = { angle: 0 | -180; z: number; visible: boolean };

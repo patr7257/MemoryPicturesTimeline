@@ -34,8 +34,8 @@ describe("planTurn", () => {
   it("stays inside the book", () => {
     expect(turnLeaves(planTurn(0, 1), 2)).toEqual([0, 1]);
     expect(leafWindow(0, 20)).toEqual([0, 1, 2]);
-    expect(leafWindow(10, 20)).toEqual([7, 8, 9, 10, 11, 12]);
-    expect(leafWindow(19, 20)).toEqual([16, 17, 18, 19]);
+    expect(leafWindow(10, 20)).toEqual([8, 9, 10, 11, 12]);
+    expect(leafWindow(19, 20)).toEqual([17, 18, 19]);
   });
 
   it("has everything ready for the next turn in both directions", () => {

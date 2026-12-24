@@ -25,6 +25,8 @@ import {
   pageOfStamp,
   pageTitle,
   spreadOf,
+  type BookPage,
+  type Side,
 } from "./pages";
 import styles from "./passport.module.css";
 import { StampCard } from "./StampCard";
@@ -116,6 +118,7 @@ export function Book({
       if (!(await book.go(spreadOf(pageOfStamp(pages, id), wide)))) break;
       if (stop.signal.aborted) break;
       await pause(180);
+      if (stop.signal.aborted) break;
       await book.press(id, () => setPressed((now) => [...now, id]));
       const stamp = view.stamps.find((s) => s.id === id);
       if (stamp) setHeading(`New stamp: ${stamp.countryName}`);
@@ -125,6 +128,15 @@ export function Book({
     onPressed();
     revealing.current = false;
   };
+
+  // New stamps can turn up while the booklet already lies open.
+  const waiting = unseen.size > 0;
+  const lateReveal = useEffectEvent(() => {
+    if (spread > 0) void reveal();
+  });
+  useEffect(() => {
+    if (waiting) lateReveal();
+  }, [waiting]);
 
   useLayoutEffect(() => {
     const book = new BookEngine(desk.current!, styles, {
@@ -139,11 +151,10 @@ export function Book({
     };
   }, []);
 
-  const version = [wide, pages.length, view.person.id, [...unseen].join()].join("|");
   const [viewVersion, setViewVersion] = useState({ view, n: 0 });
   if (viewVersion.view !== view) setViewVersion({ view, n: viewVersion.n + 1 });
   useLayoutEffect(() => {
-    engine.current?.sync({ count: spreads.length, wide, spread, version: `${version}|${viewVersion.n}` });
+    engine.current?.sync({ count: spreads.length, wide, spread, content: `${viewVersion.n}|${[...unseen].join()}` });
   });
 
   const go = (to: number) => void engine.current?.go(to);
@@ -168,14 +179,18 @@ export function Book({
     return () => window.removeEventListener("keydown", listen);
   }, []);
 
-  const actions: PageActions = {
-    onOpenBook: () => {
-      desk.current?.focus({ preventScroll: true });
-      step(1);
-    },
-    onStamp: setCard,
-    onRanks,
-  };
+  // Stays the same object: a page is drawn once and not again at every turn.
+  const actions: PageActions = useMemo(
+    () => ({
+      onOpenBook: () => {
+        desk.current?.focus({ preventScroll: true });
+        void engine.current?.go(1);
+      },
+      onStamp: setCard,
+      onRanks,
+    }),
+    [onRanks],
+  );
 
   return (
     <section aria-label="Booklet">
@@ -204,12 +219,17 @@ export function Book({
             <div data-part="castL" className={cn(styles.cast, styles.castL)} />
             <div data-part="castR" className={cn(styles.cast, styles.castR)} />
             {leaves.map((i) => (
-              <Leaf key={i} leaf={i} spread={spread}>
-                <BookFace side={spreads[i].right} at="recto" {...{ view, pages, unseen, actions }} />
-                {spreads[i + 1]?.left ? (
-                  <BookFace side={spreads[i + 1].left!} at="verso" {...{ view, pages, unseen, actions }} />
-                ) : null}
-              </Leaf>
+              <Leaf
+                key={i}
+                leaf={i}
+                spread={spread}
+                right={spreads[i].right}
+                left={spreads[i + 1]?.left ?? null}
+                view={view}
+                pages={pages}
+                unseen={unseen}
+                actions={actions}
+              />
             ))}
             <div data-part="curls" className={styles.curls} aria-hidden inert />
           </div>
@@ -240,7 +260,26 @@ export function Book({
 const HIDDEN = { visibility: "hidden" } as const;
 
 // Lies where it belongs from the first paint; from then on the engine moves it.
-function Leaf({ leaf, spread, children }: { leaf: number; spread: number; children: [React.ReactNode, React.ReactNode] }) {
+function Leaf({
+  leaf,
+  spread,
+  right,
+  left,
+  view,
+  pages,
+  unseen,
+  actions,
+}: {
+  leaf: number;
+  spread: number;
+  // The right page of this spread, and the left page of the next one behind it.
+  right: Side;
+  left: Side | null;
+  view: PassportView;
+  pages: readonly BookPage[];
+  unseen: ReadonlySet<string>;
+  actions: PageActions;
+}) {
   const [{ hidden, ...style }] = useState(() => {
     const pose = restPose(leaf, spread);
     return {
@@ -252,11 +291,11 @@ function Leaf({ leaf, spread, children }: { leaf: number; spread: number; childr
   return (
     <div data-leaf={leaf} className={cn(styles.leaf, leaf > 0 && styles.paperLeaf)} style={style}>
       <div className={styles.face} style={hidden === "front" ? HIDDEN : undefined}>
-        {children[0]}
+        <BookFace side={right} at="recto" view={view} pages={pages} unseen={unseen} actions={actions} />
         <div className={styles.shade} />
       </div>
       <div className={cn(styles.face, styles.back)} style={hidden === "back" ? HIDDEN : undefined}>
-        {children[1]}
+        {left && <BookFace side={left} at="verso" view={view} pages={pages} unseen={unseen} actions={actions} />}
         <div className={styles.shade} />
       </div>
     </div>

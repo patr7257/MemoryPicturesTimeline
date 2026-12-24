@@ -247,11 +247,11 @@ function Identity({ view, onRanks }: { view: PassportView; onRanks: () => void }
         <Field label="Countries">{stats.countries}</Field>
         <div className="col-span-2">
           <dt className="text-xs/tight font-bold text-[#7a4c30]">Rank</dt>
-          <dd className="-my-2.5">
+          <dd className="-my-4">
             <button
               type="button"
               onClick={onRanks}
-              className="min-h-[46px] text-left text-base/tight font-extrabold underline decoration-1 underline-offset-4"
+              className="min-h-[55px] min-w-[55px] text-left text-base/tight font-extrabold underline decoration-1 underline-offset-4"
             >
               {progress.rank.level}, {progress.rank.name}
             </button>
@@ -280,7 +280,7 @@ function Identity({ view, onRanks }: { view: PassportView; onRanks: () => void }
 
 function FirstPage({ view }: { view: PassportView }) {
   const link =
-    "flex min-h-[52px] items-center justify-center border-[1.5px] border-[#8f3423] px-4 text-base font-extrabold";
+    "flex min-h-[55px] items-center justify-center border-[1.5px] border-[#8f3423] px-4 text-base font-extrabold";
   return (
     <>
       <div className={styles.head}>
@@ -346,7 +346,7 @@ function SoFar({ view }: { view: PassportView }) {
           </li>
         ))}
       </ul>
-      <p className={cn(HAND, "mt-auto text-xl/none whitespace-nowrap")}>If found, take the scenic route home.</p>
+      <p className={cn(HAND, "mt-auto text-lg/none whitespace-nowrap")}>If found, take the scenic route home.</p>
     </div>
   );
 }

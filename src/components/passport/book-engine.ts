@@ -68,11 +68,35 @@ const make = (className: string) => {
   return el;
 };
 
+// A copy of a page with only the stamps that touch the strip starting at `from`.
+function copySlice(page: Element, from: number): HTMLElement {
+  const copy = page.cloneNode(false) as HTMLElement;
+  for (const child of page.children) {
+    if (!child.querySelector("[data-stamp]")) {
+      copy.append(child.cloneNode(true));
+      continue;
+    }
+    const list = child.cloneNode(false) as HTMLElement;
+    for (const item of child.children) {
+      const stamp = item.querySelector<HTMLElement>("[data-stamp]");
+      // A tilted stamp reaches a little further than half its size.
+      const reach = Number(stamp?.dataset.size) * 0.62;
+      const x = Number(stamp?.dataset.x);
+      if (x + reach > from && x - reach < from + STRIP_W) list.append(item.cloneNode(true));
+    }
+    copy.append(list);
+  }
+  return copy;
+}
+
 export class BookEngine {
   spread = 0;
   private count = 1;
   private wide = false;
-  private version = "";
+  private layout = "";
+  private content = "";
+  // The pages changed during a turn: their bending copies are out of date.
+  private stale = false;
   private leaves = new Map<number, Leaf>();
   private curls = new Map<string, Curl>();
   private running: Running | null = null;
@@ -114,7 +138,7 @@ export class BookEngine {
     this.gone = true;
     this.running?.finish(false);
     this.abort.abort();
-    cancelAnimationFrame(this.builder);
+    window.clearTimeout(this.builder);
     this.clearCurls();
     this.waiting = [];
   }
@@ -124,18 +148,25 @@ export class BookEngine {
     return this.reduced.matches || this.flat;
   }
 
-  // After every React commit: find the leaves that are there now. A new
-  // version means the pages themselves changed.
-  sync(options: { count: number; wide: boolean; spread: number; version: string }) {
-    const changed = options.version !== this.version;
+  // After every React commit: find the leaves that are there now. A new layout
+  // is another set of spreads, new content is something else on the same pages.
+  sync(options: { count: number; wide: boolean; spread: number; content: string }) {
+    const layout = `${options.wide}|${options.count}`;
+    const changed = layout !== this.layout;
     if (changed) {
       this.running?.finish(false);
       this.drag = null;
       this.clearCurls();
-      this.version = options.version;
+      this.layout = layout;
       this.count = options.count;
       this.wide = options.wide;
       this.spread = Math.min(options.spread, options.count - 1);
+    }
+    if (options.content !== this.content) {
+      this.content = options.content;
+      // A turn that is under way ends first.
+      if (this.running || this.drag?.turn) this.stale = true;
+      else this.clearCurls();
     }
     const found = new Map<number, Leaf>();
     const added: number[] = [];
@@ -243,6 +274,7 @@ export class BookEngine {
   // ---- Still ----
 
   private rest(tell = true) {
+    if (this.stale) this.clearCurls();
     const { spread, wide, parts } = this;
     const live = wide
       ? [this.leaves.get(spread - 1)?.back, this.leaves.get(spread)?.front]
@@ -305,6 +337,7 @@ export class BookEngine {
   private clearCurls() {
     for (const curl of this.curls.values()) curl.root.remove();
     this.curls.clear();
+    this.stale = false;
   }
 
   // Adds one strip to a bending copy of a sheet. Each strip shows a slice of
@@ -327,7 +360,7 @@ export class BookEngine {
     const strip = make(css.strip);
     const slice = (page: Element, x: number, extra: string) => {
       const el = make(`${css.slice} ${extra}`);
-      const copy = page.cloneNode(true) as HTMLElement;
+      const copy = copySlice(page, -x);
       copy.style.left = `${x}px`;
       el.append(copy, make(css.shade));
       strip.append(el);
@@ -339,25 +372,30 @@ export class BookEngine {
     curl.strips.push({ el: strip, front: frontSlice, back: backSlice, isFront: null });
   }
 
-  // Makes the bending copies of the next and the previous sheet ready, one
-  // strip per frame, so starting a turn costs nothing.
-  private build = () => {
-    cancelAnimationFrame(this.builder);
+  // Makes the bending copies of the next and the previous sheets ready while the
+  // booklet lies still, one strip at a time. Copying costs time, so it never
+  // happens during a turn: who leafs faster than this gets a stiff page.
+  private build(wait = 120) {
+    window.clearTimeout(this.builder);
     if (this.gone || this.fades) return;
-    const base = this.running ? this.running.turn.to : this.spread;
-    const wanted = [base, base - 1, base + 1].filter((i) => i > 0 && i < this.count - 1 && this.leaves.has(i));
-    const missing = wanted.find((i) => (this.curls.get(this.curlKey(i, i))?.strips.length ?? 0) < STRIPS);
-    for (const [key, curl] of this.curls) {
-      const near = [base - 2, ...wanted].some((i) => key === this.curlKey(i, i));
-      const used = this.running && key === this.curlKey(this.running.turn.front, this.running.turn.back);
-      if (near || used || this.drag?.turn) continue;
-      curl.root.remove();
-      this.curls.delete(key);
-    }
-    if (missing === undefined) return;
-    this.addStrip(missing, missing);
-    this.builder = requestAnimationFrame(this.build);
-  };
+    this.builder = window.setTimeout(() => {
+      if (this.running || this.drag?.turn) return;
+      const { spread } = this;
+      const wanted = [spread, spread - 1, spread + 1].filter(
+        (i) => i > 0 && i < this.count - 1 && this.leaves.has(i),
+      );
+      const keep = wanted.map((i) => this.curlKey(i, i));
+      for (const [key, curl] of this.curls) {
+        if (keep.includes(key)) continue;
+        curl.root.remove();
+        this.curls.delete(key);
+      }
+      const next = wanted.find((i) => (this.curls.get(this.curlKey(i, i))?.strips.length ?? 0) < STRIPS);
+      if (next === undefined) return;
+      this.addStrip(next, next);
+      this.build(16);
+    }, wait);
+  }
 
   private bendable(turn: Turn): Curl | null {
     if (!turn.bends) return null;
@@ -458,7 +496,6 @@ export class BookEngine {
       this.running = running;
       draw(t0);
       frame = requestAnimationFrame(tick);
-      this.build();
     });
   }
 

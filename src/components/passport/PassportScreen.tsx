@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { PassportView } from "@/lib/passport/types";
+import { cn } from "@/lib/utils";
 import { Book } from "./Book";
 import { FamilyTab } from "./FamilyTab";
 import { buildPages, parsePage } from "./pages";
@@ -33,6 +34,9 @@ function keepInAddress(name: string, value: string | null) {
   window.history.replaceState(null, "", query ? `${window.location.pathname}?${query}` : window.location.pathname);
 }
 
+const openTab = (next: string) => keepInAddress("tab", next === "passport" ? null : next);
+const openRanks = () => openTab("ranks");
+
 const NONE: string[] = [];
 
 export function PassportScreen({ view }: { view: PassportView }) {
@@ -58,7 +62,6 @@ export function PassportScreen({ view }: { view: PassportView }) {
 
   useEffect(() => () => window.clearTimeout(saving.current), []);
 
-  const openTab = (next: string) => keepInAddress("tab", next === "passport" ? null : next);
 
   return (
     <main className="mx-auto max-w-6xl pt-2 pb-2">
@@ -67,18 +70,26 @@ export function PassportScreen({ view }: { view: PassportView }) {
           <h1 className="sr-only">Your passport</h1>
         ) : (
           <div className="mb-1 flex items-center justify-between gap-3">
-            <h1 className="min-w-0 truncate font-hand text-3xl/9 font-bold">Passport of {view.person.name}</h1>
+            <h1 className="line-clamp-2 min-w-0 font-hand text-2xl/6 font-bold wrap-anywhere">Passport of {view.person.name}</h1>
             <Link href="/passport" className="flex min-h-11 shrink-0 items-center text-sm font-bold underline underline-offset-4">
               <ChevronLeft className="size-4" aria-hidden />
               Back to yours
             </Link>
           </div>
         )}
-        <RankBar progress={view.progress} celebrate={celebrate} onOpen={() => openTab("ranks")} />
+      </div>
+      {/* Stays in sight on the long tabs, below the app's own header. */}
+      <div
+        className={cn(
+          "mx-auto max-w-3xl px-4",
+          tab !== "passport" && "sticky top-[calc(3.5rem+1px+env(safe-area-inset-top))] z-10 bg-background",
+        )}
+      >
+        <RankBar progress={view.progress} celebrate={celebrate} onOpen={openRanks} />
       </div>
       <Tabs value={tab} onValueChange={(value) => openTab(String(value))} className="mt-2 gap-0">
         <div className="mx-auto w-full max-w-3xl px-4">
-          <TabsList className="grid w-full grid-cols-3 border border-border p-0 group-data-horizontal/tabs:h-11 pointer-coarse:group-data-horizontal/tabs:h-11">
+          <TabsList className="grid w-full grid-cols-3 border border-border p-0 group-data-horizontal/tabs:h-[2.875rem] pointer-coarse:group-data-horizontal/tabs:h-[2.875rem]">
             {TABS.map((t) => (
               <TabsTrigger key={t.key} value={t.key} className="h-full text-[15px] font-bold data-active:bg-card data-active:shadow-sm">
                 {t.label}
@@ -104,7 +115,7 @@ export function PassportScreen({ view }: { view: PassportView }) {
                 rank: view.progress.rank.level,
               });
             }}
-            onRanks={() => openTab("ranks")}
+            onRanks={openRanks}
             titled={!view.isOwn}
           />
         </TabsContent>
