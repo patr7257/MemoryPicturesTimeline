@@ -19,7 +19,7 @@ import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
 import { photosFit, PHOTOS_FULL, vacationFits, VACATIONS_FULL } from "@/lib/quota";
-import { photosIn, planOfFamily, vacationsIn } from "@/lib/usage-queries";
+import { photosIn, vacationsIn } from "@/lib/usage-queries";
 import { keysSafeToDelete } from "@/lib/trip-delete";
 import { getTripSharing, shareFamily } from "@/lib/share-queries";
 import { TRIP_NOT_FOUND, cleanIdList, decideNewShares, decideShares, decideTags, type TripSharing } from "@/lib/share-rules";
@@ -145,7 +145,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     return fail(GENERIC);
   }
 
-  if (id === null) return fail(VACATIONS_FULL);
+  if (id === null) return fail(VACATIONS_FULL, { limit: { kind: "vacations", familyId: input.familyId } });
   const tripId = id;
   if (personIds.length > 0) scheduleVisitedSync(tripId);
 
@@ -180,7 +180,8 @@ export type UpdateTripInput = {
   familyId?: string;
 };
 
-export async function updateTrip(input: UpdateTripInput): Promise<void> {
+// Throws on a bad input; a family without room for the vacation is a refusal.
+export async function updateTrip(input: UpdateTripInput): Promise<ActionResult> {
   const viewer = await getViewer();
   const current = await requireManagedTrip(viewer, input.id);
   const db = getDb();
@@ -192,9 +193,6 @@ export async function updateTrip(input: UpdateTripInput): Promise<void> {
     }
     const home = await homeFamilyFor(viewer, input.familyId);
     if (!home.ok) throw new AccessError(home.error);
-    const plan = await planOfFamily(home.familyId);
-    if (!vacationFits(plan, await vacationsIn(home.familyId))) throw new AccessError(VACATIONS_FULL);
-    if (!photosFit(plan, await photosIn(current.id), 0)) throw new AccessError(PHOTOS_FULL);
     patch.familyId = home.familyId;
   }
   if (input.title !== undefined) {
@@ -222,12 +220,27 @@ export async function updateTrip(input: UpdateTripInput): Promise<void> {
     }
   }
   if (input.coverPhotoId !== undefined) patch.coverPhotoId = input.coverPhotoId;
-  if (Object.keys(patch).length === 0) return;
+  if (Object.keys(patch).length === 0) return { ok: true };
 
-  await db.update(trips).set(patch).where(eq(trips.id, input.id));
+  const to = patch.familyId;
+  if (to) {
+    const full = await db.transaction(async (tx) => {
+      // Locked, as for a new vacation (createTrip).
+      const [family] = await tx.select({ plan: families.plan }).from(families).where(eq(families.id, to)).for("update");
+      const plan = family?.plan ?? "free";
+      if (!vacationFits(plan, await vacationsIn(to, tx))) return "vacations";
+      if (!photosFit(plan, await photosIn(current.id, tx), 0)) return "photos";
+      await tx.update(trips).set(patch).where(eq(trips.id, input.id));
+      return null;
+    });
+    if (full) return fail(full === "vacations" ? VACATIONS_FULL : PHOTOS_FULL, { limit: { kind: full, familyId: to } });
+  } else {
+    await db.update(trips).set(patch).where(eq(trips.id, input.id));
+  }
   // The vacation's own place counts for auto-visited.
   if (patch.lat !== undefined || patch.lng !== undefined) scheduleVisitedSync(input.id);
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 // Replaces the tags. Tags belong to the creator and super admins: they may

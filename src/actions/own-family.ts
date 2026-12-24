@@ -10,7 +10,7 @@ import { session, user } from "@/db/auth-schema";
 import { families, familyPeople, members, people, pushSubscriptions } from "@/db/schema";
 import { getViewerOrNull } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
-import { fail, type ActionResult } from "@/lib/action-result";
+import { fail, type ActionResult, type Refusal } from "@/lib/action-result";
 import { cleanFamilyName, isUuid } from "@/lib/family-admin";
 import { dropSharesOnLeaving } from "@/lib/family-leave";
 import { FAMILY_FULL, familyChangeAllowed } from "@/lib/home-family";
@@ -18,26 +18,26 @@ import { sendInvite } from "@/lib/invite-server";
 import { isValidEmail, normalizeEmail } from "@/lib/members";
 import { announceJoined } from "@/lib/notifications/announce";
 import { decideRemove, decideRole, NOT_FAMILY_ADMIN, PERSON_GONE, type FamilyMemberFacts, type FamilyRole } from "@/lib/own-family";
+import { planOf } from "@/lib/plans";
 import { PERSON_NAME_MAX } from "@/lib/signup";
 
 const GENERIC = "Something went wrong. Try again.";
 const EMAIL_TAKEN = "That email address cannot be invited. It may already have an account.";
 
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
-type Refusal = { ok: false; error: string };
 
 // Runs write with the family row locked, once the viewer is known to be one of
 // its admins. The lock keeps two admins from removing each other at once.
 async function asAdmin<T extends object>(
   familyId: string,
-  write: (tx: Tx, viewer: Viewer, list: FamilyMemberFacts[]) => Promise<({ ok: true } & T) | Refusal>,
+  write: (tx: Tx, viewer: Viewer, list: FamilyMemberFacts[], plan: string) => Promise<({ ok: true } & T) | Refusal>,
 ): Promise<ActionResult<T>> {
   const viewer = await getViewerOrNull();
   if (!viewer?.personId || !isUuid(familyId)) return fail(NOT_FAMILY_ADMIN);
   try {
     const result = await getDb().transaction(async (tx) => {
       const [family] = await tx
-        .select({ id: families.id })
+        .select({ id: families.id, plan: families.plan })
         .from(families)
         .where(and(eq(families.id, familyId), eq(families.selfRun, true)))
         .for("update");
@@ -49,7 +49,7 @@ async function asAdmin<T extends object>(
         .where(eq(familyPeople.familyId, familyId));
       const list = rows.map((r) => ({ personId: r.personId, role: r.role, hasLogin: r.email !== null }));
       if (!list.some((m) => m.personId === viewer.personId && m.role === "admin")) return fail(NOT_FAMILY_ADMIN);
-      return write(tx, viewer, list);
+      return write(tx, viewer, list, family.plan);
     });
     if (result.ok) revalidatePath("/", "layout");
     return result;
@@ -79,9 +79,11 @@ export async function addToOwnFamily(input: {
   if (name.length > PERSON_NAME_MAX) return fail(`Keep the name to ${PERSON_NAME_MAX} characters or fewer`);
   const email = normalizeEmail(input.email);
   if (email && !isValidEmail(email)) return fail("Enter a valid email address");
-  const added = await asAdmin<{ memberId: string | null; inviter: string }>(input.familyId, async (tx, viewer, list) => {
+  const added = await asAdmin<{ memberId: string | null; inviter: string }>(input.familyId, async (tx, viewer, list, plan) => {
     const ids = Array.from(new Set(list.map((m) => m.personId)));
-    if (!familyChangeAllowed(ids, [...ids, "new-person"])) return fail(FAMILY_FULL);
+    if (!familyChangeAllowed(ids, [...ids, "new-person"], planOf(plan).maxPeople)) {
+      return fail(FAMILY_FULL, { limit: { kind: "people", familyId: input.familyId } });
+    }
     if (email) {
       const [taken] = await tx.select({ id: members.id }).from(members).where(eq(members.email, email));
       if (taken) return fail(EMAIL_TAKEN);

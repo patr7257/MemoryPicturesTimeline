@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import type { ActionResult } from "@/lib/action-result";
 import { loginRights } from "@/lib/members";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
@@ -57,6 +58,7 @@ export function OwnFamilyAdmin({
   const [editing, setEditing] = useState<{ id: string; email: string } | null>(null);
   const [removing, setRemoving] = useState<OwnFamilyPerson | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { refused, popup } = useUpgrade();
 
   // done runs after a success; a refusal stays on the page as text.
   function run(action: () => Promise<ActionResult>, done: () => void) {
@@ -74,7 +76,7 @@ export function OwnFamilyAdmin({
     start(async () => {
       const res = await addToOwnFamily({ familyId, name, email });
       if (!res.ok) {
-        setError(res.error);
+        if (!refused(res)) setError(res.error);
         return;
       }
       if (res.mailSent === false) toast.warning(`${name.trim()} is added, but the invitation could not be sent. Try Send again.`);
@@ -186,6 +188,7 @@ export function OwnFamilyAdmin({
           <Button type="submit" className="h-11 self-start px-5 text-sm" disabled={pending}>
             {email.trim() ? "Add and invite" : "Add"}
           </Button>
+          {popup}
         </form>
         <OpenInvitations
           list={people.flatMap((p) => (p.login?.status === "invited" ? [{ id: p.id, name: p.name, email: p.login.email }] : []))}

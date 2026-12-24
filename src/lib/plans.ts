@@ -2,7 +2,6 @@
 // Holds the prices: client components must not import this file.
 import { GB } from "./format-bytes";
 
-export { MAX_FAMILY_PEOPLE } from "./family-cap";
 export { formatBytes, GB } from "./format-bytes";
 
 export type PlanId = "free" | "plus" | "max" | "founder";
@@ -38,7 +37,7 @@ export const PLANS: Record<PlanId, Plan> = {
 export const PLANS_FOR_SALE: readonly Plan[] = [PLANS.free, PLANS.plus, PLANS.max];
 
 // Personal subscriptions: extra features for one person, in every family they
-// are in. Not stored or enforced yet; nobody is locked out of anything.
+// are in. Which feature needs which plan: features.ts.
 export type PersonPlanId = "basic" | "explorer" | "globetrotter";
 
 export type PersonPlan = {
@@ -54,6 +53,14 @@ export const PERSON_PLANS: readonly PersonPlan[] = [
   { id: "explorer", name: "Explorer", monthlyDkk: 19, yearlyDkk: 190, recommended: true },
   { id: "globetrotter", name: "Globetrotter", monthlyDkk: 39, yearlyDkk: 390, recommended: false },
 ];
+
+// The switch for the personal plans. Off: everybody may use everything and nothing
+// looks locked. Turn it on only when all of this is true: a personal plan can be
+// bought and cancelled, payments.ts returns what was bought, the sellers' and
+// withdrawal terms are public, and it is decided how the iPhone app may show the
+// extras. Founder families have everything either way. To look at it before that:
+// plan-preview.ts.
+export const PERSON_PLANS_ENFORCED: boolean = false;
 
 // Patrick approved the tiers and prices on 2026-12-23, so /subscriptions is public.
 export const PLANS_VERIFIED = true;

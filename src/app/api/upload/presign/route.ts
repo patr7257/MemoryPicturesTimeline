@@ -1,4 +1,5 @@
 import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
+import type { FamilyLimit } from "@/lib/action-result";
 import { ACCEPTED_MIMES, MAX_UPLOAD_BYTES, originalKey } from "@/lib/keys";
 import { presignPut, r2Configured } from "@/lib/r2";
 import { photosFit, PHOTOS_FULL, STORAGE_FULL, UNSORTED_FULL, unsortedFits, uploadAllowed } from "@/lib/quota";
@@ -7,10 +8,13 @@ import { parseUploadTarget } from "@/lib/upload-target";
 import { photosIn, plansOf, quotaFactsForFamily } from "@/lib/usage-queries";
 
 // Every refusal is logged: a rejected upload must leave a trace on the server.
-function reject(status: number, error: string, context: Record<string, unknown>): Response {
+function reject(status: number, error: string, context: Record<string, unknown>, limit?: FamilyLimit): Response {
   console.warn("[upload] presign rejected", JSON.stringify({ status, error, ...context }));
-  return Response.json({ error }, { status });
+  return Response.json({ error, limit }, { status });
 }
+
+// Opens the upgrade popup on the page.
+const full = (kind: FamilyLimit["kind"], familyId: string | null): FamilyLimit | undefined => (familyId ? { kind, familyId } : undefined);
 
 export async function POST(req: Request): Promise<Response> {
   const viewer = await getViewerOrNull();
@@ -61,10 +65,10 @@ export async function POST(req: Request): Promise<Response> {
     if (!trip) return reject(404, "Trip not found", { ...context, trip: target.tripId });
     const facts = await quotaFactsForFamily(trip.familyId);
     if (!uploadAllowed(facts, body.size)) {
-      return reject(413, STORAGE_FULL, { ...context, trip: trip.id });
+      return reject(413, STORAGE_FULL, { ...context, trip: trip.id }, full("storage", trip.familyId));
     }
     if (facts && !photosFit(facts.planId, await photosIn(trip.id))) {
-      return reject(413, PHOTOS_FULL, { ...context, trip: trip.id });
+      return reject(413, PHOTOS_FULL, { ...context, trip: trip.id }, full("photos", trip.familyId));
     }
   } else if (!unsortedFits(await plansOf(viewer.familyIds), await countOwnUnsorted(viewer.userId))) {
     return reject(413, UNSORTED_FULL, context);

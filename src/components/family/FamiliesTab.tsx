@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { FAMILY_NAME_MAX, peopleWithoutFamily } from "@/lib/family-admin";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
@@ -52,6 +53,7 @@ function FamilyCard({
   const [name, setName] = useState(family.name);
   const [picked, setPicked] = useState<string[]>(family.memberIds);
   const dirty = !sameSet(picked, family.memberIds);
+  const { refused, popup } = useUpgrade();
 
   function saveName(e: React.FormEvent) {
     e.preventDefault();
@@ -71,7 +73,7 @@ function FamilyCard({
     startTransition(async () => {
       const res = await setFamilyPeople(family.id, picked);
       if (res.ok) toast.success("Saved");
-      else toast.error(res.error);
+      else if (!refused(res)) toast.error(res.error);
     });
   }
 
@@ -150,6 +152,7 @@ function FamilyCard({
           </Button>
         </div>
       )}
+      {popup}
     </li>
   );
 }

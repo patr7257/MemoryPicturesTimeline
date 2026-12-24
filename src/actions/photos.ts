@@ -137,7 +137,7 @@ export async function movePhotos(
     if (!plan.ok) return fail(plan.error);
     if (plan.photoIds.length === 0 || !target) return { ok: true, moved: 0 };
     if (!photosFit(await planOfFamily(target.familyId), await photosIn(target.id), plan.photoIds.length)) {
-      return fail(PHOTOS_FULL);
+      return fail(PHOTOS_FULL, target.familyId ? { limit: { kind: "photos", familyId: target.familyId } } : undefined);
     }
 
     await getDb().transaction(async (tx) => {

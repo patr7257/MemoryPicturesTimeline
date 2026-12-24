@@ -122,7 +122,7 @@ export function Landing({
 
         <section aria-labelledby="price" className={cn("mx-auto w-full max-w-6xl py-24 text-center", SIDE_SAFE)}>
           <h2 id="price" className="font-hand text-5xl leading-none text-balance sm:text-7xl">
-            {PLANS.free.maxVacations} vacations, {PLANS.free.maxPhotosPerVacation} photos in each, 0 kr
+            {PLANS.free.maxPeople} people, {PLANS.free.maxVacations} vacations, {PLANS.free.maxPhotosPerVacation} photos in each, 0 kr
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-xl text-pretty">
             Start with the vacations you talk about most. If the family wants more room, one subscription covers everyone.

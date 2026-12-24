@@ -20,6 +20,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { UpgradeButton, useUpgrade } from "@/components/upgrade/useUpgrade";
+import { useLocked } from "@/components/upgrade/UpgradeProvider";
 import type { CountriesTier } from "@/lib/access-policy";
 import {
   countryStats,
@@ -95,7 +97,9 @@ export function CountriesView({
   selectionKey: string;
   filter: React.ReactNode;
 }) {
-  const view = useMapProjection();
+  const saved = useMapProjection();
+  // A globe chosen before the plan ended is remembered, not shown.
+  const view = useLocked("countries_globe") ? { ...saved, projection: "mercator" as const } : saved;
   const mapRef = useRef<MapCapture | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [switchable, setSwitchable] = useState(true);
@@ -109,6 +113,9 @@ export function CountriesView({
         {switchable && <ProjectionSwitch value={view.projection} onChange={view.onProjectionChange} />}
         {share && <ShareMapButton mapRef={mapRef} ready={mapReady} {...share} />}
       </div>
+      <UpgradeButton feature="countries_together" className="justify-between sm:self-start">
+        Several people on one map
+      </UpgradeButton>
       {data.mode === "single" ? (
         <SingleCountries key={selectionKey} {...data} map={map} />
       ) : data.mode === "multi" ? (
@@ -220,6 +227,7 @@ function SingleCountries({
   map,
 }: Extract<CountriesViewProps, { mode: "single" }> & { map: MapProps }) {
   const editable = tier !== "view";
+  const { refused, popup } = useUpgrade();
   // Always what the server last sent, with any pending changes on top.
   const [shown, addOptimistic] = useOptimistic(marks, applyMarkChange);
   const [pending, startTransition] = useTransition();
@@ -242,7 +250,8 @@ function SingleCountries({
         try {
           const result = await action();
           if (!result.ok) {
-            resolve(result.error);
+            // With the popup open there is no text to show beside it.
+            resolve(refused(result) ? "" : result.error);
             return;
           }
           // After an await, a state update joins the transition only when
@@ -377,6 +386,7 @@ function SingleCountries({
         </CountryCard>
       )}
       {!openCountry && confirmDialog}
+      {popup}
     </div>
   );
 }

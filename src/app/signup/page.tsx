@@ -26,7 +26,7 @@ export default async function SignupPage() {
         <div>
           <h1 className="font-hand text-6xl leading-none text-balance sm:text-7xl">Start your family&apos;s timeline</h1>
           <p className="mt-4 max-w-md text-lg text-pretty">
-            Free for {PLANS.free.maxVacations} vacations with {PLANS.free.maxPhotosPerVacation} photos in each. You invite the rest of the family when you are in.
+            Free for {PLANS.free.maxPeople} people and {PLANS.free.maxVacations} vacations, with {PLANS.free.maxPhotosPerVacation} photos in each. You invite your family when you are in.
           </p>
         </div>
         <div className="bg-card p-6 shadow-[0_6px_24px_var(--paper-shadow)] sm:p-10">

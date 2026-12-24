@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import type { HomeFamilyLabel } from "@/lib/home-family";
 import { needsSomeone, outsideFamilies, type TripSharing } from "@/lib/share-rules";
 import { ShareWithPeople } from "./ShareWithPeople";
@@ -51,6 +52,7 @@ export function EditTripForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const { refused, popup } = useUpgrade();
   const [title, setTitle] = useState(trip.title);
   const [startDate, setStartDate] = useState(trip.startDate);
   const [endDate, setEndDate] = useState(trip.endDate ?? "");
@@ -68,7 +70,7 @@ export function EditTripForm({
   function save() {
     startTransition(async () => {
       try {
-        await updateTrip({
+        const saved = await updateTrip({
           id: trip.id,
           title,
           startDate,
@@ -77,6 +79,10 @@ export function EditTripForm({
           description: description || null,
           ...(homeId !== "" && homeId !== originalHomeId ? { familyId: homeId } : {}),
         });
+        if (!saved.ok) {
+          if (!refused(saved)) toast.error(saved.error, { duration: Infinity, closeButton: true });
+          return;
+        }
         const res = await setTripPeople(trip.id, selected);
         if (!res.ok) {
           // The details are saved; the people are not. Stay on the form.
@@ -218,6 +224,7 @@ export function EditTripForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {popup}
     </div>
   );
 }

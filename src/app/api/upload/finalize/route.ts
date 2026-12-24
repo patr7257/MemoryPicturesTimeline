@@ -5,6 +5,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import { photos, trips } from "@/db/schema";
 import { findVisibleTrip, getViewerOrNull } from "@/lib/access";
+import type { FamilyLimit } from "@/lib/action-result";
 import { processOriginal } from "@/lib/images";
 import { keyBelongsToPhoto, storedBytes, thumbKey } from "@/lib/keys";
 import { validateLatLng } from "@/lib/photo-location";
@@ -20,10 +21,13 @@ import { parseUploadTarget, storedMeta } from "@/lib/upload-target";
 export const maxDuration = 60;
 
 // Every refusal is logged: a rejected upload must leave a trace on the server.
-function reject(status: number, error: string, context: Record<string, unknown>): Response {
+function reject(status: number, error: string, context: Record<string, unknown>, limit?: FamilyLimit): Response {
   console.warn("[upload] finalize rejected", JSON.stringify({ status, error, ...context }));
-  return Response.json({ error }, { status });
+  return Response.json({ error, limit }, { status });
 }
+
+// Opens the upgrade popup on the page.
+const full = (kind: FamilyLimit["kind"], familyId: string | null): FamilyLimit | undefined => (familyId ? { kind, familyId } : undefined);
 
 export async function POST(req: Request): Promise<Response> {
   const viewer = await getViewerOrNull();
@@ -98,7 +102,7 @@ export async function POST(req: Request): Promise<Response> {
     // The refused original is left in storage on purpose: a request still
     // processing this photo may be about to store its row, and a deleted
     // original cannot be brought back. pnpm storage:audit lists leftovers.
-    return reject(413, STORAGE_FULL, context);
+    return reject(413, STORAGE_FULL, context, full("storage", trip.familyId));
   }
 
   let processed: Awaited<ReturnType<typeof processOriginal>>;
@@ -154,7 +158,7 @@ export async function POST(req: Request): Promise<Response> {
     .onConflictDoNothing({ target: photos.r2KeyOriginal })
     .returning();
   });
-  if (saved === "full") return reject(413, PHOTOS_FULL, context);
+  if (saved === "full") return reject(413, PHOTOS_FULL, context, full("photos", trip?.familyId ?? null));
   const [row] = saved;
 
   // Unsorted: nothing to pin, fill or mark until it is moved into a vacation.

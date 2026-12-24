@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { CountriesView, type CountriesViewProps } from "@/components/countries/CountriesView";
+import { LockedCountries } from "@/components/countries/LockedCountries";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { getViewer } from "@/lib/access";
 import { canSeeCountries } from "@/lib/access-policy";
-import { getPersonCountries, getPersonTarget, getVisitedByPerson } from "@/lib/country-queries";
+import { countOwnCountries, getPersonCountries, getPersonTarget, getVisitedByPerson } from "@/lib/country-queries";
+import { mayUse } from "@/lib/feature-access";
 import { getFamilyScope } from "@/lib/active-family-queries";
 import { resolvePersonColors } from "@/lib/person-colors";
-import { MAX_PEOPLE_FILTER, parseFilterParams, resolveFilter, type FilterParams } from "@/lib/person-filter";
+import { MAX_PEOPLE_FILTER, onlyOne, parseFilterParams, resolveFilter, type FilterParams } from "@/lib/person-filter";
 
 const PICK_SOMEONE = "Pick people to see their map.";
 
@@ -16,6 +18,14 @@ export const metadata: Metadata = { title: "Countries" };
 
 export default async function CountriesPage({ searchParams }: { searchParams: Promise<FilterParams> }) {
   const viewer = await getViewer();
+  if (!(await mayUse(viewer, "countries"))) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 pt-6 pb-8 sm:px-6 md:pb-24">
+        <h1 className="font-hand text-4xl leading-none sm:text-5xl">Countries</h1>
+        <LockedCountries kept={await countOwnCountries(viewer)} />
+      </main>
+    );
+  }
   const params = await searchParams;
   const { people } = await getFamilyScope(viewer);
 
@@ -27,9 +37,10 @@ export default async function CountriesPage({ searchParams }: { searchParams: Pr
   const parsed = parseFilterParams(params);
   const ownId = viewer.personId;
   const ownVisible = ownId !== null && people.some((p) => p.id === ownId);
-  const selection = parsed.bare
+  const asked = parsed.bare
     ? { personIds: ownVisible ? [ownId] : people.slice(0, MAX_PEOPLE_FILTER).map((p) => p.id), match: "any" as const }
     : parsed.selection;
+  const selection = (await mayUse(viewer, "countries_together")) ? asked : onlyOne(asked, ownId);
   const resolved = resolveFilter({ selection, people });
   const effective = resolved.effective ?? [];
 

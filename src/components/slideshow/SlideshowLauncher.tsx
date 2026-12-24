@@ -11,6 +11,9 @@ import { SlideshowPlayer } from "@/components/slideshow/SlideshowPlayer";
 import { Button } from "@/components/ui/button";
 import type { CastShow } from "@/lib/cast/protocol";
 import { Slider } from "@/components/ui/slider";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
+import type { FeatureId } from "@/lib/features";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DEFAULT_SETTINGS,
@@ -58,7 +61,10 @@ export function SlideshowLauncher({
   const demo = useDemo();
   const toHref = useAppHref();
   const onTv = cast?.snapshot.sender.connected ? cast : null;
-  const [settings, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
+  const { isLocked } = useUpgrade();
+  const [chosen, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
+  // The projector stays the saved choice, for when the plan holds it.
+  const settings: SlideshowSettings = isLocked("projector") ? { ...chosen, style: "simple" } : chosen;
   const [queue, setQueue] = useState<SlideshowPhoto[] | null>(null);
   const [screenQueue, setScreenQueue] = useState<VacationScreen[] | null>(null);
   const isVacation = !!vacations && settings.kind === "vacation";
@@ -92,7 +98,7 @@ export function SlideshowLauncher({
   }, []);
 
   function update(patch: Partial<SlideshowSettings>) {
-    const next = { ...settings, ...patch };
+    const next = { ...chosen, ...patch };
     setSettings(next);
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
@@ -206,7 +212,7 @@ export function SlideshowLauncher({
             value={settings.style}
             onChange={(style: SlideshowStyle) => update({ style })}
             options={[
-              { value: "projector", label: "Projector", hint: "A dark room, a slide projector" },
+              { value: "projector", label: "Projector", hint: "A dark room, a slide projector", feature: "projector" },
               { value: "simple", label: "Simple", hint: "Plain fade between photos" },
             ]}
           />
@@ -312,7 +318,7 @@ export function SlideshowLauncher({
   );
 }
 
-type Option<V extends string> = { value: V; label: string; hint: string };
+type Option<V extends string> = { value: V; label: string; hint: string; feature?: FeatureId };
 
 // Two big radio cards. Native radios keep arrow-key and screen reader
 // behaviour for free. With `explain`, each hint is the card's accessible
@@ -333,6 +339,7 @@ function Choice<V extends string>({
   options: Option<V>[];
   explain?: boolean;
 }) {
+  const { ask, popup } = useUpgrade();
   return (
     <fieldset>
       <legend className="text-sm font-medium">{legend}</legend>
@@ -353,15 +360,19 @@ function Choice<V extends string>({
                 name={name}
                 value={o.value}
                 checked={value === o.value}
-                onChange={() => onChange(o.value)}
+                onChange={() => (o.feature && ask(o.feature)) || onChange(o.value)}
                 className="sr-only"
               />
-              <span className="text-sm font-medium">{o.label}</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                {o.label}
+                {o.feature && <PlanLock feature={o.feature} />}
+              </span>
               <span className="text-xs text-muted-foreground">{o.hint}</span>
             </label>
           ),
         )}
       </div>
+      {popup}
     </fieldset>
   );
 }

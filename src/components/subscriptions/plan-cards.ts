@@ -1,7 +1,8 @@
 // The cards of both subscriptions, built once for /subscriptions and for
 // Settings. Imports the prices, so server components only.
-import { PERSON_PLANS, PLANS_FOR_SALE, type PersonPlanId, type PlanId } from "@/lib/plans";
-import { FAMILY_PLAN_LINES, PAGE_TEXT, PERSON_PLAN_COPY, priceView, roomLabel, roomNote, type Billing } from "@/lib/pricing-copy";
+import { checkoutFor } from "@/lib/payments";
+import { PERSON_PLANS, PLANS_FOR_SALE, type PlanId } from "@/lib/plans";
+import { FAMILY_PLAN_LINES, PAGE_TEXT, PERSON_PLAN_COPY, planCounts, priceView } from "@/lib/pricing-copy";
 
 import type { SceneId } from "./PlanArt";
 import type { FamilyCard, PersonCard } from "./PlanShelves";
@@ -16,12 +17,6 @@ const prices = (p: { monthlyDkk: number | null; yearlyDkk: number | null }) => (
   monthly: priceView(p, "monthly"),
   yearly: priceView(p, "yearly"),
 });
-
-// Where a plan is bought, per billing period. Payment does not exist yet: every
-// paid button says so until this answers with addresses.
-function checkoutFor(_plan: PlanId | PersonPlanId): Record<Billing, string> | null {
-  return null;
-}
 
 export const PAID_TEXT = { paidAction: PAGE_TEXT.notOpenYet, checkoutAction: PAGE_TEXT.choosePlan };
 
@@ -44,8 +39,7 @@ export function familyCards(): FamilyCard[] {
             price: prices(p),
             free: p.monthlyDkk === 0,
             checkout: checkoutFor(p.id),
-            room: roomLabel(p),
-            roomNote: roomNote(p),
+            counts: planCounts(p),
             ...LOOK[p.id],
           },
         ],

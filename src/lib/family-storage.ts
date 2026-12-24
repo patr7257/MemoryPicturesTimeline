@@ -14,6 +14,9 @@ export type StorageInfo = {
 // What a plan that counts vacations allows, and how many there are.
 export type VacationCount = { used: number; max: number; photosPerVacation: number | null };
 
+// How much of its plan a family has used, on every plan. The storage is StorageInfo.
+export type FamilyLimits = Record<"people" | "vacations", { used: number; max: number }>;
+
 export type FamilyStorageFacts = {
   id: string;
   plan: string | null;

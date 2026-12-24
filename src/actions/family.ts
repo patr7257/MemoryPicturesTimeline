@@ -30,6 +30,7 @@ import {
 import { announceJoined } from "@/lib/notifications/announce";
 import { colorTaken } from "@/lib/color-queries";
 import { colorsForMissing, isPaletteKey, newColorKey } from "@/lib/person-colors";
+import { planOf } from "@/lib/plans";
 import { deleteObjects, r2Configured } from "@/lib/r2";
 import { tagsByTrip, tripsOnlyTagging } from "@/lib/share-rules";
 
@@ -51,17 +52,20 @@ type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 // Locks the family rows (ordered by id, so two admins cannot deadlock) until the
 // transaction ends: a second admin's cap check then waits and sees our members.
-// Returns the ids that exist.
-async function lockFamilies(tx: Tx, ids: string[]): Promise<string[]> {
-  if (ids.length === 0) return [];
+// Returns how many people each family that exists may have.
+async function lockFamilies(tx: Tx, ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
   const rows = await tx
-    .select({ id: families.id })
+    .select({ id: families.id, plan: families.plan })
     .from(families)
     .where(inArray(families.id, ids))
     .orderBy(asc(families.id))
     .for("update");
-  return rows.map((r) => r.id);
+  return new Map(rows.map((r) => [r.id, planOf(r.plan).maxPeople]));
 }
+
+// The refusal that opens the upgrade popup for the family that is full.
+const familyFull = (familyId: string) => fail(FAMILY_FULL, { limit: { kind: "people", familyId } });
 
 // The current member ids of each family, read inside the transaction.
 async function membersOf(tx: Tx, familyIds: string[]): Promise<Map<string, string[]>> {
@@ -156,14 +160,15 @@ export async function setFamilyPeople(
   if (!isUuid(familyId) || !ids) return fail("That family or person no longer exists");
   try {
     const ok = await getDb().transaction(async (tx) => {
-      if ((await lockFamilies(tx, [familyId])).length === 0) return false;
+      const max = (await lockFamilies(tx, [familyId])).get(familyId);
+      if (max === undefined) return false;
       if (ids.length > 0) {
         const found = await tx.select({ id: people.id }).from(people).where(inArray(people.id, ids));
         if (found.length !== ids.length) return false;
       }
       const now = await membersOf(tx, [familyId]);
-      const over = familiesOverCap([{ familyId, currentIds: now.get(familyId) ?? [], nextIds: ids }]);
-      if (over.length > 0) return "full" as const;
+      const over = familiesOverCap([{ familyId, currentIds: now.get(familyId) ?? [], nextIds: ids, max }]);
+      if (over.length > 0) return { full: over[0] };
       if (ids.length > 0) {
         await tx
           .insert(familyPeople)
@@ -179,7 +184,7 @@ export async function setFamilyPeople(
       await dropSharesOnLeaving(tx, left);
       return true;
     });
-    if (ok === "full") return fail(FAMILY_FULL);
+    if (typeof ok === "object") return familyFull(ok.full);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };
@@ -201,17 +206,17 @@ export async function addPerson(input: {
   if (!familyIds) return fail("That family no longer exists");
   try {
     const db = getDb();
-    const id = await db.transaction(async (tx) => {
+    const added = await db.transaction(async (tx) => {
       if (familyIds.length > 0) {
-        await lockFamilies(tx, familyIds);
+        const max = await lockFamilies(tx, familyIds);
         const now = await membersOf(tx, familyIds);
         const over = familiesOverCap(
           familyIds.map((familyId) => {
             const currentIds = now.get(familyId) ?? [];
-            return { familyId, currentIds, nextIds: [...currentIds, "new-person"] };
+            return { familyId, currentIds, nextIds: [...currentIds, "new-person"], max: max.get(familyId) ?? 0 };
           }),
         );
-        if (over.length > 0) return null;
+        if (over.length > 0) return { full: over[0] };
       }
       const everyones = await tx.select({ color: people.color }).from(people);
       const familys = await tx
@@ -235,11 +240,11 @@ export async function addPerson(input: {
           .values(familyIds.map((familyId) => ({ familyId, personId: row.id })));
         for (const familyId of familyIds) announceJoined(familyId, [row.id]);
       }
-      return row.id;
+      return { id: row.id };
     });
-    if (id === null) return fail(FAMILY_FULL);
+    if ("full" in added) return familyFull(added.full);
     refresh();
-    return { ok: true, id };
+    return { ok: true, id: added.id };
   } catch (err) {
     if (pgCode(err) === "23503") return fail("That family no longer exists");
     return fail(GENERIC);
@@ -388,15 +393,15 @@ export async function setPersonFamilies(
       if (!person) return false;
       if (ids.length > 0) {
         const found = await lockFamilies(tx, ids);
-        if (found.length !== ids.length) return false;
+        if (found.size !== ids.length) return false;
         const now = await membersOf(tx, ids);
         const over = familiesOverCap(
           ids.map((familyId) => {
             const currentIds = now.get(familyId) ?? [];
-            return { familyId, currentIds, nextIds: [...currentIds, personId] };
+            return { familyId, currentIds, nextIds: [...currentIds, personId], max: found.get(familyId) ?? 0 };
           }),
         );
-        if (over.length > 0) return "full" as const;
+        if (over.length > 0) return { full: over[0] };
         await tx
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))
@@ -411,7 +416,7 @@ export async function setPersonFamilies(
       await dropSharesOnLeaving(tx, left);
       return true;
     });
-    if (ok === "full") return fail(FAMILY_FULL);
+    if (typeof ok === "object") return familyFull(ok.full);
     if (!ok) return fail("That family or person no longer exists");
     refresh();
     return { ok: true };

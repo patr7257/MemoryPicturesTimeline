@@ -1,7 +1,7 @@
 // Words and rules for /subscriptions. Pure, so it is unit tested. Every number
 // comes from plans.ts; nothing is typed into a sentence here.
 import { isSuperAdmin, type Viewer } from "./access-policy";
-import { MAX_FAMILY_PEOPLE, formatBytes, type PersonPlanId, type Plan, type PlanId } from "./plans";
+import { formatBytes, type PersonPlanId, type Plan, type PlanId } from "./plans";
 
 // Verified numbers are public. Until then only a signed-in super admin sees the page.
 export function pricingVisible(verified: boolean, viewer: Viewer | null): boolean {
@@ -28,19 +28,16 @@ export function priceView(plan: { monthlyDkk: number | null; yearlyDkk: number |
   return { amount: `${plan.monthlyDkk} kr`, per: "a month", note: null };
 }
 
-// The headline of a family card: counts on the free plan, storage on the others.
-export function roomLabel(plan: Plan): string {
-  if (plan.maxVacations !== null) return `${plan.maxVacations} vacations`;
-  return plan.storageBytes === null ? "No limit" : formatBytes(plan.storageBytes);
-}
-
-export function roomNote(plan: Plan): string {
-  if (plan.maxPhotosPerVacation !== null) return `with ${plan.maxPhotosPerVacation} photos in each`;
-  return "of photos, in as many vacations as you like";
-}
-
-export function familySizeLine(): string {
-  return `Up to ${MAX_FAMILY_PEOPLE} people in a family`;
+// What a family plan holds, on every family card: three short lines, always in
+// this order, so the cards line up.
+export function planCounts(plan: Plan): [string, string, string] {
+  return [
+    `${plan.maxPeople} family members`,
+    `${plan.maxVacations} vacations`,
+    plan.maxPhotosPerVacation !== null
+      ? `${plan.maxPhotosPerVacation} photos per vacation`
+      : `${plan.storageBytes === null ? "Any amount" : formatBytes(plan.storageBytes)} of photos`,
+  ];
 }
 
 export const FAMILY_PLAN_LINES: Record<Exclude<PlanId, "founder">, string> = {
@@ -82,15 +79,15 @@ export const PERSON_PLAN_COPY: Record<PersonPlanId, PersonPlanCopy> = {
 export const PRICING_FAQ: { q: string; a: string }[] = [
   {
     q: "Do I need both?",
-    a: "No. A family subscription gives everyone in the family more room for photos. A personal one gives you extra features. Take either, both or neither.",
+    a: "No. A family subscription gives the whole family room for more people, vacations and photos. A personal one gives you extra features. Take either, both or neither.",
   },
   {
     q: "Who pays for the family?",
-    a: "One person pays once for the whole family. It costs the same however many of you there are.",
+    a: "One person pays once for the whole family. The price is for the family, not for each person in it.",
   },
   {
-    q: "What happens when the family's room is full?",
-    a: "New photos cannot be added until there is room again. All the photos already there stay and remain visible.",
+    q: "What happens when the family has used all its plan holds?",
+    a: "Nobody can add more people, vacations or photos, whichever is full, until there is room again. Everything already there stays, and everyone in the family can still see it.",
   },
   {
     q: "What happens if I stop paying?",
@@ -105,7 +102,7 @@ export const PRICING_FAQ: { q: string; a: string }[] = [
 // Every other visible string on the page. The page holds no English literal of its own.
 export const PAGE_TEXT = {
   title: "Subscriptions",
-  intro: "Vacation Timeline is free to use. Pay only if the family needs more room for photos, or if you want a few extras of your own.",
+  intro: "Vacation Timeline is free to use. Pay only if the family needs more room, or if you want a few extras of your own.",
   billingLegend: "How often you pay",
   monthly: "Monthly",
   yearly: "Yearly",

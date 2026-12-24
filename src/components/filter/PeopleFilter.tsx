@@ -21,6 +21,7 @@ import {
   type Match,
   type ResolvedFilter,
 } from "@/lib/person-filter";
+import { useLocked } from "@/components/upgrade/UpgradeProvider";
 import { cn } from "@/lib/utils";
 
 import { PickSheet } from "./PickSheet";
@@ -56,6 +57,8 @@ export function PeopleFilter({
   const toHref = useAppHref();
   const { people, selection } = resolved;
   const [draftMatch, setDraftMatch] = useState(selection.match);
+  // Comparing people needs a plan. Without it a tap changes whose map it is.
+  const single = useLocked("countries_together") !== null && !matching;
   if (people.length === 0) return null;
 
   const hrefFor = (next: FilterSelection) => ({ pathname: toHref(pathname), query: { ...keep, ...filterQuery(next, { emptyAs }) } });
@@ -80,7 +83,7 @@ export function PeopleFilter({
           label={`${selectionLabel(names, emptyAs === "none" ? "Pick people" : "Everyone")}${several && selection.match === "all" ? ", together" : ""}`}
           options={people.map((p) => ({ id: p.id, label: p.name }))}
           value={selection.personIds}
-          multiple
+          multiple={!single}
           max={MAX_PEOPLE_FILTER}
           onPick={apply}
           extra={(ids) =>
@@ -104,7 +107,7 @@ export function PeopleFilter({
             return (
               <li key={p.id}>
                 <Link
-                  href={hrefFor({ ...selection, personIds: togglePerson(selection.personIds, p.id) })}
+                  href={hrefFor({ ...selection, personIds: single && !on ? [p.id] : togglePerson(selection.personIds, p.id) })}
                   prefetch={false}
                   scroll={false}
                   aria-current={on ? "true" : undefined}

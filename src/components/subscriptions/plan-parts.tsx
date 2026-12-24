@@ -32,6 +32,17 @@ export function BillingSwitch({
   );
 }
 
+// What a family plan holds: three lines in the same order on every card.
+export function PlanCounts({ counts, className }: { counts: readonly string[]; className?: string }) {
+  return (
+    <ul className={cn("list-none space-y-0.5 p-0 font-bold tabular-nums", className)}>
+      {counts.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
 const PLAN_ROW = "mt-3 flex h-12 w-full items-center justify-center px-4 font-bold";
 // Neither to be bought nor the plan they have.
 const QUIET = "border-2 border-foreground/40";

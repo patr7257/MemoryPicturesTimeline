@@ -4,7 +4,7 @@ import "server-only";
 import { count, eq, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { families, photos, trips } from "@/db/schema";
+import { families, familyPeople, photos, trips } from "@/db/schema";
 import type { CapacityFacts } from "@/lib/capacity";
 import type { QuotaFacts } from "@/lib/quota";
 
@@ -41,7 +41,12 @@ export async function familyUsage(familyIds: readonly string[]): Promise<Map<str
 
 type Reader = Pick<ReturnType<typeof getDb>, "select">;
 
-// The counts the free plan is limited by. Pass the transaction that holds the lock.
+// The counts a plan limits. Pass the transaction that holds the lock.
+export async function peopleIn(familyId: string, db: Reader = getDb()): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(familyPeople).where(eq(familyPeople.familyId, familyId));
+  return Number(row?.n ?? 0);
+}
+
 export async function vacationsIn(familyId: string, db: Reader = getDb()): Promise<number> {
   const [row] = await db.select({ n: count() }).from(trips).where(eq(trips.familyId, familyId));
   return Number(row?.n ?? 0);

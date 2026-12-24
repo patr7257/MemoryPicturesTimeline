@@ -11,7 +11,7 @@ import type { Billing, PriceView, StampId } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
 
 import { Scene, Stamp, type SceneId } from "./PlanArt";
-import { BillingSwitch, PaidButton } from "./plan-parts";
+import { BillingSwitch, PaidButton, PlanCounts } from "./plan-parts";
 
 type Card = {
   id: string;
@@ -23,7 +23,7 @@ type Card = {
   // Where it is bought; null while nothing is for sale.
   checkout: Record<Billing, string> | null;
 };
-export type FamilyCard = Card & { scene: SceneId; layers: number; room: string; roomNote: string };
+export type FamilyCard = Card & { scene: SceneId; layers: number; counts: [string, string, string] };
 export type PersonCard = Card & { stamps: StampId[]; includes: string | null; features: string[] };
 
 export type ShelfText = {
@@ -80,8 +80,7 @@ export function PlanShelves({
                 </div>
                 <div className="flex flex-1 flex-col px-3 pt-4">
                   <h3 id={`plan-${plan.id}`} className="font-hand text-4xl leading-none">{plan.name}</h3>
-                  <p className="mt-4 text-2xl font-bold tabular-nums">{plan.room}</p>
-                  <p>{plan.roomNote}</p>
+                  <PlanCounts counts={plan.counts} className="mt-4 text-xl" />
                   <p className="mt-3 text-muted-foreground text-pretty">{plan.line}</p>
                   <Price view={plan.price[billing]} />
                   <Action plan={plan} billing={billing} text={text} freeHref={freeHref} />
