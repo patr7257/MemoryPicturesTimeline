@@ -8,6 +8,8 @@ vi.mock("./passport.module.css", () => ({ default: {} }));
 import { rankProgress, RANKS } from "../../lib/passport/ranks";
 import { fixtureView } from "./fixture";
 import { rankStops } from "./rank-line";
+import { RankBar } from "./RankBar";
+import { RankEmblem } from "./RankEmblem";
 import { RanksTab } from "./RanksTab";
 
 const at = (xp: number) => rankStops(RANKS, rankProgress(xp));
@@ -25,6 +27,26 @@ describe("rankStops", () => {
     expect(at(0)[0].state).toBe("here");
     expect(at(99_999).map((s) => s.fill)).toEqual(Array(10).fill(1));
     expect(at(99_999)[9].state).toBe("here");
+  });
+});
+
+describe("the number of a rank", () => {
+  const emblem = (level: number, reached: boolean) =>
+    renderToStaticMarkup(createElement(RankEmblem, { level, reached })).match(/<text[^>]*>([^<]*)<\/text>/)?.[1];
+  const bar = (xp: number, celebrate = false) =>
+    renderToStaticMarkup(createElement(RankBar, { progress: rankProgress(xp), celebrate, onOpen: () => {} })).replace(/<[^>]*>/g, "|");
+
+  it("stands on every emblem, reached or not", () => {
+    const levels = RANKS.map((r) => String(r.level));
+    expect(RANKS.map((r) => emblem(r.level, true))).toEqual(levels);
+    expect(RANKS.map((r) => emblem(r.level, false))).toEqual(levels);
+  });
+
+  it("is read out in the list and written in the bar", () => {
+    for (const r of RANKS) expect(html()).toContain(`Rank ${r.level}: </span><span>${r.name}<`);
+    expect(bar(6337)).toMatch(/Rank 6 of 10\|, 1,663 XP to Pathfinder/);
+    expect(bar(6337, true)).toContain("New rank, 6 of 10! 1,663 XP to Pathfinder");
+    expect(bar(99_999)).toMatch(/Rank 10 of 10\|, the highest there is/);
   });
 });
 

@@ -38,7 +38,8 @@ const EDGES = DRAWINGS.map((_, i) => {
   return `${d}Z`;
 });
 
-// Decoration only: the name of the rank always stands beside it.
+// Decoration for a screen reader: the name and number of the rank always stand
+// beside it as text.
 export function RankEmblem({
   level,
   reached = true,
@@ -80,13 +81,35 @@ export function RankEmblem({
         )}
         <path
           d={DRAWINGS[i]}
-          transform="translate(26 26)"
+          // A little up, so the number below never covers it.
+          transform="translate(28.4 20) scale(0.9)"
           fill="none"
           stroke={reached ? "oklch(0.965 0.03 88)" : "var(--muted-foreground)"}
-          strokeWidth="2.5"
+          strokeWidth="2.75"
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        {/* One plate for every rank, wide enough for "10". */}
+        <rect
+          x="28"
+          y="69"
+          width="44"
+          height="32"
+          rx="16"
+          fill={reached ? "oklch(0.975 0.025 88)" : "var(--card)"}
+          stroke={!reached ? "oklch(0.72 0.04 75)" : gold ? "oklch(0.5 0.1 70)" : "oklch(0.46 0.108 42)"}
+          strokeWidth="3"
+        />
+        <text
+          x="50"
+          y="94.4"
+          textAnchor="middle"
+          fontSize="27"
+          fontWeight="800"
+          fill={!reached ? "var(--muted-foreground)" : gold ? "oklch(0.4 0.09 65)" : "oklch(0.4 0.1 40)"}
+        >
+          {i + 1}
+        </text>
       </svg>
     </span>
   );
