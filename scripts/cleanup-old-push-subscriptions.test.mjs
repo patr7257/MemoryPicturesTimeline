@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { DELETE_SQL, LIST_SQL, MOVED_AT, applyRequested, deleteExactly, isUtc, plan } from "./cleanup-old-push-subscriptions.mjs";
+import { DELETE_SQL, LIST_SQL, MOVED_AT, MOVED_SQL, applyRequested, deleteExactly, isUtc, plan } from "./cleanup-old-push-subscriptions.mjs";
 
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), "cleanup-old-push-subscriptions.mjs");
 
@@ -22,28 +22,34 @@ test("only a database that writes UTC is accepted", () => {
   assert.equal(isUtc("Europe/Copenhagen"), false);
 });
 
-test("the plan counts stale rows per shortened user and keeps renewed ones", () => {
+test("the plan counts stale rows per shortened user, and keeps renewed ones and a user's only ones", () => {
   const rows = [
-    { user_id: "aaaaaaaa1", stale: true },
-    { user_id: "bbbbbbbb2", stale: true },
-    { user_id: "bbbbbbbb2", stale: true },
-    { user_id: "aaaaaaaa1", stale: false },
+    { user_id: "aaaaaaaa1", stale: true, moved: true },
+    { user_id: "bbbbbbbb2", stale: true, moved: true },
+    { user_id: "bbbbbbbb2", stale: true, moved: true },
+    { user_id: "aaaaaaaa1", stale: false, moved: true },
+    { user_id: "cccccccc3", stale: true, moved: false },
+    { user_id: "cccccccc3", stale: true, moved: false },
   ];
   assert.deepEqual(plan(rows), {
     total: 3,
-    kept: 1,
+    renewed: 1,
+    onlyOld: [{ id: "cccccc", count: 2 }],
     users: [
       { id: "bbbbbb", count: 2 },
       { id: "aaaaaa", count: 1 },
     ],
   });
-  assert.deepEqual(plan([]), { total: 0, kept: 0, users: [] });
+  assert.deepEqual(plan([]), { total: 0, renewed: 0, onlyOld: [], users: [] });
 });
 
 test("both statements use the same cutoff, zone-less, and never read an endpoint or a key", () => {
   assert.equal(MOVED_AT, "2026-12-23 12:16:00");
-  assert.match(DELETE_SQL, /created_at < \$1::timestamp AND updated_at < \$1::timestamp$/);
-  assert.match(LIST_SQL, /updated_at < \$1::timestamp AS stale .* created_at < \$1::timestamp$/);
+  assert.match(DELETE_SQL, /WHERE o\.created_at < \$1::timestamp AND o\.updated_at < \$1::timestamp AND EXISTS/);
+  assert.match(LIST_SQL, /o\.updated_at < \$1::timestamp AS stale, EXISTS .* WHERE o\.created_at < \$1::timestamp$/);
+  // The same question in both: has this user a subscription on the new address?
+  for (const sql of [DELETE_SQL, LIST_SQL]) assert.ok(sql.includes(MOVED_SQL));
+  assert.match(MOVED_SQL, /n\.user_id = o\.user_id AND \(n\.created_at >= \$1::timestamp OR n\.updated_at >= \$1::timestamp\)/);
   for (const sql of [DELETE_SQL, LIST_SQL]) assert.doesNotMatch(sql, /endpoint|p256dh|auth|\*/);
 });
 

@@ -13,6 +13,9 @@
 // are opened, which sets updated_at. A row created before the move but updated
 // after it is therefore still in use (made on the new address before the move
 // was final, or by an old page still open). It is kept and counted.
+// Only for users who also have a subscription from after the move: someone who
+// has not opened the new address yet has just the old row, and would silently
+// get no notifications at all. Those rows stay; run this again later.
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
@@ -24,10 +27,10 @@ import pg from "pg";
 // drizzle as UTC. Compared as such, so no session or PC time zone takes part.
 export const MOVED_AT = "2026-12-23 12:16:00";
 
-export const LIST_SQL =
-  "SELECT user_id, updated_at < $1::timestamp AS stale FROM push_subscriptions WHERE created_at < $1::timestamp";
-export const DELETE_SQL =
-  "DELETE FROM push_subscriptions WHERE created_at < $1::timestamp AND updated_at < $1::timestamp";
+export const MOVED_SQL =
+  "EXISTS (SELECT 1 FROM push_subscriptions n WHERE n.user_id = o.user_id AND (n.created_at >= $1::timestamp OR n.updated_at >= $1::timestamp))";
+export const LIST_SQL = `SELECT o.user_id, o.updated_at < $1::timestamp AS stale, ${MOVED_SQL} AS moved FROM push_subscriptions o WHERE o.created_at < $1::timestamp`;
+export const DELETE_SQL = `DELETE FROM push_subscriptions o WHERE o.created_at < $1::timestamp AND o.updated_at < $1::timestamp AND ${MOVED_SQL}`;
 
 export function applyRequested(env) {
   return env.CLEANUP_OLD_PUSH_APPLY === "1";
@@ -37,18 +40,25 @@ export function isUtc(zone) {
   return ["UTC", "GMT", "Etc/UTC", "Etc/GMT"].includes(zone);
 }
 
-// rows: { user_id, stale }. Users with the most subscriptions first.
+// Rows per user, the users with the most first.
+function perUser(rows) {
+  const counts = new Map();
+  for (const r of rows) counts.set(r.user_id, (counts.get(r.user_id) ?? 0) + 1);
+  const users = [...counts].map(([id, count]) => ({ id: id.slice(0, 6), count }));
+  return users.sort((a, b) => b.count - a.count || (a.id < b.id ? -1 : 1));
+}
+
+// rows: { user_id, stale, moved }. users: what goes. onlyOld: users who would be
+// left with nothing, so theirs stays.
 export function plan(rows) {
-  const perUser = new Map();
-  let total = 0;
-  for (const r of rows) {
-    if (!r.stale) continue;
-    total++;
-    perUser.set(r.user_id, (perUser.get(r.user_id) ?? 0) + 1);
-  }
-  const users = [...perUser].map(([id, count]) => ({ id: id.slice(0, 6), count }));
-  users.sort((a, b) => b.count - a.count || (a.id < b.id ? -1 : 1));
-  return { total, kept: rows.length - total, users };
+  const stale = rows.filter((r) => r.stale);
+  const doomed = stale.filter((r) => r.moved);
+  return {
+    total: doomed.length,
+    renewed: rows.length - stale.length,
+    onlyOld: perUser(stale.filter((r) => !r.moved)),
+    users: perUser(doomed),
+  };
 }
 
 // Deletes in one transaction and takes it back when the number is not the one
@@ -96,9 +106,11 @@ async function main() {
     const zone = (await client.query("SHOW TimeZone")).rows[0].TimeZone;
     if (!isUtc(zone)) throw new Error(`the database writes created_at in ${zone}, not UTC; the cutoff would be wrong`);
 
-    const { total, kept, users } = plan((await client.query(LIST_SQL, [MOVED_AT])).rows);
-    console.log(`Made before ${MOVED_AT} UTC: ${total} to delete, ${kept} kept because they were renewed since.`);
+    const { total, renewed, onlyOld, users } = plan((await client.query(LIST_SQL, [MOVED_AT])).rows);
+    console.log(`Made before ${MOVED_AT} UTC: ${total} to delete, ${renewed} kept because they were renewed since.`);
     for (const u of users) console.log(`  user ${u.id}: ${u.count}`);
+    console.log(`Kept for ${onlyOld.length} users who have nothing from the new address yet.`);
+    for (const u of onlyOld) console.log(`  user ${u.id}: ${u.count}`);
     if (total === 0) {
       console.log("Nothing to delete.");
       return;
