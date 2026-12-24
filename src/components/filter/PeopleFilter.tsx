@@ -68,11 +68,12 @@ export function PeopleFilter({
   }
 
   return (
-    <nav aria-label="Filter by person" className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
+    <nav aria-label="Filter by person" className="mx-auto max-w-5xl px-4 pt-2 pb-3 sm:px-6 md:pt-3">
       <div className="md:hidden">
         <PickSheet
           key={`${selection.personIds.join()}:${selection.match}`}
-          Icon={Users}
+          // On Countries the button shares its line, and the names need the room.
+          Icon={matching ? Users : undefined}
           title="Who was there"
           label={`${selectionLabel(names, emptyAs === "none" ? "Pick people" : "Everyone")}${several && selection.match === "all" ? ", together" : ""}`}
           options={people.map((p) => ({ id: p.id, label: p.name }))}

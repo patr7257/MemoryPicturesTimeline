@@ -7,7 +7,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Popover } from "@base-ui/react/popover";
-import { Cast, ImageUp, LogOut, Play, Plus, Settings, Users } from "lucide-react";
+import { Cast, LogOut, Play, Plus, Settings, Upload, Users } from "lucide-react";
 
 import { SignOutDialog } from "@/components/auth/SignOutDialog";
 import { useCastMenu } from "@/components/cast/CastProvider";
@@ -63,18 +63,19 @@ export function AccountMenu({
           <Popover.Positioner side="bottom" align="end" sideOffset={4} className="z-50">
             <Popover.Popup
               aria-label="Account"
+              data-inset-focus
               className="max-h-(--available-height) w-64 overflow-y-auto overscroll-contain bg-popover py-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 motion-reduce:animate-none"
             >
               {families.length > 1 && (
                 <div role="group" aria-label="Family" className="mb-1 border-b border-border pb-1">
-                  <FamilyRow families={families} activeFamilyId={activeFamilyId} />
+                  <FamilyRow families={families} activeFamilyId={activeFamilyId} onSwitch={close} />
                 </div>
               )}
               <Link href="/vacations?new=1" onClick={close} className={ROW}>
                 <Plus aria-hidden /> New vacation
               </Link>
               <Link href="/upload" onClick={close} className={ROW}>
-                <ImageUp aria-hidden /> Upload images
+                <Upload aria-hidden /> Upload images
               </Link>
               <SlideshowRow onNavigate={close} />
               <button
@@ -110,7 +111,15 @@ export function AccountMenu({
   );
 }
 
-function FamilyRow({ families, activeFamilyId }: { families: Families; activeFamilyId: string | null }) {
+function FamilyRow({
+  families,
+  activeFamilyId,
+  onSwitch,
+}: {
+  families: Families;
+  activeFamilyId: string | null;
+  onSwitch: () => void;
+}) {
   const familySwitch = useFamilySwitch(families, activeFamilyId);
   return (
     <PickSheet
@@ -120,9 +129,11 @@ function FamilyRow({ families, activeFamilyId }: { families: Families; activeFam
       options={families.map((f) => ({ id: f.id, label: f.name }))}
       value={activeFamilyId ? [activeFamilyId] : []}
       onPick={([id]) => {
-        if (id && !familySwitch.pending) familySwitch.change(id);
+        if (!id || familySwitch.pending) return;
+        familySwitch.change(id);
+        onSwitch();
       }}
-      className={cn(ROW, "h-11 justify-start rounded-none border-0 bg-transparent dark:bg-transparent")}
+      className={cn(ROW, "h-11 justify-start border-0 bg-transparent md:pointer-fine:h-11 md:pointer-fine:text-sm")}
     />
   );
 }

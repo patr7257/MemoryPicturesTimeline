@@ -2,7 +2,7 @@
 
 // A dialog from the md breakpoint up, a bottom sheet on phones. Both are z-50,
 // above the phone tab bar (z-40). The body scrolls; the header stays put.
-import { useSyncExternalStore } from "react";
+import { useCallback, useRef, useSyncExternalStore } from "react";
 
 import {
   Dialog,
@@ -19,21 +19,24 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
-const QUERY = "(min-width: 768px)";
-
-function subscribe(onChange: () => void) {
-  const mq = window.matchMedia(QUERY);
-  mq.addEventListener("change", onChange);
-  return () => mq.removeEventListener("change", onChange);
-}
-
-export function useIsDesktop(): boolean {
+// False on the server and until the page has hydrated.
+export function useMediaQuery(query: string): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const mq = window.matchMedia(query);
+      mq.addEventListener("change", onChange);
+      return () => mq.removeEventListener("change", onChange);
+    },
+    [query],
+  );
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(QUERY).matches,
+    () => window.matchMedia(query).matches,
     () => false,
   );
 }
+
+export const useIsDesktop = () => useMediaQuery("(min-width: 768px)");
 
 export function ResponsiveDialog({
   open,
@@ -49,6 +52,7 @@ export function ResponsiveDialog({
   children: React.ReactNode;
 }) {
   const desktop = useIsDesktop();
+  const sheet = useRef<HTMLDivElement>(null);
 
   if (desktop) {
     return (
@@ -66,7 +70,9 @@ export function ResponsiveDialog({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[92dvh] gap-0 text-base">
+      {/* The sheet takes the focus itself: in a field it would bring up the
+          phone's keyboard, over the list or form that just opened. */}
+      <SheetContent ref={sheet} initialFocus={sheet} side="bottom" className="max-h-[92dvh] gap-0 text-base">
         <SheetHeader className="px-4 pt-4 pr-14">
           <SheetTitle className="font-hand text-3xl font-normal">{title}</SheetTitle>
           {description && <SheetDescription className="text-sm">{description}</SheetDescription>}
