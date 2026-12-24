@@ -2,25 +2,25 @@
 // safe in the browser: no database, no session, no server-only module (type
 // imports from such modules are erased at build time).
 import type { CountriesViewProps } from "@/components/countries/CountriesView";
-import { filterTripIds, type FamilyFacts, type TripFilter } from "@/lib/active-family";
+import { filterTripIds, type FamilyFacts, type TripFilter } from "../active-family";
 import type { CommentView } from "@/lib/comment-queries";
 import type { CountryMark } from "@/lib/countries";
 import type { FamilyWithMembers, PersonChoice } from "@/lib/family-queries";
 import type { StorageInfo } from "@/lib/family-storage";
 import type { OwnFamily } from "@/lib/own-family-queries";
-import { resolvePersonColors } from "@/lib/person-colors";
+import { resolvePersonColors } from "../person-colors";
 import {
   MAX_PEOPLE_FILTER,
   parseMatch,
   resolveFilter,
   type FilterSelection,
   type ResolvedFilter,
-} from "@/lib/person-filter";
+} from "../person-filter";
 import type { MapPhoto } from "@/lib/photo-clusters";
 import type { TripPhotoView } from "@/lib/photo-queries";
-import { sortByTime, type SlideshowPhoto, type SlideshowVacation } from "@/lib/slideshow";
-import { buildTimeline, type TimelineYear } from "@/lib/timeline-build";
-import { tripPin, type Pin } from "@/lib/trip-pin";
+import { sortByTime, type SlideshowPhoto, type SlideshowVacation } from "../slideshow";
+import { buildTimeline, type TimelineYear } from "../timeline-build";
+import { tripPin, type Pin } from "../trip-pin";
 import type { VacationListItem } from "@/lib/vacations-view";
 
 import {
