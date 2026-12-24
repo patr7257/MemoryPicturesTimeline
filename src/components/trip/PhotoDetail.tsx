@@ -179,7 +179,8 @@ export function PhotoDetail({
   useEffect(() => {
     if (!open) return;
     const active = document.activeElement;
-    if (!active || active === document.body || !popupEl?.contains(active)) {
+    // A click on the card's paper puts it on the dialog itself.
+    if (!active || active === popupEl || !popupEl?.contains(active) || active.closest("[inert]")) {
       turnButton.current?.focus({ preventScroll: true });
     }
   }, [face, open, popupEl]);
