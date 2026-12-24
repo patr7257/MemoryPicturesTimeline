@@ -35,7 +35,9 @@ describe("activeSection", () => {
     expect(activeSection("/people")).toBe("family");
     expect(activeSection("/members")).toBe("family");
     expect(activeSection("/settings")).toBe("settings");
-    expect(activeSection("/notifications")).toBe("settings");
+    expect(activeSection("/notifications")).toBe("notifications");
+    expect(inAccountMenu(activeSection("/notifications"))).toBe(false);
+    expect(settingsBackHref("/notifications")).toBe("/notifications");
     expect(activeSection("/countries")).toBe("countries");
     expect(activeSection("/passport")).toBe("passport");
     expect(activeSection("/admin")).toBe("admin");

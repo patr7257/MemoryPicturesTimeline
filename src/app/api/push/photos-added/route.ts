@@ -1,8 +1,11 @@
-import { and, count, eq, gte } from "drizzle-orm";
+import { and, count, eq, gte, max } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { photos } from "@/db/schema";
 import { findVisibleTrip, getViewerOrNull, tripAudienceUserIds } from "@/lib/access";
+import { announceRanksOf, recordPhotosAdded } from "@/lib/notifications/announce";
+import { eventKey } from "@/lib/notifications/key";
+import { dayOf } from "@/lib/passport/time";
 import { photosAddedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 
@@ -28,7 +31,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const since = new Date(Date.now() - 6 * 60 * 60 * 1000);
   const [row] = await db
-    .select({ n: count() })
+    .select({ n: count(), newest: max(photos.createdAt) })
     .from(photos)
     .where(
       and(
@@ -38,16 +41,21 @@ export async function POST(req: Request): Promise<Response> {
       ),
     );
   const verified = Math.min(claimed, row?.n ?? 0);
-  if (verified < 1) return Response.json({ sent: 0 });
+  if (verified < 1 || !row.newest) return Response.json({ sent: 0 });
 
+  await recordPhotosAdded(viewer.userId, trip.id, row.newest);
+  announceRanksOf(trip.id);
   const sent = await broadcastPush(
     "photos_added",
-    photosAddedPayload({
-      uploaderName: viewer.name,
-      count: verified,
-      tripId: trip.id,
-      tripTitle: trip.title,
-    }),
+    {
+      id: eventKey.photos(trip.id, viewer.userId, dayOf(row.newest.getTime())),
+      ...photosAddedPayload({
+        uploaderName: viewer.name,
+        count: verified,
+        tripId: trip.id,
+        tripTitle: trip.title,
+      }),
+    },
     { excludeUserId: viewer.userId, onlyUserIds: await tripAudienceUserIds(trip.id) },
   );
   return Response.json({ sent });

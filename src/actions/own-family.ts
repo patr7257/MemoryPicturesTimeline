@@ -12,9 +12,11 @@ import { getViewerOrNull } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { cleanFamilyName, isUuid } from "@/lib/family-admin";
+import { dropSharesOnLeaving } from "@/lib/family-leave";
 import { FAMILY_FULL, familyChangeAllowed } from "@/lib/home-family";
 import { sendInvite } from "@/lib/invite-server";
 import { isValidEmail, normalizeEmail } from "@/lib/members";
+import { announceJoined } from "@/lib/notifications/announce";
 import { decideRemove, decideRole, NOT_FAMILY_ADMIN, PERSON_GONE, type FamilyMemberFacts, type FamilyRole } from "@/lib/own-family";
 import { PERSON_NAME_MAX } from "@/lib/signup";
 
@@ -86,6 +88,7 @@ export async function addToOwnFamily(input: {
     }
     const [person] = await tx.insert(people).values({ name, selfRun: true }).returning({ id: people.id });
     await tx.insert(familyPeople).values({ familyId: input.familyId, personId: person.id });
+    announceJoined(input.familyId, [person.id]);
     if (!email) return { ok: true, memberId: null, inviter: viewer.name };
     const [login] = await tx
       .insert(members)
@@ -141,7 +144,8 @@ export async function setOwnFamilyRole(familyId: string, personId: string, role:
 }
 
 // Takes the person out of the family. Without another family their login ends
-// at once; their tags and the photos they uploaded stay with the vacations.
+// at once; their tags and the photos they uploaded stay with the vacations, what
+// was only shared with them does not.
 export async function removeFromOwnFamily(familyId: string, personId: string): Promise<ActionResult> {
   return asAdmin(familyId, async (tx, viewer, list) => {
     const decision = decideRemove(list, personId, viewer.personId);
@@ -149,6 +153,7 @@ export async function removeFromOwnFamily(familyId: string, personId: string): P
     await tx
       .delete(familyPeople)
       .where(and(eq(familyPeople.familyId, familyId), eq(familyPeople.personId, personId)));
+    await dropSharesOnLeaving(tx, [{ familyId, personId }]);
     const [elsewhere] = await tx
       .select({ id: familyPeople.familyId })
       .from(familyPeople)

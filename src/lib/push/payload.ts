@@ -3,6 +3,9 @@
 import { PUSH_PARAM } from "../passport/events";
 
 export type PushPayload = {
+  // Marks the address, never sent as such. The key of the event when the bell
+  // lists it too, so opening both counts once; otherwise a new one per push.
+  id?: string;
   title: string;
   body?: string;
   tag?: string;
@@ -53,6 +56,6 @@ export function markedUrl(url: string, tag: string | undefined, id: string): str
   return `${path}${path.includes("?") ? "&" : "?"}${PUSH_PARAM}=${id}`;
 }
 
-export function withDefaults(p: PushPayload, id: string = crypto.randomUUID()): PushPayload {
+export function withDefaults({ id: own, ...p }: PushPayload, id: string = own ?? crypto.randomUUID()): PushPayload {
   return { icon: DEFAULT_ICON, badge: DEFAULT_BADGE, ...p, url: markedUrl(p.url ?? "/", p.tag, id) };
 }

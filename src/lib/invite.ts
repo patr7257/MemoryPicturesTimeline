@@ -73,10 +73,7 @@ function sameHash(a: string, b: string): boolean {
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-// Inside a sentence: "Holm" and "The Holm family" both read as "the Holm family".
-export function familyLabel(name: string): string {
-  return /famil/i.test(name) || /^the\s/i.test(name) ? name.replace(/^The /, "the ") : `the ${name} family`;
-}
+export { familyLabel } from "./family-label";
 
 export type Issued =
   // unsend: the mail did not go out, so it must not count against the limit.

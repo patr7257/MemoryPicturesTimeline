@@ -1,5 +1,6 @@
 // Notification type registry: the single source for the preferences UI, the
-// API validation and the dispatcher. A missing notification_prefs row means
+// API validation and the dispatcher. The switch is about push only: the bell
+// (src/lib/notifications) lists every type. A missing notification_prefs row means
 // "use defaultEnabled". Adding a type is one entry here, no migration.
 export type NotificationTypeDef = {
   label: string;
@@ -19,6 +20,31 @@ export const NOTIFICATION_TYPES = {
     label: "New vacations",
     description: "When someone creates a new vacation.",
     defaultEnabled: true,
+    userCanDisable: true,
+  },
+  trip_shared: {
+    label: "Shared with you",
+    description: "When a vacation is shared with you, or you are tagged on one.",
+    defaultEnabled: true,
+    userCanDisable: true,
+  },
+  note_added: {
+    label: "New notes",
+    description: "When someone writes a note on your photo or on a vacation you were on.",
+    defaultEnabled: true,
+    userCanDisable: true,
+  },
+  family_joined: {
+    label: "New in the family",
+    description: "When someone joins your family.",
+    defaultEnabled: true,
+    userCanDisable: true,
+  },
+  // Off: it often follows something you just did in the app yourself.
+  passport: {
+    label: "Stamps and ranks",
+    description: "When you get a new stamp in your passport or reach a new rank.",
+    defaultEnabled: false,
     userCanDisable: true,
   },
   on_this_day: {

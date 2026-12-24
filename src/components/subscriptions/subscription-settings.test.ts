@@ -9,6 +9,7 @@ vi.mock("@/lib/plans", () => vi.importActual("../../lib/plans"));
 vi.mock("@/lib/pricing-copy", () => vi.importActual("../../lib/pricing-copy"));
 vi.mock("@/lib/scrapbook", () => vi.importActual("../../lib/scrapbook"));
 vi.mock("@/lib/format-bytes", () => vi.importActual("../../lib/format-bytes"));
+vi.mock("@/lib/usage-bar", () => vi.importActual("../../lib/usage-bar"));
 vi.mock("@/components/settings/parts", () => vi.importActual("../settings/parts"));
 vi.mock("@/components/family/FamilyStorage", () => vi.importActual("../family/FamilyStorage"));
 vi.mock("@/components/demo/AccountNeededSheet", () => ({ useInAppShell: () => shell.inApp }));
@@ -83,6 +84,24 @@ describe("SubscriptionSettings on the web", () => {
     const at = html.indexOf('id="pick-globetrotter"');
     expect(html.slice(0, at)).not.toContain("Your plan<");
     expect(html.slice(at)).toContain("Your plan<");
+  });
+
+  it("shows how full the family's plan is, and no bar without a limit", () => {
+    const GB = 1024 ** 3;
+    const used = (usedBytes: number, limitBytes: number | null) =>
+      render(true, { storage: { usedBytes, limitBytes, fraction: null, overLimit: false, full: false } });
+    expect(used(12 * GB, 50 * GB)).toContain("12 of 50 GB, 24%");
+    expect(used(12 * GB, 50 * GB)).not.toMatch(/Almost full|Storage is full/);
+    expect(used(40 * GB, 50 * GB)).toContain("Almost full");
+    expect(used(50 * GB, 50 * GB)).toContain("Storage is full");
+    expect(used(12 * GB, null)).toContain("12 GB used, no limit");
+    expect(used(12 * GB, null)).not.toContain("progressbar");
+  });
+
+  it("counts vacations on a plan that does", () => {
+    const html = render(true, { plan: "free", counts: { used: 3, max: 10, photosPerVacation: 5 } });
+    expect(html).toContain("3 of 10 vacations, 30%");
+    expect(html).toContain("Up to 5 photos in each");
   });
 
   it("works without a family", () => {

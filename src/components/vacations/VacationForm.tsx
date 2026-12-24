@@ -11,6 +11,7 @@ import { draftError, emptyDraft } from "@/lib/vacations-view";
 import type { PersonRef } from "@/lib/queries";
 import { Button } from "@/components/ui/button";
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
+import { NewVacationSharing, useNewSharing } from "./NewVacationSharing";
 import type { PickerFamily } from "./PeoplePicker";
 import { NoFamilyNote } from "./NoFamilyNote";
 import { VacationFields } from "./VacationFields";
@@ -44,6 +45,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
       : emptyDraft(viewerPersonId),
   );
   const familyId = families?.[0]?.id ?? "";
+  const [shareWith, setShareWith] = useNewSharing(familyId);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -63,6 +65,7 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
         locationName: draft.locationName || null,
         description: draft.description || null,
         personIds: draft.personIds,
+        shareWith,
       });
       if (!res.ok) {
         // Errors stay until dismissed; the form stays open with its values.
@@ -90,6 +93,15 @@ export function VacationForm({ people, viewerPersonId, onCreated, onCancel, fami
         people={people}
         disabled={busy}
         families={byFamily ? families : undefined}
+      />
+      <NewVacationSharing
+        family={families?.[0]}
+        people={people}
+        tagged={draft.personIds}
+        viewerPersonId={viewerPersonId}
+        value={shareWith}
+        onChange={setShareWith}
+        disabled={busy}
       />
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel && (

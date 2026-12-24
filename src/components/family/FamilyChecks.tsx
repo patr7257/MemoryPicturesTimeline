@@ -2,18 +2,23 @@
 
 import { useId } from "react";
 
+import { LEAVING_NOTE } from "@/lib/share-rules";
+
 // A labelled group of checkboxes: the multi-select used for the people of a
 // family and the families of a person. Rows are 44px tall on touch.
 export function FamilyChecks({
   legend,
   options,
   selected,
+  saved,
   disabled,
   onChange,
 }: {
   legend: string;
   options: readonly { id: string; name: string }[];
   selected: readonly string[];
+  // As stored now: unticking one of these takes someone out of a family.
+  saved: readonly string[];
   disabled?: boolean;
   onChange: (next: string[]) => void;
 }) {
@@ -46,6 +51,11 @@ export function FamilyChecks({
           );
         })}
       </ul>
+      {saved.some((id) => !selected.includes(id)) && (
+        <p role="status" className="mt-1 text-sm text-muted-foreground">
+          {LEAVING_NOTE}
+        </p>
+      )}
     </fieldset>
   );
 }

@@ -28,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { TabsContent } from "@/components/ui/tabs";
 import type { ActionResult } from "@/lib/action-result";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
+import { LEAVING_NOTE } from "@/lib/share-rules";
 
 import { FAMILY_PANEL, FamilyTabs } from "./FamilyTabs";
 import { OpenInvitations, SendAgain } from "./OpenInvitations";
@@ -220,7 +221,7 @@ export function OwnFamilyAdmin({
             <AlertDialogTitle>Remove {removing?.name} from {familyName}?</AlertDialogTitle>
             <AlertDialogDescription>
               {removing?.login ? "They are logged out and lose access, unless they are in another family too. " : ""}
-              Photos they uploaded and vacations they are tagged on stay.
+              {LEAVING_NOTE} Photos they uploaded stay.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

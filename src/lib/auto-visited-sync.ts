@@ -5,8 +5,9 @@ import { getDb } from "@/db";
 import { personCountries, photos, tripPeople, trips } from "@/db/schema";
 import { rowKey, syncVacationCore, vacationPoints, type LatLng, type VisitedStore } from "./auto-visited";
 import { countryKeyAt } from "./country-lookup";
+import { recordStamps } from "./notifications/announce";
 
-function drizzleStore(): VisitedStore {
+function drizzleStore(tripId: string): VisitedStore {
   const db = getDb();
   return {
     async vacation(tripId) {
@@ -47,7 +48,8 @@ function drizzleStore(): VisitedStore {
         .insert(personCountries)
         .values(rows.map((r) => ({ personId: r.personId, countryKey: r.countryKey, status: "visited", year: r.year, updatedBy: null })))
         .onConflictDoNothing()
-        .returning({ personId: personCountries.personId });
+        .returning({ personId: personCountries.personId, countryKey: personCountries.countryKey });
+      await recordStamps(tripId, written);
       return written.length;
     },
   };
@@ -58,7 +60,7 @@ function drizzleStore(): VisitedStore {
 // Never throws: it runs after the request it follows.
 export async function syncVisitedForTrip(tripId: string): Promise<void> {
   try {
-    await syncVacationCore(drizzleStore(), tripId, countryKeyAt);
+    await syncVacationCore(drizzleStore(tripId), tripId, countryKeyAt);
   } catch (err) {
     console.error(`[auto-visited] failed for trip ${tripId}`, err instanceof Error ? err.name : "error");
   }

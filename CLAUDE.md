@@ -69,12 +69,24 @@ multi-tenancy work.
   member sees outside their families: people on a vacation they can open
   (tagged, uploader, commenter).
 - **Tagging and sharing**: a member tags only people they can see
-  (`refusedTags`); whoever may edit a vacation may remove any tag. "Share
-  with people" lets the creator, a tagged person or a super admin show a
-  vacation to people in their own families without tagging them
-  (`setTripShares`: `findVisibleTrip`, then `canShareTrip`, then
-  `planShareChange`; decisions in `src/lib/share-rules.ts`). A share from
-  another family is never listed, counted or removed. Someone a vacation
+  (`refusedTags`); whoever may edit a vacation may remove any tag. A tag
+  ("Who was there") makes it their own vacation: stamps, XP and visited countries
+  count tags only. A share ("Who can see it", `trip_shares`) only shows it. The
+  creator, a tagged person or a super admin may share, and only with the people of
+  the vacation's home family, which they must be in or manage (`shareFamily`; the
+  active family while a vacation has none). `setTripShares`: `findVisibleTrip`,
+  then `canShareTrip`, then `planShareChange`; decisions in
+  `src/lib/share-rules.ts`. A share with someone outside that family is listed
+  apart and can only be taken off; one with a person the viewer may not see is
+  never listed, counted or removed. `createTrip` shares a new vacation with
+  everyone in its home family unless `shareWith` names fewer
+  (`decideNewShares`), tagged people included, so untagging does not hide it.
+  Someone who joins the family later does not see older vacations until they are
+  shared: "Everyone" on the vacation. Whoever leaves a family loses, in the same
+  transaction, the shares on its home vacations (`dropSharesOnLeaving`; every
+  delete from `family_people` calls it), keeps their tags and what they added, and
+  gets nothing back by returning. Moving a vacation to another home family changes
+  no share. Photos follow their vacation. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
   admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms
@@ -154,7 +166,7 @@ multi-tenancy work.
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. Profile is
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` redirects there. Profile is
   where a person sets their own name, initials (`person_initials`, default from the
   name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
   Subscription tab keeps two things apart: the person's own subscription and the
@@ -359,12 +371,31 @@ multi-tenancy work.
 - **Web Push**: push-only worker `public/sw.js` (NO fetch handler, NO caching,
   path is permanent, served `no-cache` via `next.config.ts`; skipWaiting +
   clients.claim). Code in `src/lib/push/` (type registry in `registry.ts`),
-  routes under `/api/push/*`, UI at `/settings/notifications`. Types: `photos_added`
-  (client fires once per upload batch), `trip_created`, `on_this_day`
+  routes under `/api/push/*`, UI at `/settings/notifications`. Types are the
+  keys of the registry: `photos_added` (client fires once per upload batch),
+  `trip_created` and `on_this_day` are pushed where they happen, the others by
+  `src/lib/notifications/announce.ts`. On this day is a daily job
   (`POST /api/cron/on-this-day`, `CRON_SECRET` bearer, idempotent per
   Copenhagen day). Sends only when `PUSH_SEND=1` (prod only; dev shares the
   prod DB) and VAPID keys exist. One prod VAPID keypair via
   `node scripts/gen-vapid-keys.mjs`; never rotate (kills all subscriptions).
+- **Notifications** (the bell in the header, `/notifications`, table
+  `notifications`, code in `src/lib/notifications/`): one row per person and
+  event, for everyone it concerns except the person who did it, whether push is
+  on or not; switching a type off stops only the push. A row holds ids, never a
+  text: `buildItems` writes the words on read from facts loaded through the
+  viewer's own access, so what they may not see any more is neither listed nor
+  counted. `eventKey` names the event: it is the row's key, the id in the
+  browser and the `push` mark on the push about it, so opening both counts once
+  for XP. Photos or notes by one person on one vacation on one Copenhagen day are
+  one row that moves up. To add a type: the registry, a payload in
+  `push/copy.ts`, a case in `items.ts`, an icon in `NotificationRow`, and one
+  `announce...` call where it happens. Stamps and ranks are the app's own news
+  and also reach whoever caused them; the first look at an older login's rank is
+  only remembered (`rankStep`). The daily job adds the memories, checks ranks and
+  cleans up, also without `PUSH_SEND`. Without the table everything else works.
+  `BellView` only draws: the example feeds it made-up ones and must never reach
+  `notifications/client.ts`.
 - **Version gate**: the Dockerfile stamps the commit (`scripts/build-info.mjs`
   reads `.git`, so `.git` must stay out of `.dockerignore`) into
   `NEXT_PUBLIC_COMMIT_SHA`; `/version.json` serves it. Signed-in pages poll it
@@ -410,7 +441,9 @@ multi-tenancy work.
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
-  storage, on the family's page (`src/lib/family-storage.ts`).
+  storage, on the family's page and under Subscription (`src/lib/family-storage.ts`;
+  the bar is `FamilyStorage`, which warns from `WARN_FROM` in
+  `src/lib/usage-bar.ts`; a plan that counts vacations shows those instead).
   `pnpm storage:audit` compares the bucket with the database and deletes
   nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal

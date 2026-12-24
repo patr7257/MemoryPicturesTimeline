@@ -21,7 +21,7 @@ describe("demoRoute", () => {
   });
 
   it("asks for an account where something would be written", () => {
-    for (const address of ["/upload", "/unsorted", "/admin", "/trips/x/edit", "/vacations?new=1", "/vacations?q=a&new=1#top"]) {
+    for (const address of ["/upload", "/unsorted", "/admin", "/notifications", "/trips/x/edit", "/vacations?new=1", "/vacations?q=a&new=1#top"]) {
       expect(demoRoute(address)).toBe("ask");
     }
     for (const tab of SETTINGS_TABS) if (tab.href !== MY_FAMILY) expect(demoRoute(tab.href)).toBe("ask");
