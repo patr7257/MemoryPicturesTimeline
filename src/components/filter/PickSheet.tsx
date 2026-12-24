@@ -1,8 +1,9 @@
 "use client";
 
-// The one way to pick from a list on a phone: a button that says what is chosen
-// and opens a sheet from the bottom (a dialog on wider screens). `multiple`
-// ticks several and applies them together; otherwise a tap chooses and closes.
+// The app's one picklist: a button that says what is chosen and opens a sheet
+// from the bottom on a phone (a dialog on wider screens). `multiple` ticks
+// several and applies them together; otherwise a tap chooses and closes. It
+// looks like a text field, so it lines up with the search beside it.
 import { useState } from "react";
 import { Check, ChevronDown, Search, type LucideIcon } from "lucide-react";
 
@@ -20,7 +21,7 @@ const SEARCH_FROM = 10;
 type Props = {
   label: string;
   title: string;
-  Icon: LucideIcon;
+  Icon?: LucideIcon;
   options: readonly PickOption[];
   value: readonly string[];
   onPick: (ids: string[]) => void;
@@ -29,9 +30,19 @@ type Props = {
   // Between the list and the button, for what goes with the ticked ids.
   extra?: (ids: readonly string[]) => React.ReactNode;
   className?: string;
+  // For a <label htmlFor>.
+  id?: string;
+  disabled?: boolean;
+  // Names the field where no visible text does: read as "<name>: <label>".
+  name?: string;
+  describedBy?: string;
+  // From how many options the list gets a search field.
+  searchFrom?: number;
+  // What a search leaves; by default the options whose text matches.
+  search?: (query: string) => readonly PickOption[];
 };
 
-export function PickSheet({ label, title, Icon, className, ...list }: Props) {
+export function PickSheet({ label, title, Icon, className, id, disabled, name, describedBy, ...list }: Props) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -39,10 +50,17 @@ export function PickSheet({ label, title, Icon, className, ...list }: Props) {
         type="button"
         variant="outline"
         aria-haspopup="dialog"
+        id={id}
+        disabled={disabled}
+        aria-label={name ? `${name}: ${label}` : undefined}
+        aria-describedby={describedBy}
         onClick={() => setOpen(true)}
-        className={cn("h-11 w-full justify-start rounded-full bg-card px-4 text-sm", className)}
+        className={cn(
+          "h-11 w-full min-w-0 justify-start gap-2 border-input bg-card px-3 text-sm font-normal md:pointer-fine:h-8 md:pointer-fine:text-xs",
+          className,
+        )}
       >
-        <Icon aria-hidden />
+        {Icon && <Icon aria-hidden />}
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
         <ChevronDown aria-hidden className="text-muted-foreground" />
       </Button>
@@ -60,11 +78,16 @@ function PickList({
   multiple = false,
   max = Infinity,
   extra,
+  searchFrom = SEARCH_FROM,
+  search,
   onClose,
-}: Omit<Props, "label" | "title" | "Icon" | "className"> & { onClose: () => void }) {
+}: Omit<Props, "label" | "title" | "Icon" | "className" | "id" | "disabled" | "name" | "describedBy"> & {
+  onClose: () => void;
+}) {
   const [ids, setIds] = useState<string[]>([...value]);
   const [query, setQuery] = useState("");
-  const shown = options.filter((o) => matchesText(`${o.label} ${o.detail ?? ""}`, query));
+  const shown = search ? search(query) : options.filter((o) => matchesText(`${o.label} ${o.detail ?? ""}`, query));
+  const searchable = options.length >= searchFrom;
 
   function tap(id: string) {
     if (multiple) {
@@ -76,8 +99,10 @@ function PickList({
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {options.length >= SEARCH_FROM && (
+    // A searchable sheet keeps its height while the list shrinks, so the search
+    // field does not slide down behind the phone's keyboard.
+    <div className={cn("flex flex-col gap-3", searchable && "max-md:min-h-[65dvh]")}>
+      {searchable && (
         <div className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -101,7 +126,7 @@ function PickList({
                 type="button"
                 aria-pressed={on}
                 onClick={() => tap(o.id)}
-                className={cn("flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base", on && "bg-muted font-semibold")}
+                className={cn("flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-base", on && "bg-muted font-semibold")}
               >
                 <span className="min-w-0 flex-1">
                   <span className="block break-words">{o.label}</span>
@@ -111,7 +136,6 @@ function PickList({
                   aria-hidden
                   className={cn(
                     "grid size-6 shrink-0 place-items-center border",
-                    multiple ? "rounded-md" : "rounded-full",
                     on ? "border-primary bg-primary text-primary-foreground" : "border-input",
                   )}
                 >

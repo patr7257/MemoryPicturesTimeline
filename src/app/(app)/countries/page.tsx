@@ -64,10 +64,11 @@ export default async function CountriesPage({ searchParams }: { searchParams: Pr
           on the Family page.
         </p>
       )}
-      <div className="-mx-4 sm:-mx-6">
-        <PeopleFilter pathname="/countries" resolved={resolved} emptyAs="none" matching={false} />
-      </div>
-      <CountriesView key={viewKey} {...view} />
+      <CountriesView
+        data={view}
+        selectionKey={viewKey}
+        filter={<PeopleFilter pathname="/countries" resolved={resolved} emptyAs="none" matching={false} />}
+      />
     </main>
   );
 }

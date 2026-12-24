@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "@/lib/toast";
 
 import { setFamilyPlan } from "@/actions/admin";
+import { PickSheet } from "@/components/filter/PickSheet";
 import type { PlanId } from "@/lib/plans";
 
 // Changes a family's plan at once (a toggle-sized change, DAT-09). A warning or
@@ -25,6 +26,7 @@ export function PlanSelect({
   const [pending, start] = useTransition();
 
   function change(next: PlanId) {
+    if (next === value) return;
     const previous = value;
     setValue(next);
     setNote(null);
@@ -45,19 +47,16 @@ export function PlanSelect({
 
   return (
     <div className="flex flex-col gap-1">
-      <select
-        aria-label={`Plan for ${familyName}`}
-        value={value}
+      <PickSheet
+        title="Plan"
+        name={`Plan for ${familyName}`}
+        label={options.find((p) => p.id === value)?.name ?? value}
+        options={options.map((p) => ({ id: p.id, label: p.name }))}
+        value={[value]}
         disabled={pending}
-        onChange={(e) => change(e.target.value as PlanId)}
-        className="h-8 rounded-none border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:opacity-50"
-      >
-        {options.map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.name}
-          </option>
-        ))}
-      </select>
+        onPick={([id]) => change(id as PlanId)}
+        className="min-w-40"
+      />
       {note && (
         <p role={note.kind === "error" ? "alert" : "status"} className={note.kind === "error" ? "max-w-56 text-xs text-destructive" : "max-w-56 text-xs text-muted-foreground"}>
           {note.text}

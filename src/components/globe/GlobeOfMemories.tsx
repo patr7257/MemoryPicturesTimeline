@@ -270,7 +270,7 @@ export function GlobeOfMemories({
                       onClick={() => choose(active ? null : t.id)}
                       onMouseEnter={() => setHoveredId(t.id)}
                       className={cn(
-                        "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none pointer-fine:min-h-8 pointer-fine:px-3",
+                        "inline-flex min-h-11 items-center gap-1.5 border px-4 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none pointer-fine:min-h-8 pointer-fine:px-3",
                         active
                           ? "border-primary bg-primary text-primary-foreground"
                           : lit

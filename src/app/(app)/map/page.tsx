@@ -22,7 +22,7 @@ export default async function MapPage({
   return (
     <main className="pb-12">
       <PeopleFilter pathname="/map" resolved={resolved} />
-      <div className="px-6">
+      <div className="px-4 sm:px-6">
         <PhotosMap photos={photos} />
         {photos.length === 0 && (
           <p className="font-hand pt-6 text-center text-2xl text-muted-foreground">
