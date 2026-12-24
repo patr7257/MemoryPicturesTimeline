@@ -40,9 +40,10 @@ export function PlanPicker({
   text: PickerText;
 }) {
   const [billing, setBilling] = useState<Billing>(startBilling);
+  const mine = (b: Billing) => cards.find((c) => c.active[b])?.name ?? null;
   return (
     <div className="@container mt-6">
-      <BillingSwitch value={billing} onChange={setBilling} text={text} />
+      <BillingSwitch value={billing} onChange={setBilling} text={text} mine={{ monthly: mine("monthly"), yearly: mine("yearly") }} />
       {/* Beside each other only where three fit, and then equally tall. */}
       <ul aria-label={label} className="mt-9 grid list-none grid-cols-1 gap-8 p-0 @xl:grid-cols-3 @xl:gap-3">
         {cards.map((plan) => {

@@ -1,4 +1,5 @@
 // Pieces shared by /subscriptions (PlanShelves) and Settings (PlanPicker).
+import { Check } from "lucide-react";
 import { useId } from "react";
 
 import type { Billing } from "@/lib/pricing-copy";
@@ -8,11 +9,14 @@ export function BillingSwitch({
   value,
   onChange,
   text,
+  mine,
   className,
 }: {
   value: Billing;
   onChange: (billing: Billing) => void;
   text: { billingLegend: string; monthly: string; yearly: string };
+  // The plan they have in each period, so it shows without switching.
+  mine?: Record<Billing, string | null>;
   className?: string;
 }) {
   // Two switches on one page must not be one radio group.
@@ -23,8 +27,15 @@ export function BillingSwitch({
       {(["monthly", "yearly"] as const).map((b) => (
         <label key={b} className="relative cursor-pointer">
           <input type="radio" name={name} value={b} checked={value === b} onChange={() => onChange(b)} className="peer sr-only" />
-          <span className="flex h-11 items-center rounded-pill px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
+          <span className="flex h-11 items-center gap-2 rounded-pill px-4 font-semibold sm:px-6 transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
             {b === "monthly" ? text.monthly : text.yearly}
+            {mine?.[b] && (
+              <span className="flex items-center gap-1 bg-primary px-1.5 py-0.5 text-xs font-bold text-primary-foreground">
+                <Check aria-hidden className="size-3" strokeWidth={3} />
+                <span className="sr-only">Active: </span>
+                {mine[b]}
+              </span>
+            )}
           </span>
         </label>
       ))}

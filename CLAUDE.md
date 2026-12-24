@@ -53,12 +53,22 @@ multi-tenancy work.
   `#people`, which also hold invites, logins, roles and person colours;
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
   `/settings/my-family/<id>` ("My family", `familyPage` in `src/lib/nav.ts`) is
-  the one page of a family: read-only for a member; for who manages it the tabs
-  Family members and Invite (`?tab=`, `FamilyTabs`; the old `?tab=logins` opens
-  the first), drawn by `FamilyManage` for a
+  the one page of a family, without tabs: its name with a pencil for who may rename
+  it, a dashboard for everyone, then the people. The dashboard (`FamilyDashboard`)
+  shows the plan with its storage bar, people and vacations against the plan's
+  limits, and photos, countries, days away and years. What it shows, warns about
+  (from 80%) and offers to whom is pure in `src/lib/family-dashboard.ts`; the reads
+  are in `family-dashboard-queries.ts`, where only the plain number of vacations
+  covers those the viewer may not open. "Upgrade" (`UpgradeLink`, one place) sits on
+  the card that is running out, only for who manages the family, never on the largest
+  plan or Founder and never in the iPhone app. The people are read-only for a member;
+  for who manages them they are drawn by `FamilyManage` for a
   super admin (removing someone takes them out of the family, never out of the
-  app) and by `OwnFamilyAdmin` in a family that runs itself. Both list people with
-  `MemberRow`: name, role, login state and email, everything that changes something
+  app) and by `OwnFamilyAdmin` in a family that runs itself. Both sit in
+  `FamilyMembers` ("Invite" opens the form in place; the old `?tab=invite` arrives
+  with it open, `?tab=people` and `?tab=logins` are just the page) and list people
+  with `MemberRow`: name, role, login state and email, "Send again" for an unused
+  invitation, everything that changes something
   behind the pencil (`loginRights` in `src/lib/members.ts`; nobody demotes or
   removes their own login). `LoginsList` is only on `/admin`. `canSeeFamily` and
   `canManageFamily` decide; anyone else gets a 404. Without an id it leads to the
@@ -175,8 +185,7 @@ multi-tenancy work.
   where a person sets their own name, initials (`person_initials`, default from the
   name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
   Subscription tab keeps two things apart: the person's own subscription and the
-  family's, a tab each (`?tab=family`, `AddressTabs`, the same component as on the
-  family page), and both tabs always carry a badge with what is active
+  family's, a tab each (`?tab=family`, `AddressTabs`), and both tabs always carry a badge with what is active
   (`src/lib/subscription-tabs.ts`, tested). "Active" belongs to one card in one billing period (`markCards`), and the
   cards open on that period: a founder family is on the Max card, and what nobody
   is billed for counts as yearly (`UNBILLED_PERIOD` in `person-access.ts`). A plan
@@ -202,8 +211,8 @@ multi-tenancy work.
   keeps every existing look; only a `motif` may be set by hand). Server only: the
   browser gets the designs of one passport. Drawn by
   `src/components/passport/stamps/StampArt.tsx`.
-- **Active family**: a viewer looks at one family at a time, chosen under
-  Settings, My family or in the avatar menu (one component, `ChangeFamily`), or by
+- **Active family**: a viewer looks at one family at a time, chosen in
+  the avatar menu (`ChangeFamily`, nowhere else), or by
   opening a family's page, which makes that family active (`ActivateFamily`), kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
   `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It

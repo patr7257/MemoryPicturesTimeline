@@ -1,9 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-const address = vi.hoisted(() => ({ tab: "people" }));
-vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams({ tab: address.tab }) }));
+const shell = vi.hoisted(() => ({ inApp: false }));
 vi.mock("@/actions/family", () => ({ resendInvite: async () => ({ ok: true }) }));
 vi.mock("@/actions/own-family", () => ({}));
 vi.mock("@/lib/toast", () => ({ toast: {} }));
@@ -14,30 +13,42 @@ vi.mock("@/lib/family-admin", () => vi.importActual("../../lib/family-admin"));
 vi.mock("@/lib/person-colors", () => vi.importActual("../../lib/person-colors"));
 vi.mock("@/lib/share-rules", () => vi.importActual("../../lib/share-rules"));
 vi.mock("@/components/ui/alert-dialog", () => vi.importActual("../ui/alert-dialog"));
-vi.mock("@/components/ui/address-tabs", () => vi.importActual("../ui/address-tabs"));
 vi.mock("@/components/ui/badge", () => vi.importActual("../ui/badge"));
 vi.mock("@/components/ui/button", () => vi.importActual("../ui/button"));
 vi.mock("@/components/ui/input", () => vi.importActual("../ui/input"));
 vi.mock("@/components/ui/label", () => vi.importActual("../ui/label"));
-vi.mock("@/components/ui/tabs", () => vi.importActual("../ui/tabs"));
-vi.mock("@/components/family/AddOrInviteForm", () => ({ AddOrInviteForm: () => null }));
+vi.mock("@/lib/capacity", () => vi.importActual("../../lib/capacity"));
+vi.mock("@/lib/format-bytes", () => vi.importActual("../../lib/format-bytes"));
+vi.mock("@/lib/subscription-tabs", () => vi.importActual("../../lib/subscription-tabs"));
+vi.mock("@/lib/usage-bar", () => vi.importActual("../../lib/usage-bar"));
+vi.mock("@/components/admin/parts", () => vi.importActual("../admin/parts"));
+vi.mock("@/components/demo/AccountNeededSheet", () => ({ useInAppShell: () => shell.inApp }));
+vi.mock("@/components/subscriptions/WebOnly", () => vi.importActual("../subscriptions/WebOnly"));
+vi.mock("@/components/upgrade/useUpgrade", () => ({
+  useUpgrade: () => ({ refused: () => false, popup: null }),
+  FamilyUpgradeButton: ({ limit, label }: { limit: object; label: string }) =>
+    createElement("button", { "aria-label": label, "data-limit": JSON.stringify(limit) }, "Upgrade"),
+}));
+vi.mock("@/components/family/AddOrInviteForm", () => ({ AddOrInviteForm: () => "the invite form" }));
 vi.mock("@/components/family/ColorSwatches", () => vi.importActual("./ColorSwatches"));
 vi.mock("@/components/family/FamilyChecks", () => vi.importActual("./FamilyChecks"));
-vi.mock("@/components/family/FamilyTabs", () => vi.importActual("./FamilyTabs"));
+vi.mock("@/components/family/FamilyMembers", () => vi.importActual("./FamilyMembers"));
 vi.mock("@/components/family/LoginEditor", () => vi.importActual("./LoginEditor"));
 vi.mock("@/components/family/LoginsList", () => ({ LoginsList: () => "the logins list" }));
 vi.mock("@/components/family/MemberRow", () => vi.importActual("./MemberRow"));
-vi.mock("@/components/family/OpenInvitations", () => vi.importActual("./OpenInvitations"));
 vi.mock("@/components/family/PersonDot", () => vi.importActual("./PersonDot"));
+vi.mock("@/components/family/SendAgain", () => vi.importActual("./SendAgain"));
 vi.mock("@/components/filter/PickSheet", () => ({
   PickSheet: ({ name, label, disabled }: { name: string; label: string; disabled?: boolean }) =>
     createElement("button", { disabled }, `${name}: ${label}`),
 }));
 
+import { familyDashboard } from "../../lib/family-dashboard";
 import type { AdminPerson } from "../../lib/member-queries";
 import type { MemberLogin } from "../../lib/members";
 import type { OwnFamilyPerson } from "../../lib/own-family-queries";
-import { FamilyTabs } from "./FamilyTabs";
+import { FamilyDashboard } from "./FamilyDashboard";
+import { FamilyName } from "./FamilyName";
 import { LoginEditor } from "./LoginEditor";
 import { OwnFamilyAdmin } from "./OwnFamilyAdmin";
 import { PeopleTab } from "./PeopleTab";
@@ -67,24 +78,20 @@ const family = { id: "f1", name: "The Holm family", memberIds: ["p1", "p2", "p3"
 const PEOPLE = [person("p1", "Alex"), person("p2", "Bo"), person("p3", "Caro")];
 
 const text = (html: string) => html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-const rowsOf = (html: string) => html.split("<li").slice(1).map((row) => text(`<li${row.split("</li>")[0]}`));
-const tabsOf = (html: string) => [...html.matchAll(/<button[^>]*role="tab"[^>]*>(.*?)<\/button>/g)].map((m) => m[1]);
+const rowsOf = (html: string) => html.split(/<li(?=[ >])/).slice(1).map((row) => text(`<li${row.split("</li>")[0]}`));
 
-const superAdmin = () =>
+const superAdmin = (inviteOpen = false) =>
   renderToStaticMarkup(
-    createElement(
-      FamilyTabs,
-      null,
-      createElement(PeopleTab, {
-        only: family,
-        families: [family],
-        people: PEOPLE,
-        logins: LOGINS,
-        colors: {},
-        viewerEmail: "Alex@example.com",
-        invitePersonId: null,
-      }),
-    ),
+    createElement(PeopleTab, {
+      only: family,
+      inviteOpen,
+      families: [family],
+      people: PEOPLE,
+      logins: LOGINS,
+      colors: {},
+      viewerEmail: "Alex@example.com",
+      invitePersonId: null,
+    }),
   );
 
 const OWN: OwnFamilyPerson[] = [
@@ -92,31 +99,32 @@ const OWN: OwnFamilyPerson[] = [
   { id: "p2", name: "Bo", isAdmin: false, isSelf: false, login: { email: "bo@example.com", status: "invited" } },
   { id: "p3", name: "Caro", isAdmin: false, isSelf: false, login: null },
 ];
-const familyAdmin = () =>
-  renderToStaticMarkup(createElement(OwnFamilyAdmin, { familyId: "f1", familyName: family.name, people: OWN, colors: {} }));
-
-beforeEach(() => {
-  address.tab = "people";
-});
+const familyAdmin = (inviteOpen = false) =>
+  renderToStaticMarkup(createElement(OwnFamilyAdmin, { familyId: "f1", familyName: family.name, people: OWN, colors: {}, inviteOpen }));
 
 describe("the family's page for who manages it", () => {
-  it("has the people with their logins, and opens them for the old tab names", () => {
-    for (const tab of ["people", "logins"]) {
-      address.tab = tab;
-      expect(tabsOf(superAdmin())).toEqual(["Family members", "Invite"]);
-      expect(rowsOf(superAdmin())).toEqual([
-        "Alex You Super admin Active alex@example.com",
-        "Bo Invited bo@example.com",
-        "Caro No login",
-      ]);
-      expect(superAdmin()).not.toContain("the logins list");
-      expect(tabsOf(familyAdmin())).toEqual(["Family members", "Invite"]);
-      expect(rowsOf(familyAdmin())).toEqual([
-        "Alex You Family admin Active alex@example.com",
-        "Bo Invited bo@example.com",
-        "Caro No login",
-      ]);
+  it("has the people with their logins, and the invitation to send again in the row it is about", () => {
+    expect(rowsOf(superAdmin())).toEqual([
+      "Alex You Super admin Active alex@example.com",
+      "Bo Invited bo@example.com Send again",
+      "Caro No login",
+    ]);
+    expect(superAdmin()).not.toContain("the logins list");
+    expect(rowsOf(familyAdmin())).toEqual([
+      "Alex You Family admin Active alex@example.com",
+      "Bo Invited bo@example.com Send again",
+      "Caro No login",
+    ]);
+  });
+
+  it("has no tabs, and opens the invite form in place", () => {
+    for (const html of [superAdmin(), familyAdmin()]) {
+      expect(html).not.toContain('role="tab"');
+      expect(text(html)).toContain("Family members Invite");
+      expect(html).not.toMatch(/the invite form|Add someone/);
     }
+    expect(superAdmin(true)).toContain("the invite form");
+    expect(familyAdmin(true)).toContain("Add someone");
   });
 
   it("gives a family admin no way to change their own row", () => {
@@ -137,12 +145,57 @@ describe("one login behind the pencil", () => {
     expect(html).not.toContain("Remove login");
   });
 
-  it("can be changed, invited again and removed when it is someone else's", () => {
+  it("can be changed and removed when it is someone else's", () => {
     const html = editor(LOGINS[1], false);
     expect(html).toContain("<button>Role: Member");
     expect(html).toContain("Belongs to: Bo");
-    expect(html).toContain("Send again");
     expect(html).toContain("Remove login");
-    expect(editor(login({ id: "m3" }), false)).not.toContain("Send again");
+  });
+});
+
+describe("the title", () => {
+  const title = (rename: (() => Promise<{ ok: true }>) | null) =>
+    renderToStaticMarkup(createElement(FamilyName, { name: family.name, rename }));
+
+  it("is the family's name, with a pencil only for who may rename it", () => {
+    expect(text(title(null))).toBe(family.name);
+    expect(title(null)).not.toContain("<button");
+    expect(title(async () => ({ ok: true }))).toContain('aria-label="Rename the family"');
+  });
+});
+
+describe("the dashboard", () => {
+  const board = (showPlans: boolean, people = 2) =>
+    renderToStaticMarkup(
+      createElement(FamilyDashboard, {
+        familyId: "f1",
+        view: familyDashboard({
+          planId: "plus",
+          storage: { usedBytes: 1024 ** 3, limitBytes: 20 * 1024 ** 3, fraction: 0.05, overLimit: false, full: false },
+          people,
+          figures: { vacations: 4, seen: 4, photos: 80, days: 30, years: 2, firstYear: 2025, lastYear: 2026, countries: 3, sharedCountries: 1 },
+          isAdmin: true,
+          admins: ["Alex"],
+          showPlans,
+        }),
+      }),
+    );
+  const LINK = "/settings/subscription?tab=family";
+
+  it("leads to the subscriptions, and to the popup from the card that is running out when one is", () => {
+    expect(board(true)).toContain("See all subscriptions");
+    expect(board(true, 5)).toContain('aria-label="Upgrade for more family members"');
+    expect(board(true, 5)).not.toContain("See all subscriptions");
+    expect(board(true, 5).replaceAll("&quot;", '"')).toContain(JSON.stringify({ kind: "people", familyId: "f1" }));
+  });
+
+  it("has no way there in the iPhone app, also when the server did not recognise it", () => {
+    expect(board(false, 5)).not.toContain(LINK);
+    shell.inApp = true;
+    const html = board(true, 5);
+    shell.inApp = false;
+    expect(html).not.toContain(LINK);
+    expect(html).not.toContain("Upgrade");
+    expect(text(html)).toContain("Family members 5 of 5");
   });
 });

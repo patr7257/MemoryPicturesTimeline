@@ -15,12 +15,12 @@ import {
 import { AddOrInviteForm } from "@/components/family/AddOrInviteForm";
 import { ColorSwatches } from "@/components/family/ColorSwatches";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
-import { FAMILY_PANEL } from "@/components/family/FamilyTabs";
+import { FamilyMembers } from "@/components/family/FamilyMembers";
 import { LoginEditor } from "@/components/family/LoginEditor";
 import { LoginsList } from "@/components/family/LoginsList";
 import { MemberRow } from "@/components/family/MemberRow";
-import { OpenInvitations } from "@/components/family/OpenInvitations";
 import { PersonDot } from "@/components/family/PersonDot";
+import { SendAgain } from "@/components/family/SendAgain";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,7 +34,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TabsContent } from "@/components/ui/tabs";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import {
   NO_FAMILY,
   defaultFilter,
@@ -47,7 +47,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
-import type { LoginEntry, MemberLogin } from "@/lib/members";
+import { loginRights, type LoginEntry, type MemberLogin } from "@/lib/members";
 import { isPaletteKey, takenColorsOf } from "@/lib/person-colors";
 import { LEAVING_NOTE, soleTripsNote } from "@/lib/share-rules";
 
@@ -87,6 +87,7 @@ function PersonCard({
   const [picked, setPicked] = useState<string[]>(person.familyIds);
   const dirty = !sameSet(picked, person.familyIds);
   const hasLogin = person.logins.length > 0;
+  const { refused, popup } = useUpgrade();
 
   function saveName(e: React.FormEvent) {
     e.preventDefault();
@@ -113,7 +114,7 @@ function PersonCard({
     startTransition(async () => {
       const res = await setPersonFamilies(person.id, picked);
       if (res.ok) toast.success("Saved");
-      else toast.error(res.error);
+      else if (!refused(res)) toast.error(res.error);
     });
   }
 
@@ -176,6 +177,7 @@ function PersonCard({
 
   if (own) {
     const email = own.viewerEmail.toLowerCase();
+    const waiting = own.logins.filter((l) => loginRights(l.email === email, l.status).sendAgain);
     return (
       <MemberRow
         name={person.name}
@@ -183,6 +185,11 @@ function PersonCard({
         role={own.logins.some((l) => l.role === "super_admin") ? "Super admin" : null}
         isSelf={own.logins.some((l) => l.email === email)}
         logins={own.logins}
+        action={
+          waiting.length > 0
+            ? waiting.map((l) => <SendAgain key={l.id} name={person.name} email={l.email} send={() => resendInvite(l.id)} />)
+            : undefined
+        }
         open={renaming}
         onToggle={() => (renaming ? cancelRename() : setRenaming(true))}
       >
@@ -281,17 +288,17 @@ function PersonCard({
           </Button>
         </div>
       )}
+      {popup}
     </li>
   );
 }
 
 // Everyone a super admin manages, one family at a time: the People tab of
-// /admin. With `only` it is the page of that one family, as the panels of
-// FamilyTabs: no other family is named, and removing someone takes them out of
-// the family, not out of the app.
+// /admin. With `only` it is the people on that one family's page: no other family
+// is named, and removing someone takes them out of the family, not out of the app.
 export function PeopleTab({
   only = null,
-  openInvite,
+  inviteOpen = false,
   families,
   people,
   logins,
@@ -301,8 +308,8 @@ export function PeopleTab({
   takenColors,
 }: {
   only?: FamilyWithMembers | null;
-  // With `only`: opens the tab that holds the form.
-  openInvite?: () => void;
+  // With `only`, where the form is behind "Invite": start with it open.
+  inviteOpen?: boolean;
   families: FamilyWithMembers[];
   people: AdminPerson[];
   logins: LoginEntry[];
@@ -315,6 +322,7 @@ export function PeopleTab({
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLDivElement>(null);
   const [deleting, setDeleting] = useState<AdminPerson | null>(null);
+  const [inviting, setInviting] = useState(inviteOpen);
   // The key remounts the form so a new prefill takes effect.
   const [form, setForm] = useState({
     key: 0,
@@ -360,7 +368,7 @@ export function PeopleTab({
     const person = personId ? people.find((p) => p.id === personId) : undefined;
     if (person) setFilter(filterForPerson(person, activeFilter));
     setForm((f) => ({ key: f.key + 1, personId, email, sendEmail }));
-    openInvite?.();
+    setInviting(true);
     formRef.current?.scrollIntoView({ block: "start" });
   }
 
@@ -396,52 +404,38 @@ export function PeopleTab({
         initialPersonId={form.personId}
         prefillEmail={form.email}
         defaultSendEmail={form.sendEmail}
-        onDone={() => startInvite(null, "", true)}
+        onDone={() => (only ? setInviting(false) : startInvite(null, "", true))}
       />
     </div>
   );
 
-  const peopleList = (
-    <section aria-labelledby="people-heading" className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 id="people-heading" className={only ? "sr-only" : "font-hand flex-1 text-2xl"}>
-          {only ? "Family members" : `People${activeName && `: ${activeName}`}`}
-        </h2>
-        {!only && missingColors > 0 && (
-          <Button variant="outline" className={btn} disabled={pending} onClick={giveColors}>
-            <Palette data-icon="inline-start" />
-            Give everyone a colour
-          </Button>
-        )}
-      </div>
-      {shown.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-4 text-muted-foreground">
-          Nobody in {activeName || "this view"} yet. Add the first person {only ? "in the Invite tab" : "above"}.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {shown.map((p) => (
-            <PersonCard
-              key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
-              person={p}
-              families={families}
-              takenKeys={new Set(taken[p.id])}
-              hex={colors[p.id]}
-              own={
-                only && {
-                  logins: shownLogins.filter((l): l is MemberLogin => l.kind === "member" && l.personId === p.id),
-                  people: personOptions,
-                  viewerEmail,
-                }
+  const rows =
+    shown.length === 0 ? (
+      <p className="rounded-lg border border-dashed p-4 text-muted-foreground">
+        Nobody in {activeName || "this view"} yet. {only ? "Press Invite to add the first person." : "Add the first person above."}
+      </p>
+    ) : (
+      <ul className="flex flex-col gap-3">
+        {shown.map((p) => (
+          <PersonCard
+            key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
+            person={p}
+            families={families}
+            takenKeys={new Set(taken[p.id])}
+            hex={colors[p.id]}
+            own={
+              only && {
+                logins: shownLogins.filter((l): l is MemberLogin => l.kind === "member" && l.personId === p.id),
+                people: personOptions,
+                viewerEmail,
               }
-              onRemove={setDeleting}
-              onInvite={(id) => startInvite(id, "", true)}
-            />
-          ))}
-        </ul>
-      )}
-    </section>
-  );
+            }
+            onRemove={setDeleting}
+            onInvite={(id) => startInvite(id, "", true)}
+          />
+        ))}
+      </ul>
+    );
   const loginsList = (
     <LoginsList
       logins={shownLogins}
@@ -492,18 +486,13 @@ export function PeopleTab({
   if (only) {
     return (
       <>
-        <TabsContent value="people" className={FAMILY_PANEL}>
-          {peopleList}
-        </TabsContent>
-        <TabsContent value="invite" className={FAMILY_PANEL}>
-          {addForm}
-          <OpenInvitations
-            list={shownLogins.flatMap((l) =>
-              l.kind === "member" && l.status === "invited" ? [{ id: l.id, name: l.personName, email: l.email }] : [],
-            )}
-            send={resendInvite}
-          />
-        </TabsContent>
+        <FamilyMembers
+          invite={inviting ? form.key : null}
+          onInvite={(open) => (open ? startInvite(null, "", true) : setInviting(false))}
+          form={addForm}
+        >
+          {rows}
+        </FamilyMembers>
         {removeDialog}
       </>
     );
@@ -537,7 +526,20 @@ export function PeopleTab({
 
       {addForm}
 
-      {peopleList}
+      <section aria-labelledby="people-heading" className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 id="people-heading" className="font-hand flex-1 text-2xl">
+            People{activeName && `: ${activeName}`}
+          </h2>
+          {missingColors > 0 && (
+            <Button variant="outline" className={btn} disabled={pending} onClick={giveColors}>
+              <Palette data-icon="inline-start" />
+              Give everyone a colour
+            </Button>
+          )}
+        </div>
+        {rows}
+      </section>
 
       {loginsList}
 

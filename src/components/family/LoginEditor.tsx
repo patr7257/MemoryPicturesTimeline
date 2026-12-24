@@ -1,10 +1,10 @@
 "use client";
 
 // One login of someone, opened from their row on the family's page: its role,
-// whose it is, the invitation and taking the login away. The person stays.
+// whose it is, and taking the login away. The person stays.
 import { useState, useTransition } from "react";
 
-import { removeMember, resendInvite, updateMember } from "@/actions/family";
+import { removeMember, updateMember } from "@/actions/family";
 import { PickSheet } from "@/components/filter/PickSheet";
 import {
   AlertDialog,
@@ -19,8 +19,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { LOGIN_ROLES, loginRights, type MemberLogin } from "@/lib/members";
 import { toast } from "@/lib/toast";
-
-import { SendAgain } from "./OpenInvitations";
 
 const btn = "h-11 px-3 text-sm pointer-fine:h-9";
 const pickClass = "text-base md:pointer-fine:h-9 md:pointer-fine:text-sm";
@@ -117,15 +115,10 @@ export function LoginEditor({
           This is your own login. You cannot remove or demote it, so you cannot lock yourself out.
         </p>
       )}
-      {(may.sendAgain || may.removeLogin) && (
-        <div className="flex flex-wrap gap-2">
-          {may.sendAgain && <SendAgain name={login.personName} email={login.email} send={() => resendInvite(login.id)} />}
-          {may.removeLogin && (
-            <Button variant="destructive" className={btn} disabled={pending} onClick={() => setRemoving(true)}>
-              Remove login
-            </Button>
-          )}
-        </div>
+      {may.removeLogin && (
+        <Button variant="destructive" className={`${btn} self-start`} disabled={pending} onClick={() => setRemoving(true)}>
+          Remove login
+        </Button>
       )}
 
       <AlertDialog open={removing} onOpenChange={setRemoving}>

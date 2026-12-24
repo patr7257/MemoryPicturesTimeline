@@ -82,11 +82,22 @@ export function UpgradeButton({ feature, className, children }: { feature: Featu
 // Opens the family's popup: <FamilyUpgradeButton limit={{ kind: "storage", familyId }}>.
 // kind: "people", "vacations", "storage", or "plan" for no limit in particular. Who
 // may upgrade, and that the iPhone app shows no price, is decided on the server.
-export function FamilyUpgradeButton({ limit, className, children }: { limit: FamilyLimit; className?: string; children: React.ReactNode }) {
+export function FamilyUpgradeButton({
+  limit,
+  label,
+  className,
+  children,
+}: {
+  limit: FamilyLimit;
+  // For screen readers, where the words alone do not say what for.
+  label?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
   const { openFamily, popup } = useUpgrade();
   return (
     <>
-      <Button type="button" variant="outline" onClick={() => openFamily(limit)} className={cn("h-11 px-4 text-sm", className)}>
+      <Button type="button" aria-label={label} onClick={() => openFamily(limit)} className={cn("h-11 px-4 text-sm", className)}>
         {children}
       </Button>
       {popup}
