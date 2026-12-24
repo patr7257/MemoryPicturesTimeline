@@ -22,11 +22,11 @@ export type Plan = {
   recommended: boolean;
 };
 
-const MAX_STORAGE_BYTES = 200 * GB;
+const MAX_STORAGE_BYTES = 80 * GB;
 
 export const PLANS: Record<PlanId, Plan> = {
   free: { id: "free", name: "Free", storageBytes: 2 * GB, maxVacations: 10, maxPhotosPerVacation: 5, monthlyDkk: 0, yearlyDkk: null, forSale: true, recommended: false },
-  plus: { id: "plus", name: "Plus", storageBytes: 50 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
+  plus: { id: "plus", name: "Plus", storageBytes: 20 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
   max: { id: "max", name: "Max", storageBytes: MAX_STORAGE_BYTES, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 59, yearlyDkk: 590, forSale: true, recommended: false },
   // The first families: as much room as Max, never for sale, and full personal
   // access for everyone in them (person-access.ts).

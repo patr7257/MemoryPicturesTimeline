@@ -12,8 +12,8 @@ the free vacation and photo counts and the personal extras are not.
 - **Personal subscription**: extra features for one person, in every family
   they are in. The rows marked Premium below are the extras; which tier
   holds which is in `PERSON_PLAN_COPY`.
-- **Existing families** stay on the founder plan for good: no limits, and
-  every extra for the people in them.
+- **Existing families** stay on the founder plan for good: the storage of Max,
+  and every extra for the people in them, for as long as they are in one.
 - **Lapsed**: extras switch off and a family above the free size goes
   read-only. Nothing is deleted without long notice.
 - **Not a backup**: said on `/subscriptions`; sign-up and the terms must say

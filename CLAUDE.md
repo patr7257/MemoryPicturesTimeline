@@ -387,7 +387,8 @@ multi-tenancy work.
 - **Plans and the storage limit**: every number (plan sizes, prices, the
   people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
   into copy. `families.plan` holds a plan id; the existing families are on
-  `founder` (no limit). `PLANS_VERIFIED` is true: `/subscriptions` (family and
+  `founder` (the storage of Max, not for sale, and full personal access for
+  everyone in one: `effectivePersonAccess` in `src/lib/person-access.ts`). `PLANS_VERIFIED` is true: `/subscriptions` (family and
   personal plans; payment does not exist yet) is public. While false it is a 404 for everyone
   but a super admin. `photos.bytes` is the stored size (original plus both
   resized copies, set at finalize; `pnpm backfill:photo-bytes` fills old

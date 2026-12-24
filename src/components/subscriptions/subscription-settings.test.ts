@@ -13,6 +13,7 @@ vi.mock("@/components/settings/parts", () => vi.importActual("../settings/parts"
 vi.mock("@/components/family/FamilyStorage", () => vi.importActual("../family/FamilyStorage"));
 vi.mock("@/components/demo/AccountNeededSheet", () => ({ useInAppShell: () => shell.inApp }));
 
+import type { PersonAccess } from "../../lib/person-access";
 import { PERSON_PLANS, PLANS_FOR_SALE } from "../../lib/plans";
 import { SubscriptionSettings, type FamilySubscription } from "./SubscriptionSettings";
 
@@ -20,13 +21,15 @@ const family: FamilySubscription = {
   name: "The Holm family",
   plan: "plus",
   counts: undefined,
-  storage: { usedBytes: 16 * 1024 ** 2, limitBytes: 50 * 1024 ** 3, fraction: 0, overLimit: false, full: false },
+  storage: { usedBytes: 16 * 1024 ** 2, limitBytes: 20 * 1024 ** 3, fraction: 0, overLimit: false, full: false },
   isAdmin: true,
   admins: ["Alex", "Bo"],
 };
-const render = (showPlans: boolean, over: Partial<FamilySubscription> | null = {}) =>
+const open: PersonAccess = { planId: "globetrotter", reason: "not-sold-yet" };
+const founder: PersonAccess = { planId: "globetrotter", reason: "founder-family" };
+const render = (showPlans: boolean, over: Partial<FamilySubscription> | null = {}, access = open) =>
   renderToStaticMarkup(
-    createElement(SubscriptionSettings, { showPlans, family: over && { ...family, ...over }, severalFamilies: false }),
+    createElement(SubscriptionSettings, { showPlans, access, family: over && { ...family, ...over }, severalFamilies: false }),
   );
 const cardsOf = (html: string) => [...html.matchAll(/id="pick-(\w+)"/g)].map((m) => m[1]);
 
@@ -67,10 +70,19 @@ describe("SubscriptionSettings on the web", () => {
     expect(render(true, { plan: "free" })).not.toContain("Nothing to pay<");
   });
 
-  it("offers nothing bigger to a family without a limit, and marks no card", () => {
+  it("offers nothing bigger to a founder family, and marks no card", () => {
     const html = render(true, { plan: "founder" });
-    expect(html).toContain("Founder has no limit");
+    expect(html).toContain("Founder has as much room as Max");
     expect(html).not.toContain("Family&#x27;s plan<");
+  });
+
+  it("tells someone in a founder family why they have everything, and marks that plan", () => {
+    const html = render(true, { plan: "founder" }, founder);
+    expect(html).toContain("Full access, because you are in a founder family");
+    expect(html).not.toContain("Everything is open");
+    const at = html.indexOf('id="pick-globetrotter"');
+    expect(html.slice(0, at)).not.toContain("Your plan<");
+    expect(html.slice(at)).toContain("Your plan<");
   });
 
   it("works without a family", () => {
@@ -80,15 +92,16 @@ describe("SubscriptionSettings on the web", () => {
 
 describe("SubscriptionSettings in the iPhone app", () => {
   // App Store guideline 3.1.3(f).
-  const expectNothingForSale = (html: string) => {
+  const expectNothingForSale = (html: string, label = "Everything is open") => {
     expect(cardsOf(html)).toEqual([]);
     expect(html).not.toMatch(/\d kr\b|<button|\/subscriptions|[Pp]aid|[Pp]ay\b|bought|Opens soon|Recommended/);
-    expect(html).toContain("Everything is open");
+    expect(html).toContain(label);
     expect(html).toContain("The Holm family");
   };
 
   it("shows no price, no plan to buy and no link when the server knows the app", () => {
     for (const plan of ["free", "plus", "founder"]) expectNothingForSale(render(false, { plan }));
+    expectNothingForSale(render(false, { plan: "founder" }, founder), "Full access, because you are in a founder family");
   });
 
   it("shows none either when only the browser side knows it", () => {

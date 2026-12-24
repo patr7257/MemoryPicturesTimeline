@@ -52,17 +52,24 @@ export function SubscriptionSettings({
         </h3>
         <p className="mt-1 mb-3 text-pretty text-muted-foreground">Extras for you. They follow you into every family you are in.</p>
         <SettingsCard>
-          <SettingsRow label="Everything is open">
-            Countries, reminders and all slideshows are available to you.
-            {showPlans && <WebOnly> You pay nothing, and the paid plans cannot be bought yet.</WebOnly>}
-          </SettingsRow>
+          {founder ? (
+            <SettingsRow label="Full access, because you are in a founder family">
+              Countries, reminders and all slideshows are yours for as long as you are in it.
+              {showPlans && <WebOnly> You pay nothing.</WebOnly>}
+            </SettingsRow>
+          ) : (
+            <SettingsRow label="Everything is open">
+              Countries, reminders and all slideshows are available to you.
+              {showPlans && <WebOnly> You pay nothing, and the paid plans cannot be bought yet.</WebOnly>}
+            </SettingsRow>
+          )}
         </SettingsCard>
         {showPlans && (
           <WebOnly>
             <PlanPicker
               label="Plans for you"
               cards={personCards()}
-              currentId={PERSON_PLAN_NOW}
+              currentId={founder ? access.planId : PERSON_PLAN_NOW}
               text={{ ...PICKER_TEXT, current: "Your plan" }}
             />
           </WebOnly>
@@ -91,8 +98,8 @@ export function SubscriptionSettings({
             </SettingsCard>
             {showPlans && family.isAdmin && (
               <WebOnly>
-                {plan.storageBytes === null && (
-                  <p className="mt-6 text-pretty">{plan.name} has no limit, so none of these would give your family more room.</p>
+                {plan.id === "founder" && (
+                  <p className="mt-6 text-pretty">{plan.name} has as much room as {PLANS.max.name}, so none of these would give your family more.</p>
                 )}
                 <PlanPicker
                   label="Plans for the family"

@@ -154,9 +154,9 @@ limit can bite a real customer, "Sort later" must pick a family first.
 | Id | Name | Storage | Month | Year |
 |---|---|---|---|---|
 | `free` | Free | 2 GB | 0 kr | |
-| `plus` | Plus | 50 GB | 19 kr | not set |
-| `max` | Max | 500 GB | 59 kr | not set |
-| `founder` | Founder | no limit | not for sale | |
+| `plus` | Plus | 20 GB | 19 kr | not set |
+| `max` | Max | 80 GB | 59 kr | not set |
+| `founder` | Founder | same as Max | not for sale | |
 
 `PLANS_VERIFIED = false` sits beside them. While false, `/pricing`
 exists only for super admins and `/admin` shows a notice linking issue #18.
@@ -196,7 +196,7 @@ Totals   4 families   17 people   9 logins   212 vacations   8,431 photos
 
 Families
 Name      Plan       People  Logins  Vacations  Photos  Storage            Last upload
-Robel     [Founder]  6 / 8   4       140        6,020   29.8 GB  no limit  2 days ago
+Robel     [Founder]  6 / 8   4       140        6,020   29.8 GB of 80 GB   2 days ago
 Hansen    [Free   ]  5 / 8   3       60         2,100   1.9 GB of 2 GB #   3 weeks ago
 
 Needs attention

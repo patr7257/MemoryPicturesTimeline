@@ -51,7 +51,8 @@ export async function photosIn(tripId: string, db: Reader = getDb()): Promise<nu
   return Number(row?.n ?? 0);
 }
 
-// The plan of a vacation's home family; an unplaced vacation has no limits.
+// The plan of a vacation's home family, for the counted limits. An unplaced
+// vacation reads as a plan that counts nothing.
 export async function planOfFamily(familyId: string | null): Promise<string> {
   if (familyId === null) return "founder";
   const [row] = await getDb().select({ plan: families.plan }).from(families).where(eq(families.id, familyId));
