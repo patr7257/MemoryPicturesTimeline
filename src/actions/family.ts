@@ -27,6 +27,7 @@ import {
   normalizeEmail,
   parseRole,
 } from "@/lib/members";
+import { announceJoined } from "@/lib/notifications/announce";
 import { colorTaken } from "@/lib/color-queries";
 import { colorsForMissing, isPaletteKey, newColorKey } from "@/lib/person-colors";
 import { deleteObjects, r2Configured } from "@/lib/r2";
@@ -168,6 +169,7 @@ export async function setFamilyPeople(
           .insert(familyPeople)
           .values(ids.map((personId) => ({ familyId, personId })))
           .onConflictDoNothing();
+        announceJoined(familyId, ids.filter((id) => !now.get(familyId)?.includes(id)));
       }
       const others = ids.length > 0 ? notInArray(familyPeople.personId, ids) : undefined;
       const left = await tx
@@ -231,6 +233,7 @@ export async function addPerson(input: {
         await tx
           .insert(familyPeople)
           .values(familyIds.map((familyId) => ({ familyId, personId: row.id })));
+        for (const familyId of familyIds) announceJoined(familyId, [row.id]);
       }
       return row.id;
     });
@@ -398,6 +401,7 @@ export async function setPersonFamilies(
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))
           .onConflictDoNothing();
+        for (const id of ids) if (!now.get(id)?.includes(personId)) announceJoined(id, [personId]);
       }
       const others = ids.length > 0 ? notInArray(familyPeople.familyId, ids) : undefined;
       const left = await tx

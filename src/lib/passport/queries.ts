@@ -278,6 +278,16 @@ export async function getPassportView(viewer: Viewer, personId: string | null): 
   });
 }
 
+// The rank level of every login of these people, for the bell: each is told only
+// about their own.
+export async function rankLevels(personIds: readonly string[]): Promise<{ userId: string; level: number }[]> {
+  const now = Date.now();
+  return [...(await loadFacts(personIds)).values()].flatMap((facts) => {
+    const level = progressOf(facts, now, regionOf).rank.level;
+    return (facts.login?.userIds ?? []).map((userId) => ({ userId, level }));
+  });
+}
+
 // The viewer's own rank, for the navigation. Null without a person. It sits on
 // every page, so a failure is logged and shows no rank instead of an error.
 export const getRankProgress = cache(async (viewer: Viewer): Promise<RankProgress | null> => {

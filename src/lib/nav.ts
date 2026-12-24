@@ -11,6 +11,7 @@ export type NavSection =
   | "countries"
   | "family"
   | "admin"
+  | "notifications"
   | "settings";
 
 // The family's page is /settings/my-family/<id>; without an id it leads to the
@@ -98,7 +99,8 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["members", "family"],
   ["admin", "admin"],
   ["settings", "settings"],
-  ["notifications", "settings"],
+  // Behind the bell, so neither a tab nor the avatar is highlighted.
+  ["notifications", "notifications"],
   ["account", "settings"],
 ];
 
