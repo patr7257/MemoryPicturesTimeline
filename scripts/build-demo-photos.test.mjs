@@ -21,7 +21,6 @@ const run = (cwd, originals) =>
 
 const credit = {
   id: "demo-p-test",
-  file: "a.jpg",
   title: "A",
   author: "B",
   sourceUrl: "https://example.org/a",
@@ -34,7 +33,7 @@ async function originals(credits) {
   await sharp({ create: { width: 1600, height: 1200, channels: 3, background: "#468" } })
     .withExif({ IFD0: { Copyright: "secret-marker" } })
     .jpeg()
-    .toFile(path.join(dir, "a.jpg"));
+    .toFile(path.join(dir, "demo-p-test.jpg"));
   fs.writeFileSync(path.join(dir, "credits.json"), JSON.stringify(credits));
   return dir;
 }
@@ -71,9 +70,21 @@ test("refuses a licence that forbids use, and writes nothing", async () => {
   }
 });
 
-test("fails without originals or with an empty list", async () => {
+test("credits an unlisted family picture as AI made", async () => {
+  const root = tmp("root-");
+  const dir = await originals([credit]);
+  fs.copyFileSync(path.join(dir, "demo-p-test.jpg"), path.join(dir, "demo-photo-x-f1.jpg"));
+  const result = run(root, dir);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const json = JSON.parse(fs.readFileSync(path.join(root, "src", "lib", "demo", "photos.json"), "utf8"));
+  assert.equal(json["demo-photo-x-f1"].licence, "AI-made (ElevenLabs)");
+  assert.equal(json["demo-photo-x-f1"].author, "Vacation Timeline");
+  assert.equal(json["demo-photo-x-f1"].sourceUrl, "");
+});
+
+test("fails without originals or with an empty folder", async () => {
   assert.equal(run(tmp("root-")).status, 1);
-  const empty = run(tmp("root-"), await originals([]));
+  const empty = run(tmp("root-"), tmp("empty-"));
   assert.equal(empty.status, 1);
   assert.match(empty.stdout, /no photos/);
 });
