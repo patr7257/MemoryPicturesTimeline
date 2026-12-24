@@ -10,17 +10,16 @@ import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { nextPace, planFlight, progressAt, smooth, smoother, startLevel, type Pace } from "@/lib/flight-plan";
-import { HOME_NAME, clamp } from "@/lib/globe-math";
+import { HOME_NAME, clamp, latLngToVec, slerp, vecToLatLng } from "@/lib/globe-math";
 import { imgUrl } from "@/lib/img-url";
 import { cn } from "@/lib/utils";
 import { loadLandMask } from "../land";
 import type { FlightTarget } from "../types";
-import { isCoarsePointer } from "../webgl";
 import type { GlobeView } from "./globe-view";
 import { ProgressLine, type ProgressHandle } from "./ProgressLine";
 import { onMap, paintGlobe, routePath, routeView } from "./route-map";
 import type { Stage } from "./stage";
-import { latLngToVec, slerp } from "@/lib/globe-math";
+import { flightDevice } from "./warm";
 
 export type FlightShellProps = {
   target: FlightTarget;
@@ -140,7 +139,7 @@ export function FlightShell({ target, stage, view, quiet, open, arrived, onDone 
         }
         playing = ready;
         mode = "film";
-        pace = { level: startLevel(deviceOf()), slow: 0, tooSlow: false };
+        pace = { level: startLevel(flightDevice()), slow: 0, tooSlow: false };
         ready.film.setLevel(pace.level);
         resize();
         ready.film.setRoute(flight, view, screenColour(haze));
@@ -313,8 +312,7 @@ export function FlightShell({ target, stage, view, quiet, open, arrived, onDone 
     }
 
     function slerpLng(share: number): number {
-      const p = slerp(latLngToVec(flight.from.lat, flight.from.lng), latLngToVec(flight.to.lat, flight.to.lng), share);
-      return (Math.atan2(-p[2], p[0]) * 180) / Math.PI;
+      return vecToLatLng(slerp(latLngToVec(flight.from.lat, flight.from.lng), latLngToVec(flight.to.lat, flight.to.lng), share)).lng;
     }
 
     const onKey = (e: KeyboardEvent) => {
@@ -448,9 +446,4 @@ function screenColour(el: HTMLElement): [number, number, number] {
   g.fillRect(0, 0, 1, 1);
   const [r, gr, b] = g.getImageData(0, 0, 1, 1).data;
   return [r / 255, gr / 255, b / 255];
-}
-
-export function deviceOf() {
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  return { coarse: isCoarsePointer(), memoryGb: nav.deviceMemory, cores: nav.hardwareConcurrency };
 }

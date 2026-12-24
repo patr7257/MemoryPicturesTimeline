@@ -9,6 +9,8 @@ export type GlobeView = {
   tan: number;
   // The canvas in the window, in CSS pixels.
   box: { left: number; top: number; width: number; height: number };
+  // Of the corners of that box, in pixels.
+  round: number;
 };
 
 let source: (() => GlobeView) | null = null;

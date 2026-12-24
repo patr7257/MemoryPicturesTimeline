@@ -80,6 +80,14 @@ export function GlobeOfMemories({
   );
   const selected = pins.find((t) => t.id === selectedId) ?? null;
   const shown = pins.find((t) => t.id === hoveredId) ?? selected;
+  // A vacation is picked: the flight to it is likely, and takes a while to set up.
+  const shownId = shown?.id;
+  const preload = flight?.preload;
+  useEffect(() => {
+    if (!shownId || !preload) return;
+    const id = window.setTimeout(preload, 250);
+    return () => window.clearTimeout(id);
+  }, [shownId, preload]);
   const pinKey = pins.map((t) => t.id).join("|");
   // The row unmounts while the globe is hidden: re-attach when it comes back.
   const { edges, page } = useScrollArea(chipsRef, "x", `${pref}|${pinKey}`);

@@ -26,6 +26,7 @@ import {
   pinWorldHeight,
   pxToWorld,
 } from "@/lib/globe-pins";
+import { shareGlobeView } from "./flight/globe-view";
 import { isCoarsePointer } from "./webgl";
 import {
   COL,
@@ -521,6 +522,18 @@ export function createGlobeScene(opts: GlobeSceneOptions): GlobeScene | null {
   };
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
+  const unshare = shareGlobeView(() => {
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    return {
+      lat: view.lat,
+      lng: view.lon,
+      dist: view.dist,
+      tan: Math.tan((camera.fov * Math.PI) / 360),
+      box: { left, top, width, height },
+      round: host.parentElement ? parseFloat(getComputedStyle(host.parentElement).borderTopLeftRadius) || 0 : 0,
+    };
+  });
+
   return {
     setTrips,
     select,
@@ -528,6 +541,7 @@ export function createGlobeScene(opts: GlobeSceneOptions): GlobeScene | null {
     zoomBy,
     setPaused: (p) => stage.setPaused(p),
     dispose() {
+      unshare();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);
