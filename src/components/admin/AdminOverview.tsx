@@ -22,6 +22,7 @@ import {
   project,
   promisedBytes,
   r2MonthlyUsd,
+  r2Rate,
   shortMonth,
   WARN_FRACTION,
   whenReached,
@@ -142,7 +143,7 @@ export function AdminOverview({ data, now }: { data: Data; now: Date }) {
           />
         </Tiles>
         <p className="max-w-3xl text-sm text-pretty text-muted-foreground">
-          The price is {R2_RATES[R2_RATES.length - 1].usdPerGbMonth} USD per GB a month
+          The price is {r2Rate(thisMonth)} USD per GB a month
           {nextRate && `, and ${nextRate.usdPerGbMonth} USD from ${day(nextRate.from)}`}. Showing photos and downloads cost nothing extra up to{" "}
           {n(R2_FREE.classB)} reads a month; {n(R2_FREE.classA)} writes are free too, and this month&apos;s uploads took about {n(writes)}. Checked{" "}
           {day(SERVICE_PRICES_CHECKED)}.
