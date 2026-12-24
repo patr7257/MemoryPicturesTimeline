@@ -243,6 +243,23 @@ export const pushDispatchLog = pgTable("push_dispatch_log", {
   sentAt: timestamp("sent_at").defaultNow().notNull(),
 });
 
+// Using the app, for XP (src/lib/passport/events.ts). One row per thing that
+// counts: the key makes a repeat a no-op, and day is the Copenhagen day. What a
+// row is worth is decided on read.
+export const xpEvents = pgTable(
+  "xp_events",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    key: text("key").notNull(),
+    day: date("day").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })],
+);
+
 // One row is one country for one person. status is "visited", "wishlist" or
 // "dismissed" (validated in the server actions). note and non-visited rows are
 // private to the person (src/lib/access-policy.ts).

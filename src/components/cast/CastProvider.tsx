@@ -32,6 +32,7 @@ import {
   type ViewEntry,
 } from "@/lib/cast/remote-core";
 import type { CastPlatform, CastSender } from "@/lib/cast/sender";
+import { useXpEvent } from "@/lib/passport/report";
 
 export type CastApi = {
   platform: CastPlatform;
@@ -161,6 +162,9 @@ export function CastProvider({ children }: { children: React.ReactNode }) {
     () => active?.session.getSnapshot() ?? null,
     () => null,
   );
+
+  useXpEvent("cast_connected", { when: snapshot?.sender.connected === true });
+  useXpEvent("slideshow_finished", { when: snapshot?.tv?.show?.ended === true });
 
   // A slideshow found on (re)connecting opens the remote, once.
   const hasShow = !!snapshot?.tv?.show;

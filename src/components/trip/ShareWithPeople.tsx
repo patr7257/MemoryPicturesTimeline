@@ -12,6 +12,7 @@ import { setTripShares } from "@/actions/trips";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ResponsiveDialog } from "@/components/vacations/ResponsiveDialog";
+import { reportXp } from "@/lib/passport/report";
 import { toggleId } from "@/lib/vacations-view";
 
 type Person = { id: string; name: string };
@@ -88,6 +89,7 @@ function ShareBody({
         return;
       }
       toast.success("Sharing saved");
+      if (selected.length > 0) reportXp("vacation_shared", { tripId });
       router.refresh();
       onDone();
     } catch {

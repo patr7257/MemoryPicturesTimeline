@@ -113,7 +113,10 @@ function dbStore(viewer: Viewer): CountryStore {
 }
 
 function afterWrite(result: CountryActionResult): CountryActionResult {
-  if (result.ok) revalidatePath("/countries");
+  if (result.ok) {
+    revalidatePath("/countries");
+    revalidatePath("/passport");
+  }
   return result;
 }
 

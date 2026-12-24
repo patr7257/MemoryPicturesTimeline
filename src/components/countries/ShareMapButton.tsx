@@ -12,6 +12,7 @@ import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import type { CountryStats } from "@/lib/countries";
 import type { MapFills } from "@/lib/country-map-style";
+import { reportXp } from "@/lib/passport/report";
 import { composeShareImage, shareFileName, shareFills, type ShareSubject } from "@/lib/share-map-image";
 
 import type { MapCapture } from "./CountriesMap";
@@ -84,6 +85,7 @@ export function ShareMapButton({
       } else {
         download(file);
       }
+      reportXp("map_shared");
     } catch (err) {
       // A cancelled share sheet is the person's choice, not a failure.
       // Errors stay until dismissed (frontend-ui-patterns CMP-02).

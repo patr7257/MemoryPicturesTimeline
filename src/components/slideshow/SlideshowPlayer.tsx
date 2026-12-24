@@ -33,6 +33,7 @@ import { VacationStage } from "@/components/slideshow/VacationStage";
 import { Button } from "@/components/ui/button";
 import { nextStop } from "@/lib/focus-loop";
 import { imgUrl } from "@/lib/img-url";
+import { useXpEvent } from "@/lib/passport/report";
 import {
   stepIndex,
   tripCountOf,
@@ -130,6 +131,7 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
     }));
   }
   const running = playing && !ended && loaded;
+  useXpEvent("slideshow_finished", { when: ended });
 
   function go(dir: 1 | -1, alsoFailed?: string) {
     const skip = new Set<number>();

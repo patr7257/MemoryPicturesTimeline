@@ -71,6 +71,13 @@
       "when": 1798030768180,
       "tag": "0009_drop_old_domain_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798118381067,
+      "tag": "0010_passport_xp_events",
+      "breakpoints": true
     }
   ]
 }
