@@ -49,6 +49,12 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // The example's photos: public files that hardly ever change. After the rule
+      // for pages, because the last rule that matches decides.
+      {
+        source: "/demo-photos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
       // The push worker is registered by path: never cache it.
       {
         source: "/sw.js",

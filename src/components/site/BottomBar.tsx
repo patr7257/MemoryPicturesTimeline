@@ -36,7 +36,7 @@ import {
 } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-export const MAIN_ICONS: Partial<Record<NavSection, LucideIcon>> = {
+const MAIN_ICONS: Partial<Record<NavSection, LucideIcon>> = {
   timeline: Images,
   vacations: Plane,
   passport: Stamp,
