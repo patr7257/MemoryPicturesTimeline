@@ -134,7 +134,7 @@ export async function inviteInOwnFamily(input: {
 
 export async function setOwnFamilyRole(familyId: string, personId: string, role: FamilyRole): Promise<ActionResult> {
   if (role !== "admin" && role !== "member") return fail("Choose a role");
-  return asAdmin(familyId, async (tx, _viewer, list) => {
+  return asAdmin<object>(familyId, async (tx, _viewer, list) => {
     const decision = decideRole(list, personId, role);
     if (!decision.ok) return decision;
     await tx
@@ -149,7 +149,7 @@ export async function setOwnFamilyRole(familyId: string, personId: string, role:
 // at once; their tags and the photos they uploaded stay with the vacations, what
 // was only shared with them does not.
 export async function removeFromOwnFamily(familyId: string, personId: string): Promise<ActionResult> {
-  return asAdmin(familyId, async (tx, viewer, list) => {
+  return asAdmin<object>(familyId, async (tx, viewer, list) => {
     const decision = decideRemove(list, personId, viewer.personId);
     if (!decision.ok) return decision;
     await tx

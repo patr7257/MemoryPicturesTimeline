@@ -242,7 +242,7 @@ export async function addPerson(input: {
       }
       return { id: row.id };
     });
-    if ("full" in added) return familyFull(added.full);
+    if (added.full !== undefined) return familyFull(added.full);
     refresh();
     return { ok: true, id: added.id };
   } catch (err) {
