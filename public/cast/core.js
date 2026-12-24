@@ -13,7 +13,7 @@
   var STILL_AWAKE_MS = 30 * 60 * 1000;
   var RETRY_FIRST_MS = 1000;
   var RETRY_MAX_MS = 30 * 1000;
-  var EXPIRED_TEXT = "Open Vacations on your phone to continue";
+  var EXPIRED_TEXT = "Open Vacation Timeline on your phone to continue";
 
   function copy(source, changes) {
     return Object.assign({}, source, changes);

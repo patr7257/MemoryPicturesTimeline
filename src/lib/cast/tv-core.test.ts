@@ -109,7 +109,7 @@ describe("pass", () => {
     hello("a", "anna")();
     play(3);
     dispatch({ type: "unauthorized", pass: state.pass });
-    expect(screen()).toMatchObject({ name: "message", text: "Open Vacations on your phone to continue" });
+    expect(screen()).toMatchObject({ name: "message", text: "Open Vacation Timeline on your phone to continue" });
     expect(sent()[0]).toEqual({ to: "a", message: { v: 1, type: "error", code: "pass_invalid" } });
     wait(MIN);
     hello("a", "anna", "new")();

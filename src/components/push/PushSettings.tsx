@@ -92,7 +92,7 @@ export function PushSettings() {
             Tap <Share className="inline size-4" aria-label="Share" /> in Safari.
           </li>
           <li>Choose &quot;Add to Home Screen&quot;.</li>
-          <li>Open Vacations from the Home Screen and switch notifications on here.</li>
+          <li>Open Vacation Timeline from the Home Screen and switch notifications on here.</li>
         </ol>
       </div>
     );

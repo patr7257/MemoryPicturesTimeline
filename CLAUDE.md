@@ -2,7 +2,7 @@
 
 Vacation Timeline: family photo timeline at `https://vacationtimeline.com`
 (`https://memories.patrickrobel.dk` and `www` redirect there, `next.config.ts`). The app is called "Vacation Timeline"
-and "Vacations" under a phone's icon; "memories" lives on only in internal
+everywhere, also under a phone's icon; "memories" lives on only in internal
 identifiers (bundle id, Cast plugin and namespace, bucket, storage keys). Private:
 family-only login, photos never publicly reachable.
 
@@ -79,14 +79,40 @@ multi-tenancy work.
   deletes, in the same transaction, every vacation on which they were the
   only tagged person, with its photos; the stored image files go after the
   commit (best effort).
-- **Public pages and sign-up**: `/` (signed out), `/subscriptions` and
-  `/signup` are public; Log in opens as a dialog from `PublicHeader`. `/login`
+- **Public pages and sign-up**: `/` (signed out), `/subscriptions`, `/signup`,
+  `/welcome` and `/demo` are public; Log in opens as a dialog from `PublicHeader`. `/login`
   is a page only for the iPhone app and home-screen installs
   (`isAppUserAgent`), any other browser is sent to `/?login=1`. The app's
   "Create account" opens `/signup` in Safari. Sign-up works only with
   `SIGNUP_OPEN=1`: the form stores a `signup_requests` row and mails a sign-in
   link, and `/signup/complete` then makes the person, the login and the family
-  (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`).
+  (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`) and leads once to
+  `/signup/plan` (cookie `vt.plan`), where only Free can be picked while nothing
+  is for sale. Inside the iPhone app nothing is priced or sold: `/signup/plan`
+  and `/subscriptions` lead away (`isAppUserAgent`).
+- **Invitations**: the mail's button opens `/app/link?invite=`; looking changes
+  nothing, "Join" posts to `/api/auth/invite/accept` (`src/lib/invite-plugin.ts`)
+  and signs the person in, once, within `INVITE_TTL_DAYS`. A used or expired link
+  offers the normal login with the address filled in, a newer mail kills the older
+  link, and someone else's session is never replaced without asking. Rules in
+  `src/lib/invite.ts` (tested with a fake store), database in
+  `src/lib/invite-server.ts`; only a hash is kept, in Better Auth's
+  `verification` table. Families run by a super admin and those that run
+  themselves send the same mail (`sendInvite`).
+- **Walkthrough**: "How it works" (`src/components/walkthrough/`, seven steps,
+  loaded on demand from the question mark in every header) ends in "Demo tour",
+  "Create account" or logging in. `/welcome` is the same as a page; the iPhone app
+  shows it once per device before `/login` (`appEntry`). Its photos are the
+  example family's; a test compares every id and text with the example's data.
+- **The example** (`/demo`): the app's real screens with the invented Holm
+  family, prerendered, no session and no database. Data in `src/lib/demo/`, ids
+  start with `demo-`, photos are files in `public/demo-photos` written with
+  `photos.json` by `scripts/build-demo-photos.mjs` (never by hand; credits on
+  `/demo/credits`, pictures of the family are AI-made). Shared components ask
+  `useDemo()`: links stay under `/demo`, whatever would write opens "Account
+  needed". Nothing there may call `/api` or a server action, also not for someone
+  signed in: `import-guard.test.ts` walks the imports. A new shared component that
+  writes needs its proof there.
 - **Families that run themselves** (`families.self_run`, made by sign-up, on the
   Free plan): their admins (`family_people.role`) add, invite, promote and
   remove people on the family's page (`src/actions/own-family.ts`, rules in
@@ -125,8 +151,31 @@ multi-tenancy work.
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. The Subscription tab
-  shows no prices and no link to them in the iPhone app.
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. Profile is
+  where a person sets their own name, initials (`person_initials`, default from the
+  name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
+  Subscription tab keeps two things apart: the person's own subscription and the
+  family's, whose plans only an admin of the family sees. In the iPhone app it
+  shows no price, no plan to buy and no link to them (`WebOnly`, and the server
+  asks `isAppUserAgent`).
+- **Passport** (`/passport`, tabs `?tab=ranks` and `?tab=family`,
+  `?person=<id>` for someone else's): a booklet with a stamp per country and
+  vacation, XP, ten ranks and the family race. All of it is worked out on read;
+  only `xp_events` is stored. Rules are pure in `src/lib/passport/` (`stamps.ts`,
+  `xp.ts` with every value and cap in `XP_RULES`, `ranks.ts`, `challenges.ts`);
+  `queries.ts` loads and `view.ts` redacts. A person's XP is the same for every
+  viewer, so `queries.ts` reads vacations the viewer may not open: only numbers and
+  the redacted view may leave it. Days, weeks and months are Copenhagen ones.
+  Design: `docs/superpowers/specs/2026-12-24-passport-xp-design.md`.
+- **XP events**: using the app is reported by `reportXp` or `useXpEvent`
+  (`src/lib/passport/report.ts`) to `/api/xp`, which accepts known kinds and
+  visible vacations only and counts a repeat once. It is best effort and says
+  nothing on `/demo`. A missing table counts as empty (`isMissingTable`).
+- **Stamps**: `stamp-catalog.json` and `stamp-shapes.json` hold a look and a
+  silhouette per country, written by `scripts/gen-stamp-catalog.mjs` (a rerun
+  keeps every existing look; only a `motif` may be set by hand). Server only: the
+  browser gets the designs of one passport. Drawn by
+  `src/components/passport/stamps/StampArt.tsx`.
 - **Active family**: a viewer looks at one family at a time, chosen under
   Settings, Active family (`/settings/family`) or in the avatar menu, kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
@@ -150,8 +199,11 @@ multi-tenancy work.
   bare URL is the viewer's own map, `pick=none` means nothing picked, and there
   is no any or all.
 - **Person colours**: `people.color` holds a key of the fixed palette in
-  `src/lib/person-colors.ts` (unique per person, set by a super admin on
-  a family's page or `/admin`); `resolvePersonColors` gives a stable fallback for a null.
+  `src/lib/person-colors.ts`, chosen by the person under Settings or by a super
+  admin. People who share a family have different ones, strangers may have the
+  same: the code checks it with the families locked (`colorTaken` in
+  `src/lib/color-queries.ts`), the database does not. `resolvePersonColors` gives a
+  stable fallback for a null and for the second of two equal ones in a list.
   "Shared" is one fixed colour. Map colours are hex: MapLibre cannot parse
   oklch.
 - **3D**: `three` is only ever loaded lazily (`next/dynamic` with
@@ -239,7 +291,7 @@ multi-tenancy work.
 - **typedRoutes**: after adding a route, run `pnpm build` (or dev) once to
   regenerate route types, else `pnpm check-types` fails on Link hrefs.
 - **Installable PWA**: one static manifest `public/manifest.webmanifest`
-  (scope `/`, short_name "Vacations") linked via `metadata.manifest` in
+  (scope `/`, short_name "Vacation Timeline") linked via `metadata.manifest` in
   `src/app/layout.tsx`, plus `appleWebApp` metadata and `src/app/apple-icon.png`.
   Icons regenerate from `src/app/icon.svg` via `node scripts/gen-app-icons.mjs`
   (sharp; also writes the monochrome `public/icons/badge-96.png`).
