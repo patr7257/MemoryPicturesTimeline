@@ -11,6 +11,9 @@ export type StorageInfo = {
   full: boolean;
 };
 
+// What a plan that counts vacations allows, and how many there are.
+export type VacationCount = { used: number; max: number; photosPerVacation: number | null };
+
 export type FamilyStorageFacts = {
   id: string;
   plan: string | null;

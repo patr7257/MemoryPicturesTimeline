@@ -318,7 +318,7 @@ export function VacationsOverview({
         open={creating}
         onOpenChange={setCreating}
         title="New vacation"
-        description="Tag who was there. They will be able to see it."
+        description="Say who was there and who can see it."
       >
         {creating && !demo && (
           <VacationForm

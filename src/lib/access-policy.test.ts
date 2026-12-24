@@ -223,6 +223,9 @@ describe("families, shares and tags", () => {
     ["pCy", cy],
   ]);
 
+  // The vacation's home family for the share plans below.
+  const family = ["pAnn", "pBo"];
+
   it("canSeePerson: super admin, self, or a shared family", () => {
     expect(canSeePerson(admin, cy)).toBe(true);
     expect(canSeePerson(bo, bo_)).toBe(true); // self
@@ -258,12 +261,12 @@ describe("families, shares and tags", () => {
     expect(canShareWith(admin, cy)).toBe(true);
   });
   it("planShareChange never removes a share the viewer could not have made", () => {
-    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
     }); // pCy (other family) untouched
-    expect(planShareChange(bo, { current: ["pAnn", "pCy"], ticked: [], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pAnn", "pCy"], ticked: [], targets, family })).toEqual({
       ok: true,
       add: [],
       remove: ["pAnn"],
@@ -283,13 +286,13 @@ describe("families, shares and tags", () => {
   });
 
   it("planShareChange ignores duplicates and a kept share the viewer could not have made", () => {
-    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
     });
     // pCy was shared by the other family; posting it back ticked is not a refusal.
-    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pCy", "pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pCy", "pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
@@ -297,15 +300,32 @@ describe("families, shares and tags", () => {
   });
 
   it("planShareChange refuses the whole save on any target that is not pickable", () => {
-    expect(planShareChange(bo, { current: [], ticked: ["pCy"], targets })).toEqual({ ok: false, refused: ["pCy"] });
-    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pZed"], targets })).toEqual({
+    expect(planShareChange(bo, { current: [], ticked: ["pCy"], targets, family })).toEqual({ ok: false, refused: ["pCy"] });
+    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pZed"], targets, family })).toEqual({
       ok: false,
       refused: ["pZed"],
     }); // unknown id
-    expect(planShareChange(admin, { current: [], ticked: ["pCy"], targets })).toEqual({
+  });
+  it("planShareChange: nobody adds someone outside the vacation's family, a super admin neither", () => {
+    expect(planShareChange(admin, { current: [], ticked: ["pCy"], targets, family })).toEqual({
+      ok: false,
+      refused: ["pCy"],
+    });
+    expect(planShareChange(admin, { current: [], ticked: ["pAnn"], targets, family })).toEqual({
       ok: true,
-      add: ["pCy"],
+      add: ["pAnn"],
       remove: [],
+    });
+    // One that is there already is kept while ticked and goes when unticked.
+    expect(planShareChange(admin, { current: ["pCy"], ticked: ["pCy"], targets, family })).toEqual({
+      ok: true,
+      add: [],
+      remove: [],
+    });
+    expect(planShareChange(admin, { current: ["pCy"], ticked: [], targets, family })).toEqual({
+      ok: true,
+      add: [],
+      remove: ["pCy"],
     });
   });
   it("canTagPerson: people the viewer sees, and anyone already tagged", () => {

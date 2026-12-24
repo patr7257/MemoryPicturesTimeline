@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { FamilyStorage } from "@/components/family/FamilyStorage";
 import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
-import type { StorageInfo } from "@/lib/family-storage";
+import type { StorageInfo, VacationCount } from "@/lib/family-storage";
 import { planOf, type PersonPlanId } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
 
@@ -15,8 +15,8 @@ import { WebOnly } from "./WebOnly";
 export type FamilySubscription = {
   name: string;
   plan: string | null;
-  // "3 of 10 vacations" for a plan that counts them; the storage otherwise.
-  counts: string | undefined;
+  // For a plan that counts vacations; the storage is shown otherwise.
+  counts: VacationCount | undefined;
   storage: StorageInfo | undefined;
   isAdmin: boolean;
   // The admins this viewer may see, by name.
@@ -81,7 +81,7 @@ export function SubscriptionSettings({
             <SettingsCard>
               <SettingsRow label={family.name}>
                 <p className="mb-1 text-foreground">{plan.name}</p>
-                {family.counts ? <p className="text-sm tabular-nums">{family.counts}</p> : <FamilyStorage info={family.storage} />}
+                <FamilyStorage info={family.storage} counts={family.counts} />
               </SettingsRow>
               <SettingsRow label="Managed by">{managedBy(family)}</SettingsRow>
             </SettingsCard>

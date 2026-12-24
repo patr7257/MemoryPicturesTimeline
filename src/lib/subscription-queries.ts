@@ -10,7 +10,7 @@ import { isSuperAdmin, resolveRole, type Viewer } from "@/lib/access-policy";
 import { getVisiblePeople } from "@/lib/family-queries";
 import { familyStorageViews } from "@/lib/family-storage";
 import { loadFamilyStorage } from "@/lib/family-storage-queries";
-import { vacationCountLines } from "@/lib/own-family-queries";
+import { vacationCounts } from "@/lib/own-family-queries";
 
 // Who manages a family: its own admins when it runs itself, otherwise the super
 // admins, of whom a viewer is only told the ones they may see.
@@ -42,7 +42,7 @@ export async function getFamilySubscription(viewer: Viewer, familyId: string): P
   const [admins, storage, counts] = await Promise.all([
     adminsOf(viewer, familyId, row.selfRun),
     familyStorageViews([familyId], loadFamilyStorage),
-    vacationCountLines([familyId]),
+    vacationCounts([familyId]),
   ]);
   return {
     name: row.name,

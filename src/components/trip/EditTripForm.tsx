@@ -20,8 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
 import type { HomeFamilyLabel } from "@/lib/home-family";
-import { needsSomeone, outsideFamilies } from "@/lib/share-rules";
-import type { TripSharing } from "@/lib/share-queries";
+import { needsSomeone, outsideFamilies, type TripSharing } from "@/lib/share-rules";
 import { ShareWithPeople } from "./ShareWithPeople";
 
 type Person = { id: string; name: string };
@@ -157,7 +156,7 @@ export function EditTripForm({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label>Who was along?</Label>
+        <Label>Who was there</Label>
         {allPeople.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No people to tag yet; add them to the family first.
@@ -174,10 +173,10 @@ export function EditTripForm({
         )}
       </div>
 
-      {sharing?.canShare && sharing.targets.length > 0 && (
+      {sharing?.canShare && (
         <div className="flex flex-col items-start gap-2">
-          <Label>Shared with</Label>
-          <ShareWithPeople tripId={trip.id} people={sharing.targets} sharedIds={sharing.sharedIds} />
+          <Label>Who can see it</Label>
+          <ShareWithPeople tripId={trip.id} sharing={sharing} />
         </div>
       )}
 
