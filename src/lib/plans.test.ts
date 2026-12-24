@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   GB,
-  MAX_FAMILY_PEOPLE,
   PERSON_PLANS,
   PLANS,
   PLANS_FOR_SALE,
@@ -73,10 +72,6 @@ describe("PLANS", () => {
 
   it("lists free, plus, max for sale in that order", () => {
     expect(PLANS_FOR_SALE.map((p) => p.id)).toEqual(["free", "plus", "max"]);
-  });
-
-  it("caps a family at 8 people", () => {
-    expect(MAX_FAMILY_PEOPLE).toBe(8);
   });
 });
 

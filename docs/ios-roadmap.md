@@ -38,7 +38,7 @@ check it live before relying on it).
 |---|---|
 | Subscription prices, plan sizes, free trial | Placeholders in `src/lib/plans.ts`, tracked in the pricing issue. Storage cost is small (R2: the rates in `src/lib/plans.ts`, egress free), so price on value, not cost |
 | Do paid plans unlock features as well as storage | Undecided: see `docs/free-vs-premium.md` |
-| What happens to the current family when sign-up opens | The current families are on the founder plan for good: the storage of Max and every personal extra, free |
+| What happens to the current family when sign-up opens | The current families are on the founder plan for good: the limits of Max and every personal extra, free |
 | Brand and domain for a product sold to strangers | Today `memories.patrickrobel.dk`. A new domain later means new AASA hosts, passkey rpID and magic-link host: decide before Phase C |
 | What a lapsed subscription does | Recommended: read-only, never delete photos without long notice |
 

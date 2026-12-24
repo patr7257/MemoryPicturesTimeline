@@ -128,6 +128,7 @@ const TALKS: Record<string, string> = {
   "src/components/demo/signup-state.ts": "asks /signup/state whether sign-up is open",
   "src/lib/use-app-version-gate.ts": "asks /version.json which build is live",
   "src/lib/app-shell.ts": "only holds the address of a sign-in link, requests nothing",
+  "src/components/globe/flight/assets.ts": "reads the flight's picture files, the fixed list in flight-files.ts",
   "src/components/cast/CastProvider.tsx": "the provider that asks is never mounted here (checked below)",
 };
 

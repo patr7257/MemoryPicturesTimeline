@@ -11,6 +11,10 @@ const h = vi.hoisted(() => ({
   rows: [] as { userId: string; plan: string }[],
   viewer: { userId: "u1", personId: "11111111-1111-4111-8111-111111111111", familyIds: ["f"], role: "member" },
   cores: [] as string[],
+  // The real plans, with the switch in the hands of the test.
+  withSwitch(real: object): object {
+    return Object.defineProperty({ ...real }, "PERSON_PLANS_ENFORCED", { get: () => h.enforced, enumerable: true });
+  },
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("react", async (actual) => ({ ...(await actual<object>()), cache: (f: unknown) => f }));
@@ -19,12 +23,8 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => (h.cookie ? { value: h.cookie } : undefined) }),
   headers: async () => new Headers({ "user-agent": h.ua }),
 }));
-const plans = async (actual: () => Promise<object>) => {
-  const real = await actual();
-  return Object.defineProperty({ ...real }, "PERSON_PLANS_ENFORCED", { get: () => h.enforced, enumerable: true });
-};
-vi.mock("./plans", async (actual) => plans(actual as never));
-vi.mock("@/lib/plans", async () => plans(() => vi.importActual("./plans")));
+vi.mock("./plans", async (actual) => h.withSwitch(await actual<object>()));
+vi.mock("@/lib/plans", async () => h.withSwitch(await vi.importActual<object>("./plans")));
 vi.mock("@/db", () => {
   const q = { from: () => q, innerJoin: () => q, where: async () => h.rows };
   return { getDb: () => ({ select: () => q }) };

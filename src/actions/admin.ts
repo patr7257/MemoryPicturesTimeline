@@ -31,7 +31,7 @@ const store: AdminStore = {
   async placeTrip(tripId, familyId) {
     return getDb().transaction(async (tx) => {
       const [family] = await tx.select({ plan: families.plan }).from(families).where(eq(families.id, familyId)).for("update");
-      if (!vacationFits(family?.plan ?? "free", await vacationsIn(familyId, tx))) return "full";
+      if (!vacationFits(family?.plan ?? "free", await vacationsIn(familyId, tx))) return "full" as const;
       const rows = await tx
         .update(trips)
         .set({ familyId })

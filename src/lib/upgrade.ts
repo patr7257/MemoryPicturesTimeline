@@ -106,7 +106,8 @@ function joinOr(names: readonly string[]): string {
 // or a kind that is not full yet). family: null for someone outside it, who is told
 // nothing about it.
 export function familyOffer(kind: LimitKind, family: LimitedFamily | null, inApp: boolean): UpgradeOffer {
-  const base = { title: TITLES[kind], plan: null, list: [], sale: null };  if (family === null) {
+  const base = { title: TITLES[kind], plan: null, list: [], sale: null };
+  if (family === null) {
     return { ...base, text: "It belongs to another family, which has no room for more.", note: `${STAYS} Someone in that family can make room.` };
   }
   const current = planOf(family.plan);

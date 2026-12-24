@@ -228,8 +228,8 @@ export async function updateTrip(input: UpdateTripInput): Promise<ActionResult> 
       // Locked, as for a new vacation (createTrip).
       const [family] = await tx.select({ plan: families.plan }).from(families).where(eq(families.id, to)).for("update");
       const plan = family?.plan ?? "free";
-      if (!vacationFits(plan, await vacationsIn(to, tx))) return "vacations";
-      if (!photosFit(plan, await photosIn(current.id, tx), 0)) return "photos";
+      if (!vacationFits(plan, await vacationsIn(to, tx))) return "vacations" as const;
+      if (!photosFit(plan, await photosIn(current.id, tx), 0)) return "photos" as const;
       await tx.update(trips).set(patch).where(eq(trips.id, input.id));
       return null;
     });
