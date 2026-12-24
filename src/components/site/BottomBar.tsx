@@ -1,7 +1,8 @@
 "use client";
 
-// The phone's bottom bar. It lists the main pages; on a settings page it is the
-// settings menu instead, with a way back pinned at the left.
+// The phone's bottom bar, in the app and in the example under /demo. It lists the
+// main pages; on a settings page it is the settings menu instead, with a way back
+// pinned at the left.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -16,13 +17,16 @@ import {
   KeyRound,
   MapPin,
   Plane,
+  Stamp,
   User,
   Users,
   type LucideIcon,
 } from "lucide-react";
 
+import { useAppHref } from "@/components/demo/DemoProvider";
 import {
   activeSection,
+  appPath,
   inSettings,
   PHONE_TABS,
   phoneSection,
@@ -35,6 +39,7 @@ import { cn } from "@/lib/utils";
 const MAIN_ICONS: Partial<Record<NavSection, LucideIcon>> = {
   timeline: Images,
   vacations: Plane,
+  passport: Stamp,
   map: MapPin,
   countries: Globe,
   family: Users,
@@ -82,7 +87,8 @@ export function BottomBar() {
   const pathname = usePathname();
   const settings = inSettings(pathname);
   const back = settingsBackHref(useLastPage(pathname));
-  const section = phoneSection(activeSection(pathname));
+  const section = phoneSection(activeSection(appPath(pathname)));
+  const toHref = useAppHref();
 
   return (
     <nav
@@ -121,7 +127,7 @@ export function BottomBar() {
             // Up to five fill the width; from six, half of the sixth shows.
             itemClassName="basis-[calc(100%/5.5)]"
             items={PHONE_TABS.map((tab) => ({
-              href: tab.href,
+              href: toHref(tab.href),
               label: tab.label,
               Icon: MAIN_ICONS[tab.key] ?? Images,
               active: section === tab.key,

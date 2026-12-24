@@ -57,10 +57,15 @@ export function SignUpButton({ className }: { className?: string }) {
   );
 }
 
+// Where "Log in" goes: the app's login is its own page, browsers get the dialog
+// on the front page.
+export function useLoginHref(): Route {
+  return (useInAppShell() ? "/login" : "/?login=1") as Route;
+}
+
 // Shown when something in the example needs an account of one's own.
 export function AccountNeededSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  // The app's login is its own page; browsers get the dialog on the front page.
-  const login = (useInAppShell() ? "/login" : "/?login=1") as Route;
+  const login = useLoginHref();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)]">

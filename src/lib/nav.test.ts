@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   activeSection,
   ADMIN_TAB,
+  appPath,
   desktopTabs,
   inSettings,
   NAV_TABS,
@@ -36,6 +37,7 @@ describe("activeSection", () => {
     expect(activeSection("/settings")).toBe("settings");
     expect(activeSection("/notifications")).toBe("settings");
     expect(activeSection("/countries")).toBe("countries");
+    expect(activeSection("/passport")).toBe("passport");
     expect(activeSection("/admin")).toBe("admin");
   });
 
@@ -65,12 +67,29 @@ describe("activeSection", () => {
   });
 });
 
+describe("appPath", () => {
+  it("marks the tab of the page the example shows", () => {
+    expect(activeSection(appPath("/demo/map"))).toBe("map");
+    expect(activeSection(appPath("/demo/trips/demo-trip-rome/slideshow"))).toBe("vacations");
+    expect(appPath("/demo")).toBe("/");
+  });
+
+  it("leaves every other address alone", () => {
+    for (const path of ["/", "/map", "/demographics", "/trips/demo"]) expect(appPath(path)).toBe(path);
+  });
+
+  it("is never where Back in the real settings goes", () => {
+    expect(settingsBackHref("/demo/map")).toBe("/timeline");
+  });
+});
+
 describe("NAV_TABS", () => {
   it("lists the desktop tabs in the agreed order", () => {
     expect(NAV_TABS.map((t) => t.key)).toEqual([
       "timeline",
       "vacations",
       "upload",
+      "passport",
       "map",
       "countries",
       "family",
@@ -78,7 +97,7 @@ describe("NAV_TABS", () => {
   });
 
   it("labels the tabs", () => {
-    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Upload images", "Map", "Countries", "Family"]);
+    expect(NAV_TABS.map((t) => t.label)).toEqual(["Timeline", "Vacations", "Upload images", "Passport", "Map", "Countries", "Family"]);
   });
 
   it("puts Countries directly after Map", () => {
@@ -93,6 +112,7 @@ describe("desktopTabs", () => {
       "timeline",
       "vacations",
       "upload",
+      "passport",
       "map",
       "countries",
       "family",
@@ -110,7 +130,7 @@ describe("desktopTabs", () => {
 
 describe("phone bottom bar", () => {
   it("lists the main pages, without uploading or admin", () => {
-    expect(PHONE_TABS.map((t) => t.key)).toEqual(["timeline", "vacations", "map", "countries", "family"]);
+    expect(PHONE_TABS.map((t) => t.key)).toEqual(["timeline", "vacations", "passport", "map", "countries", "family"]);
   });
 
   it("counts uploading as Vacations", () => {

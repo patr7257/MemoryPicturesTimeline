@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Download, Loader2 } from "lucide-react";
 
+import { useDemo } from "@/components/demo/DemoProvider";
 import { Button } from "@/components/ui/button";
 import { imgUrl } from "@/lib/img-url";
 import { photoFileName, savesThroughShareSheet, shareFailure } from "@/lib/save-photo";
@@ -27,6 +28,8 @@ export function SavePhotoButton({
   const [ready, setReady] = useState<File | null>(null);
   const fetching = useRef<AbortController | null>(null);
   useEffect(() => () => fetching.current?.abort(), []);
+  // The example's stock photos are not handed out.
+  const inDemo = useDemo() !== null;
 
   async function share(file: File) {
     if (!navigator.canShare?.({ files: [file] })) {
@@ -66,6 +69,8 @@ export function SavePhotoButton({
       setBusy(false);
     }
   }
+
+  if (inDemo) return null;
 
   return (
     <>

@@ -11,6 +11,7 @@ import {
   Settings,
   ShieldCheck,
   Upload,
+  Stamp,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -29,6 +30,7 @@ const ICONS: Record<NavSection, LucideIcon> = {
   timeline: Images,
   vacations: Plane,
   upload: Upload,
+  passport: Stamp,
   map: MapPin,
   countries: Globe,
   family: Users,

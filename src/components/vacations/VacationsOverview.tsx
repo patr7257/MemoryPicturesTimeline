@@ -35,6 +35,7 @@ import {
 } from "@/lib/vacations-view";
 import type { ResolvedFilter } from "@/lib/person-filter";
 import type { PersonRef } from "@/lib/queries";
+import { useDemo } from "@/components/demo/DemoProvider";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { PickSheet } from "@/components/filter/PickSheet";
 import {
@@ -75,7 +76,13 @@ export function VacationsOverview({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const state = useMemo(() => parseViewState(searchParams), [searchParams]);
+  const demo = useDemo();
+  const picked = resolved.selection.personIds;
+  const state = useMemo(() => {
+    const parsed = parseViewState(searchParams);
+    // The people of the example have no uuids, so the parser drops them.
+    return demo ? { ...parsed, person: picked } : parsed;
+  }, [searchParams, demo, picked]);
 
   // The search box keeps its own text so typing is instant; the URL follows.
   const [qInput, setQInput] = useState(state.q);
@@ -94,7 +101,7 @@ export function VacationsOverview({
   const [seenNew, setSeenNew] = useState(false);
   if (wantsNew !== seenNew) {
     setSeenNew(wantsNew);
-    if (wantsNew) setCreating(true);
+    if (wantsNew && !demo) setCreating(true);
   }
   useEffect(() => {
     if (!wantsNew) return;
@@ -151,7 +158,11 @@ export function VacationsOverview({
     });
   }
 
-  const handlers = { onQuickEdit: setEditing, onDelete: setDeleting };
+  // The example mounts none of the forms below: its buttons ask for an account.
+  const create = demo ? demo.ask : () => setCreating(true);
+  const handlers = demo
+    ? { onQuickEdit: demo.ask, onDelete: demo.ask }
+    : { onQuickEdit: setEditing, onDelete: setDeleting };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -164,14 +175,13 @@ export function VacationsOverview({
             </p>
           </div>
           <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-            <Button onClick={() => setCreating(true)} className="h-11 px-2 md:h-8 md:px-2.5">
+            <Button onClick={create} className="h-11 px-2 md:h-8 md:px-2.5">
               <Plus />
               New vacation
             </Button>
             <Button
               variant="outline"
-              nativeButton={false}
-              render={<Link href="/upload" />}
+              {...(demo ? { onClick: demo.ask } : { nativeButton: false, render: <Link href="/upload" /> })}
               className="h-11 bg-card px-2 md:h-8 md:px-2.5"
             >
               <Upload />
@@ -181,7 +191,7 @@ export function VacationsOverview({
         </header>
 
         {vacations.length === 0 ? (
-          <EmptyAll onCreate={() => setCreating(true)} />
+          <EmptyAll onCreate={create} />
         ) : (
           <>
             <dl className="grid grid-cols-[1fr_1fr_1.9fr_1fr] divide-x divide-border border border-border bg-card md:grid-cols-4 md:gap-3 md:divide-x-0 md:border-0 md:bg-transparent">
@@ -310,7 +320,7 @@ export function VacationsOverview({
         title="New vacation"
         description="Tag who was there. They will be able to see it."
       >
-        {creating && (
+        {creating && !demo && (
           <VacationForm
             people={people}
             viewerPersonId={viewerPersonId}
@@ -322,7 +332,9 @@ export function VacationsOverview({
         )}
       </ResponsiveDialog>
 
-      <QuickEditVacation trip={editing} people={people} families={families} onClose={() => setEditing(null)} />
+      {!demo && (
+        <QuickEditVacation trip={editing} people={people} families={families} onClose={() => setEditing(null)} />
+      )}
 
       <AlertDialog
         open={deleting !== null}

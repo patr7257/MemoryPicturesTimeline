@@ -70,6 +70,8 @@ export type PostcardBackProps = {
   onTurn: () => void;
   // The photo now belongs to another vacation: it leaves this list.
   onMoved: (photoId: string) => void;
+  // In the example: every edit button calls this instead of opening anything.
+  ask: (() => void) | null;
 };
 
 export function PostcardBack({
@@ -87,6 +89,7 @@ export function PostcardBack({
   onStateChange,
   onTurn,
   onMoved,
+  ask,
 }: PostcardBackProps) {
   const [moveOpen, setMoveOpen] = useState(false);
   const [moveTargets, setMoveTargets] = useState<TripOption[] | null>(null);
@@ -140,6 +143,7 @@ export function PostcardBack({
   const address = addressLines(photo.uploaderName, tripName);
 
   function openMove() {
+    if (ask) return ask();
     setMoveTo("");
     setMoveError(null);
     setMoveOpen(true);
@@ -172,6 +176,7 @@ export function PostcardBack({
 
   function startCaptionEdit() {
     if (!photo.canManage || captionEditing) return;
+    if (ask) return ask();
     setCaptionDraft(photo.caption ?? "");
     setCaptionError(null);
     setCaptionEditing(true);
@@ -198,6 +203,7 @@ export function PostcardBack({
 
   function startDateEdit() {
     if (!photo.canManage || dateEditing) return;
+    if (ask) return ask();
     setDateDraft(toDateInputValue(photo.takenAt));
     setTimeDraft(toTimeInputValue(photo.takenAt));
     setDateError(null);
@@ -326,6 +332,7 @@ export function PostcardBack({
                       variant="ghost"
                       className="size-11 shrink-0 text-neutral-600 hover:bg-black/5 sm:size-9"
                       onClick={() => {
+                        if (ask) return ask();
                         setLocationError(null);
                         setLocationOpen(true);
                       }}
@@ -453,7 +460,7 @@ export function PostcardBack({
                           type="button"
                           variant="ghost"
                           className="size-11 shrink-0 text-neutral-500 hover:bg-black/5 sm:size-9"
-                          onClick={() => setConfirmId(c.id)}
+                          onClick={ask ?? (() => setConfirmId(c.id))}
                           aria-label={`Delete note by ${c.authorName}`}
                         >
                           <Trash2 />
@@ -485,6 +492,7 @@ export function PostcardBack({
                   variant="ghost"
                   className="min-h-11 px-3 font-sans text-neutral-700 hover:bg-black/5"
                   onClick={() => {
+                    if (ask) return ask();
                     setNoteError(null);
                     setNoteOpen(true);
                   }}

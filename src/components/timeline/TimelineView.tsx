@@ -15,6 +15,7 @@ import { Search, SearchX, X } from "lucide-react";
 import type { TimelineYear } from "@/lib/queries";
 import type { ResolvedFilter } from "@/lib/person-filter";
 import { searchYears } from "@/lib/trip-search";
+import { useAppHref } from "@/components/demo/DemoProvider";
 import { GlobeOfMemories } from "@/components/globe/GlobeOfMemories";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { Button } from "@/components/ui/button";
@@ -34,6 +35,7 @@ export function TimelineView({
   resolved: ResolvedFilter;
 }) {
   const pathname = usePathname();
+  const toHref = useAppHref();
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") ?? "";
   const inputRef = useRef<HTMLInputElement>(null);
@@ -146,7 +148,7 @@ export function TimelineView({
               variant="outline"
               className="h-11 md:h-9"
               nativeButton={false}
-              render={<Link href="/vacations" />}
+              render={<Link href={toHref("/vacations")} />}
             >
               Open the vacations overview
             </Button>

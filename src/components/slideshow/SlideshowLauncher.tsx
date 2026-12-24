@@ -6,6 +6,7 @@ import { Minus, Play, Plus } from "lucide-react";
 
 import { CastButton } from "@/components/cast/CastButton";
 import { useCast } from "@/components/cast/CastProvider";
+import { useAppHref, useDemo } from "@/components/demo/DemoProvider";
 import { SlideshowPlayer } from "@/components/slideshow/SlideshowPlayer";
 import { Button } from "@/components/ui/button";
 import type { CastShow } from "@/lib/cast/protocol";
@@ -54,6 +55,8 @@ export function SlideshowLauncher({
   scope: CastShow["scope"];
 }) {
   const cast = useCast();
+  const demo = useDemo();
+  const toHref = useAppHref();
   const onTv = cast?.snapshot.sender.connected ? cast : null;
   const [settings, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
   const [queue, setQueue] = useState<SlideshowPhoto[] | null>(null);
@@ -150,17 +153,21 @@ export function SlideshowLauncher({
       <section className="rounded-xl border border-border bg-card p-8 text-center">
         <h2 className="font-hand text-3xl">No photos to show yet</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Photos from the vacations you can see will play here once they are uploaded.
+          {demo
+            ? "No vacation matches. Pick other people to see their photos here."
+            : "Photos from the vacations you can see will play here once they are uploaded."}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Button nativeButton={false} className="h-11 px-5 text-sm" render={<Link href="/upload" />}>
-            Upload photos
-          </Button>
+          {!demo && (
+            <Button nativeButton={false} className="h-11 px-5 text-sm" render={<Link href="/upload" />}>
+              Upload photos
+            </Button>
+          )}
           <Button
             nativeButton={false}
             variant="outline"
             className="h-11 px-5 text-sm"
-            render={<Link href="/vacations" />}
+            render={<Link href={toHref("/vacations")} />}
           >
             Back to vacations
           </Button>
