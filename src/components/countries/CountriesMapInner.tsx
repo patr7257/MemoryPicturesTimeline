@@ -24,6 +24,7 @@ import {
   type MapColors,
   type MapFills,
 } from "@/lib/country-map-style";
+import { flatMinZoom, globeFitZoom, globeMinZoom } from "@/lib/map-fit";
 import { cn } from "@/lib/utils";
 
 import type { CountriesMapProps, MapCapture } from "./CountriesMap";
@@ -128,12 +129,6 @@ function hasWebGL(): boolean {
 // The globe failed once on this page: keep the flat map and hide the switch
 // until the next full load.
 let globeBroken = false;
-
-// Zoom at which the flat world exactly spans the frame width (one world is
-// 512px wide at zoom 0), so it can never shrink to a stamp in the middle.
-const flatMinZoom = (width: number) => Math.log2(Math.max(width, 1) / 512);
-// Zoom at which the whole globe fits the frame height, with a little air.
-const globeFitZoom = (height: number) => Math.log2((Math.PI * Math.max(height, 1) * 0.84) / 512);
 
 // A capture that never settles (the globe held mid-drag) gives up.
 const CAPTURE_TIMEOUT_MS = 4000;
@@ -299,7 +294,7 @@ export default function CountriesMapInner({
       if (!map) return;
       const { width, height } = map.getContainer().getBoundingClientRect();
       const zoom = p === "globe" ? globeFitZoom(height) : flatMinZoom(width);
-      map.setMinZoom(p === "globe" ? zoom - 0.5 : zoom);
+      map.setMinZoom(p === "globe" ? globeMinZoom(height) : zoom);
       const target = { center: [10, p === "globe" ? 30 : 25] as [number, number], zoom, bearing: 0, pitch: 0 };
       // No camera animation with reduced motion.
       if (animate && !reducedMotion) map.easeTo({ ...target, duration: 300 });
@@ -392,7 +387,7 @@ export default function CountriesMapInner({
     if (!loaded || !map) return;
     const onResize = () => {
       const { width, height } = map.getContainer().getBoundingClientRect();
-      const min = applied.current === "globe" ? globeFitZoom(height) - 0.5 : flatMinZoom(width);
+      const min = applied.current === "globe" ? globeMinZoom(height) : flatMinZoom(width);
       map.setMinZoom(min);
     };
     map.on("resize", onResize);
