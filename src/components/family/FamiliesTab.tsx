@@ -136,6 +136,7 @@ function FamilyCard({
         legend={`People in ${family.name}`}
         options={people}
         selected={picked}
+        saved={family.memberIds}
         disabled={pending}
         onChange={setPicked}
       />

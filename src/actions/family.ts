@@ -19,6 +19,7 @@ import { getAdminOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
 import { cleanFamilyName, cleanIds, isUuid } from "@/lib/family-admin";
 import { FAMILY_FULL, FAMILY_HAS_VACATIONS, familiesOverCap } from "@/lib/home-family";
+import { dropSharesOnLeaving } from "@/lib/family-leave";
 import { sendInvite } from "@/lib/invite-server";
 import {
   isSelfLockout,
@@ -72,6 +73,9 @@ async function membersOf(tx: Tx, familyIds: string[]): Promise<Map<string, strin
   return map;
 }
 
+// What a delete from family_people returns, for dropSharesOnLeaving.
+const LEFT = { familyId: familyPeople.familyId, personId: familyPeople.personId };
+
 const refresh = () => revalidatePath("/", "layout");
 
 async function personExists(personId: string): Promise<boolean> {
@@ -123,7 +127,8 @@ export async function renameFamily(id: string, name: string): Promise<ActionResu
   }
 }
 
-// The people stay; only the grouping goes (family_people cascades).
+// The people stay; only the grouping goes (family_people cascades). There are no
+// shares to take back: a family that is home to a vacation is not deleted.
 export async function deleteFamily(id: string): Promise<ActionResult> {
   if (!(await getAdminOrNull())) return fail(NOT_ADMIN);
   if (!isUuid(id)) return { ok: true };
@@ -163,12 +168,13 @@ export async function setFamilyPeople(
           .insert(familyPeople)
           .values(ids.map((personId) => ({ familyId, personId })))
           .onConflictDoNothing();
-        await tx
-          .delete(familyPeople)
-          .where(and(eq(familyPeople.familyId, familyId), notInArray(familyPeople.personId, ids)));
-      } else {
-        await tx.delete(familyPeople).where(eq(familyPeople.familyId, familyId));
       }
+      const others = ids.length > 0 ? notInArray(familyPeople.personId, ids) : undefined;
+      const left = await tx
+        .delete(familyPeople)
+        .where(and(eq(familyPeople.familyId, familyId), others))
+        .returning(LEFT);
+      await dropSharesOnLeaving(tx, left);
       return true;
     });
     if (ok === "full") return fail(FAMILY_FULL);
@@ -392,12 +398,13 @@ export async function setPersonFamilies(
           .insert(familyPeople)
           .values(ids.map((familyId) => ({ familyId, personId })))
           .onConflictDoNothing();
-        await tx
-          .delete(familyPeople)
-          .where(and(eq(familyPeople.personId, personId), notInArray(familyPeople.familyId, ids)));
-      } else {
-        await tx.delete(familyPeople).where(eq(familyPeople.personId, personId));
       }
+      const others = ids.length > 0 ? notInArray(familyPeople.familyId, ids) : undefined;
+      const left = await tx
+        .delete(familyPeople)
+        .where(and(eq(familyPeople.personId, personId), others))
+        .returning(LEFT);
+      await dropSharesOnLeaving(tx, left);
       return true;
     });
     if (ok === "full") return fail(FAMILY_FULL);

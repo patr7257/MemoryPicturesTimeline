@@ -47,7 +47,7 @@ import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
 import type { LoginEntry } from "@/lib/members";
 import { isPaletteKey, takenColorsOf } from "@/lib/person-colors";
-import { soleTripsNote } from "@/lib/share-rules";
+import { LEAVING_NOTE, soleTripsNote } from "@/lib/share-rules";
 
 const FILTER_PARAM = "family";
 const btn = "h-11 pointer-fine:h-8";
@@ -210,6 +210,7 @@ function PersonCard({
           legend={`Families of ${person.name}`}
           options={families}
           selected={picked}
+          saved={person.familyIds}
           disabled={pending}
           onChange={setPicked}
         />
@@ -407,7 +408,7 @@ export function PeopleTab({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {only ? (
-              "Their vacations, photos and login stay. You can put them back under Admin, People."
+              `${LEAVING_NOTE} Their photos and login stay, and you can put them back under Admin, People.`
             ) : (
               <>
                 Their vacation tags and country marks disappear too.
