@@ -7,13 +7,16 @@
 // a stack of photos taken at one exact spot opens a grid instead. Tapping a
 // photo opens a popup with a link to its vacation.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Route } from "next";
 import Link from "next/link";
 import { Map, Marker, Popup, type MapRef } from "react-map-gl/maplibre";
 
 import "maplibre-gl/dist/maplibre-gl.css";
 
+import { tripHref } from "@/lib/demo/ids";
 import { imgUrl } from "@/lib/img-url";
 import { panToFit } from "@/lib/map-fit";
+import { useXpEvent } from "@/lib/passport/report";
 import {
   CLUSTER_MAX_ZOOM,
   createPhotoIndex,
@@ -47,6 +50,7 @@ function photoLabel(p: MapPhoto): string {
 }
 
 export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
+  useXpEvent("map_opened");
   const mapRef = useRef<MapRef>(null);
   const [view, setView] = useState<View | null>(null);
   const [open, setOpen] = useState<Open>(null);
@@ -100,7 +104,7 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
   }, [open]);
 
   return (
-    <div className="mx-auto h-[max(18rem,min(70dvh,calc(100dvh-15.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))))] max-w-5xl overflow-hidden rounded-lg border">
+    <div className="mx-auto h-[max(18rem,calc(100dvh-16.75rem-env(safe-area-inset-top)-env(safe-area-inset-bottom)))] md:max-h-[70dvh] max-w-5xl overflow-hidden rounded-lg border">
       <Map
         ref={mapRef}
         initialViewState={initialViewState}
@@ -189,7 +193,7 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
           >
             <div className="flex flex-col gap-1 p-1">
               {/* The photo opens full screen in its vacation. */}
-              <Link href={`/trips/${open.photo.tripId}?photo=${open.photo.id}`} aria-label="Open photo">
+              <Link href={`${tripHref(open.photo.tripId)}?photo=${open.photo.id}` as Route} aria-label="Open photo">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={imgUrl(open.photo.id, 400)}
@@ -202,7 +206,7 @@ export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
                 {[formatPhotoDateTime(open.photo.takenAt), open.photo.city].filter(Boolean).join(" · ") ||
                   "Date unknown"}
               </p>
-              <Link href={`/trips/${open.photo.tripId}`} className="flex items-center text-sm text-primary underline pointer-coarse:min-h-11">
+              <Link href={tripHref(open.photo.tripId)} className="flex items-center text-sm text-primary underline pointer-coarse:min-h-11">
                 Open vacation
               </Link>
             </div>

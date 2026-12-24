@@ -6,10 +6,14 @@ import { Minus, Play, Plus } from "lucide-react";
 
 import { CastButton } from "@/components/cast/CastButton";
 import { useCast } from "@/components/cast/CastProvider";
+import { useAppHref, useDemo } from "@/components/demo/DemoProvider";
 import { SlideshowPlayer } from "@/components/slideshow/SlideshowPlayer";
 import { Button } from "@/components/ui/button";
 import type { CastShow } from "@/lib/cast/protocol";
 import { Slider } from "@/components/ui/slider";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
+import type { FeatureId } from "@/lib/features";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   DEFAULT_SETTINGS,
@@ -19,6 +23,7 @@ import {
   buildVacationScreens,
   clampSeconds,
   parseSettings,
+  playableSettings,
   shuffle,
   summaryLabel,
   tripCountOf,
@@ -54,8 +59,13 @@ export function SlideshowLauncher({
   scope: CastShow["scope"];
 }) {
   const cast = useCast();
+  const demo = useDemo();
+  const toHref = useAppHref();
   const onTv = cast?.snapshot.sender.connected ? cast : null;
-  const [settings, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
+  const { isLocked, ask, popup } = useUpgrade();
+  const [chosen, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
+  const ownWay = !isLocked("slideshow_own_way");
+  const settings = playableSettings(chosen, { ownWay, projector: !isLocked("projector") });
   const [queue, setQueue] = useState<SlideshowPhoto[] | null>(null);
   const [screenQueue, setScreenQueue] = useState<VacationScreen[] | null>(null);
   const isVacation = !!vacations && settings.kind === "vacation";
@@ -69,10 +79,11 @@ export function SlideshowLauncher({
   );
   const plannedVacations = new Set(plannedScreens.map((s) => s.vacation.id)).size;
   const seconds = isVacation ? settings.screenSeconds : settings.seconds;
-  const setSeconds = (value: number) =>
-    isVacation
-      ? update({ screenSeconds: clampSeconds(value, DEFAULT_SETTINGS.screenSeconds) })
-      : update({ seconds: clampSeconds(value) });
+  function setSeconds(value: number) {
+    if (ask("slideshow_own_way")) return;
+    if (isVacation) update({ screenSeconds: clampSeconds(value, DEFAULT_SETTINGS.screenSeconds) });
+    else update({ seconds: clampSeconds(value) });
+  }
   const [playedSettings, setPlayedSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
   const startRef = useRef<HTMLButtonElement>(null);
   const scrollY = useRef(0);
@@ -89,7 +100,7 @@ export function SlideshowLauncher({
   }, []);
 
   function update(patch: Partial<SlideshowSettings>) {
-    const next = { ...settings, ...patch };
+    const next = { ...chosen, ...patch };
     setSettings(next);
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
@@ -150,17 +161,21 @@ export function SlideshowLauncher({
       <section className="rounded-xl border border-border bg-card p-8 text-center">
         <h2 className="font-hand text-3xl">No photos to show yet</h2>
         <p className="mt-2 text-sm text-muted-foreground">
-          Photos from the vacations you can see will play here once they are uploaded.
+          {demo
+            ? "No vacation matches. Pick other people to see their photos here."
+            : "Photos from the vacations you can see will play here once they are uploaded."}
         </p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
-          <Button nativeButton={false} className="h-11 px-5 text-sm" render={<Link href="/upload" />}>
-            Upload photos
-          </Button>
+          {!demo && (
+            <Button nativeButton={false} className="h-11 px-5 text-sm" render={<Link href="/upload" />}>
+              Upload photos
+            </Button>
+          )}
           <Button
             nativeButton={false}
             variant="outline"
             className="h-11 px-5 text-sm"
-            render={<Link href="/vacations" />}
+            render={<Link href={toHref("/vacations")} />}
           >
             Back to vacations
           </Button>
@@ -199,8 +214,8 @@ export function SlideshowLauncher({
             value={settings.style}
             onChange={(style: SlideshowStyle) => update({ style })}
             options={[
-              { value: "projector", label: "Projector", hint: "A dark room, a slide projector" },
               { value: "simple", label: "Simple", hint: "Plain fade between photos" },
+              { value: "projector", label: "Projector", hint: "A dark room, a slide projector", feature: "projector" },
             ]}
           />
         )}
@@ -211,8 +226,8 @@ export function SlideshowLauncher({
           value={settings.order}
           onChange={(order: SlideshowOrder) => update({ order })}
           options={[
-            { value: "time", label: "By time", hint: "Oldest vacation first" },
             { value: "shuffle", label: "Shuffled", hint: "A fresh mix every time" },
+            { value: "time", label: "By time", hint: "Oldest vacation first", feature: "slideshow_own_way" },
           ]}
         />
 
@@ -234,15 +249,16 @@ export function SlideshowLauncher({
             value={settings.showInfo ? "info" : "photos"}
             onChange={(v: "info" | "photos") => update({ showInfo: v === "info" })}
             options={[
-              { value: "info", label: "Dates and notes", hint: "Date, place, captions, comments" },
               { value: "photos", label: "Photos only", hint: "Nothing on top of the picture" },
+              { value: "info", label: "Dates and notes", hint: "Date, place, captions, comments", feature: "slideshow_own_way" },
             ]}
           />
         )}
 
         <fieldset>
-          <legend className="text-sm font-medium">
+          <legend className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
             {isVacation ? "Seconds per screen" : "Seconds per photo"}
+            <PlanLock feature="slideshow_own_way" />
           </legend>
           <div className="mt-2 flex items-center gap-3">
             <Button
@@ -299,13 +315,29 @@ export function SlideshowLauncher({
         </div>
       </section>
 
-      {queue && <SlideshowPlayer photos={queue} settings={playedSettings} onExit={exit} />}
+      {popup}
+      {queue && (
+        <SlideshowPlayer
+          photos={queue}
+          settings={playedSettings}
+          onExit={exit}
+          // The show is above everything else, so it closes for the popup.
+          onInfoLocked={
+            ownWay
+              ? undefined
+              : () => {
+                  exit();
+                  ask("slideshow_own_way");
+                }
+          }
+        />
+      )}
       {screenQueue && <SlideshowPlayer screens={screenQueue} settings={playedSettings} onExit={exit} />}
     </>
   );
 }
 
-type Option<V extends string> = { value: V; label: string; hint: string };
+type Option<V extends string> = { value: V; label: string; hint: string; feature?: FeatureId };
 
 // Two big radio cards. Native radios keep arrow-key and screen reader
 // behaviour for free. With `explain`, each hint is the card's accessible
@@ -326,6 +358,7 @@ function Choice<V extends string>({
   options: Option<V>[];
   explain?: boolean;
 }) {
+  const { ask, popup } = useUpgrade();
   return (
     <fieldset>
       <legend className="text-sm font-medium">{legend}</legend>
@@ -346,15 +379,19 @@ function Choice<V extends string>({
                 name={name}
                 value={o.value}
                 checked={value === o.value}
-                onChange={() => onChange(o.value)}
+                onChange={() => (o.feature && ask(o.feature)) || onChange(o.value)}
                 className="sr-only"
               />
-              <span className="text-sm font-medium">{o.label}</span>
+              <span className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
+                {o.label}
+                {o.feature && <PlanLock feature={o.feature} />}
+              </span>
               <span className="text-xs text-muted-foreground">{o.hint}</span>
             </label>
           ),
         )}
       </div>
+      {popup}
     </fieldset>
   );
 }

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import type { CastSenderState, CastShow, CastState, CastView, ToTv } from "./protocol";
 import {
+  ASK_TICKS,
   HELLO_GAP_MS,
+  LOST_TICKS,
+  SILENT_TICKS,
   START_LIMIT_MS,
   browserCanCast,
   createCastSession,
@@ -359,6 +362,125 @@ describe("stop casting", () => {
     t.takenOver();
     await t.session.stop();
     expect(t.ended).toEqual([{ stopTv: false }, { stopTv: false }]);
+  });
+});
+
+describe("a TV that leaves", () => {
+  const problem = (t: ReturnType<typeof setup>) => t.session.getSnapshot().problem;
+  const ticks = (t: ReturnType<typeof setup>, n: number) => {
+    for (let i = 0; i < n; i++) t.session.tick();
+  };
+
+  it("is reported when the connection ended by itself", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running, awake: true });
+    t.later(10 * 60_000);
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS - 1);
+    expect(problem(t)).toBeNull();
+    ticks(t, 1);
+    expect(problem(t)).toBe("lost");
+    expect(t.session.getSnapshot().detail).toBe("TV disconnected after 10 min, keep-awake on.");
+  });
+
+  it("is not reported for a phone that was locked and reconnects", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.session.setSender(idle);
+    t.later(HOUR);
+    ticks(t, 1);
+    t.session.setSender(connected);
+    await t.flush();
+    t.state({ show: running });
+    ticks(t, LOST_TICKS);
+    expect(problem(t)).toBeNull();
+  });
+
+  it("is not reported when ticks ran before the phone froze, or while it was hidden", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS - 1);
+    t.session.refresh();
+    ticks(t, 1);
+    expect(problem(t)).toBeNull();
+    for (let i = 0; i < LOST_TICKS; i++) t.session.tick(false);
+    expect(problem(t)).toBeNull();
+    ticks(t, LOST_TICKS - 1);
+    expect(problem(t)).toBe("lost");
+  });
+
+  it("is asked again on every tick before the alarm, and stays away when a show is started", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.sent.length = 0;
+    t.session.refresh();
+    ticks(t, SILENT_TICKS - ASK_TICKS - 1);
+    expect(t.types()).toEqual(["status", "status", "status"]);
+    ticks(t, 1);
+    expect(problem(t)).toBe("away");
+    t.session.play(show);
+    expect(problem(t)).toBe("away");
+  });
+
+  it("is reported when the reconnect does not last", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.session.setSender(idle);
+    t.session.setSender(connected);
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS);
+    expect(problem(t)).toBe("lost");
+  });
+
+  it("is not reported after Stop casting, nor for a TV that never answered", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    await t.session.stop();
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS);
+    expect(problem(t)).toBeNull();
+    t.session.setSender(connected);
+    t.session.setSender(idle);
+    ticks(t, LOST_TICKS);
+    expect(problem(t)).toBeNull();
+  });
+
+  it("is reported while connected when the TV shows something else, until it is back", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running, hidden: true, awake: false });
+    expect(problem(t)).toBe("away");
+    expect(t.session.getSnapshot().detail).toBe("TV hidden after 0 min, keep-awake off.");
+    t.state({ show: running, hidden: false });
+    expect(t.session.getSnapshot()).toMatchObject({ problem: null, detail: null });
+  });
+
+  it("is asked when it goes quiet, and reported when it does not answer", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.sent.length = 0;
+    ticks(t, ASK_TICKS - 1);
+    expect(t.types()).toEqual([]);
+    ticks(t, 1);
+    expect(t.types()).toEqual(["status"]);
+    t.state({ show: running });
+    ticks(t, SILENT_TICKS - 1);
+    expect(problem(t)).toBeNull();
+    ticks(t, 1);
+    expect(problem(t)).toBe("away");
+    t.state({ show: running });
+    expect(problem(t)).toBeNull();
+  });
+
+  it("is found out soon after the phone is unlocked, and a failed question is no problem", async () => {
+    const t = await connectedSetup();
+    t.state({ show: running });
+    t.goOffline();
+    t.session.refresh();
+    await t.flush();
+    expect(problem(t)).toBeNull();
+    ticks(t, SILENT_TICKS - ASK_TICKS);
+    expect(problem(t)).toBe("away");
   });
 });
 

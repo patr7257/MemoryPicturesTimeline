@@ -24,6 +24,7 @@ import {
   type MapColors,
   type MapFills,
 } from "@/lib/country-map-style";
+import { flatMinZoom, globeFitZoom, globeMinZoom } from "@/lib/map-fit";
 import { cn } from "@/lib/utils";
 
 import type { CountriesMapProps, MapCapture } from "./CountriesMap";
@@ -129,12 +130,6 @@ function hasWebGL(): boolean {
 // until the next full load.
 let globeBroken = false;
 
-// Zoom at which the flat world exactly spans the frame width (one world is
-// 512px wide at zoom 0), so it can never shrink to a stamp in the middle.
-const flatMinZoom = (width: number) => Math.log2(Math.max(width, 1) / 512);
-// Zoom at which the whole globe fits the frame height, with a little air.
-const globeFitZoom = (height: number) => Math.log2((Math.PI * Math.max(height, 1) * 0.84) / 512);
-
 // A capture that never settles (the globe held mid-drag) gives up.
 const CAPTURE_TIMEOUT_MS = 4000;
 
@@ -147,7 +142,7 @@ export default function CountriesMapInner({
   fills,
   onPick,
   projection,
-  onProjectionChange,
+  onSwitchableChange,
   mapRef,
   onReadyChange,
   label,
@@ -159,6 +154,12 @@ export default function CountriesMapInner({
   const [hovered, setHovered] = useState<string | null>(null);
   const [globeOk, setGlobeOk] = useState(!globeBroken);
   const [style, setStyle] = useState<ReturnType<typeof countryMapStyle> | null>(null);
+
+  // The view switch above the map is offered only while both views can work.
+  const switchable = globeOk && setup.status !== "no-webgl";
+  useEffect(() => {
+    onSwitchableChange?.(switchable);
+  }, [switchable, onSwitchableChange]);
 
   // Browser-only facts, read once after mount.
   useEffect(() => {
@@ -293,7 +294,7 @@ export default function CountriesMapInner({
       if (!map) return;
       const { width, height } = map.getContainer().getBoundingClientRect();
       const zoom = p === "globe" ? globeFitZoom(height) : flatMinZoom(width);
-      map.setMinZoom(p === "globe" ? zoom - 0.5 : zoom);
+      map.setMinZoom(p === "globe" ? globeMinZoom(height) : zoom);
       const target = { center: [10, p === "globe" ? 30 : 25] as [number, number], zoom, bearing: 0, pitch: 0 };
       // No camera animation with reduced motion.
       if (animate && !reducedMotion) map.easeTo({ ...target, duration: 300 });
@@ -386,7 +387,7 @@ export default function CountriesMapInner({
     if (!loaded || !map) return;
     const onResize = () => {
       const { width, height } = map.getContainer().getBoundingClientRect();
-      const min = applied.current === "globe" ? globeFitZoom(height) - 0.5 : flatMinZoom(width);
+      const min = applied.current === "globe" ? globeMinZoom(height) : flatMinZoom(width);
       map.setMinZoom(min);
     };
     map.on("resize", onResize);
@@ -469,57 +470,6 @@ export default function CountriesMapInner({
         </p>
       )}
 
-      {globeOk && <ProjectionSwitch value={effective} onChange={onProjectionChange} />}
     </>
-  );
-}
-
-const OPTIONS: { value: MapProjection; label: string }[] = [
-  { value: "mercator", label: "Flat" },
-  { value: "globe", label: "Globe" },
-];
-
-// A two-option radio group: one tab stop, arrows move and select.
-function ProjectionSwitch({ value, onChange }: { value: MapProjection; onChange: (p: MapProjection) => void }) {
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  function onKeyDown(e: React.KeyboardEvent, i: number) {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = (i + step + OPTIONS.length) % OPTIONS.length;
-    onChange(OPTIONS[next].value);
-    buttons.current[next]?.focus();
-  }
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Map view"
-      className="absolute top-3 right-3 flex rounded-full border bg-card/95 p-0.5 text-sm shadow-sm"
-    >
-      {OPTIONS.map((o, i) => {
-        const checked = o.value === value;
-        return (
-          <button
-            key={o.value}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(o.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            className={cn(
-              "h-8 rounded-full px-3 font-medium transition-colors duration-75 pointer-coarse:h-11 pointer-coarse:px-4",
-              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
-              checked ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
   );
 }

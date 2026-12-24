@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import type { Route } from "next";
+import Link from "next/link";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -21,9 +23,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { FAMILY_NAME_MAX, peopleWithoutFamily } from "@/lib/family-admin";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
+import { familyPage } from "@/lib/nav";
 
 const btn = "h-11 pointer-fine:h-8";
 const iconBtn = "size-11 pointer-fine:size-7";
@@ -49,6 +53,7 @@ function FamilyCard({
   const [name, setName] = useState(family.name);
   const [picked, setPicked] = useState<string[]>(family.memberIds);
   const dirty = !sameSet(picked, family.memberIds);
+  const { refused, popup } = useUpgrade();
 
   function saveName(e: React.FormEvent) {
     e.preventDefault();
@@ -68,7 +73,7 @@ function FamilyCard({
     startTransition(async () => {
       const res = await setFamilyPeople(family.id, picked);
       if (res.ok) toast.success("Saved");
-      else toast.error(res.error);
+      else if (!refused(res)) toast.error(res.error);
     });
   }
 
@@ -105,7 +110,11 @@ function FamilyCard({
         </form>
       ) : (
         <div className="flex items-center gap-2">
-          <h3 className="font-hand min-w-0 flex-1 truncate text-xl">{family.name}</h3>
+          <h3 className="font-hand min-w-0 flex-1 truncate text-xl">
+            <Link href={familyPage(family.id) as Route} className="underline-offset-4 hover:underline">
+              {family.name}
+            </Link>
+          </h3>
           <Button
             variant="ghost"
             className={iconBtn}
@@ -129,6 +138,7 @@ function FamilyCard({
         legend={`People in ${family.name}`}
         options={people}
         selected={picked}
+        saved={family.memberIds}
         disabled={pending}
         onChange={setPicked}
       />
@@ -142,6 +152,7 @@ function FamilyCard({
           </Button>
         </div>
       )}
+      {popup}
     </li>
   );
 }

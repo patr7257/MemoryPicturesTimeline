@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { families, photos, tripPeople, trips, tripShares } from "@/db/schema";
+import { families, familyPeople, photos, tripPeople, trips, tripShares } from "@/db/schema";
 import { findVisibleTrip, getViewer, tripAudienceUserIds } from "@/lib/access";
 import { validateLatLng } from "@/lib/photo-location";
 import { AccessError, canManageTrip, type Viewer } from "@/lib/access-policy";
@@ -14,13 +14,15 @@ import { syncVisitedForTrip } from "@/lib/auto-visited-sync";
 import { isUuid } from "@/lib/family-admin";
 import { getPersonFacts } from "@/lib/family-queries";
 import { CANNOT_MOVE_HOME, canMoveHomeFamily, decideHomeFamily } from "@/lib/home-family";
+import { announceCreated, announceShared, announceTagged } from "@/lib/notifications/announce";
 import { tripCreatedPayload } from "@/lib/push/copy";
 import { broadcastPush } from "@/lib/push/send";
 import { deleteObjects, r2Configured } from "@/lib/r2";
 import { photosFit, PHOTOS_FULL, vacationFits, VACATIONS_FULL } from "@/lib/quota";
-import { photosIn, planOfFamily, vacationsIn } from "@/lib/usage-queries";
+import { photosIn, vacationsIn } from "@/lib/usage-queries";
 import { keysSafeToDelete } from "@/lib/trip-delete";
-import { TRIP_NOT_FOUND, cleanIdList, decideShares, decideTags } from "@/lib/share-rules";
+import { getTripSharing, shareFamily } from "@/lib/share-queries";
+import { TRIP_NOT_FOUND, cleanIdList, decideNewShares, decideShares, decideTags, type TripSharing } from "@/lib/share-rules";
 
 // deleteObjects takes at most 1000 keys per call.
 const R2_DELETE_BATCH = 1000;
@@ -67,9 +69,10 @@ export type CreateTripInput = {
   endDate?: string | null;
   locationName?: string | null;
   description?: string | null;
-  // People tagged at creation: they (and only they, plus the creator and
-  // super admins) will see the trip.
+  // People tagged at creation: it counts as their own vacation.
   personIds?: string[];
+  // Who else sees it, from the home family. Left out: everyone in it.
+  shareWith?: string[] | null;
 };
 
 export async function createTrip(input: CreateTripInput): Promise<ActionResult<{ id: string }>> {
@@ -82,6 +85,7 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
 
   let id: string | null;
   let personIds: string[];
+  let shareIds: string[];
   try {
     const home = await homeFamilyFor(viewer, input.familyId);
     if (!home.ok) return fail(home.error);
@@ -89,10 +93,18 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     // Every tag is new here: each must be someone the viewer may tag. A
     // refusal writes nothing.
     const requested = input.personIds ?? [];
-    const facts = await getPersonFacts(cleanIdList(requested) ?? []);
+    const inFamily = await getDb()
+      .select({ personId: familyPeople.personId })
+      .from(familyPeople)
+      .where(eq(familyPeople.familyId, home.familyId));
+    const family = inFamily.map((r) => r.personId);
+    const facts = await getPersonFacts([...(cleanIdList(requested) ?? []), ...family]);
     const tags = decideTags(viewer, { current: [], next: requested, facts });
     if (!tags.ok) return fail(tags.error);
     personIds = tags.next;
+    const shares = decideNewShares(viewer, { picked: input.shareWith, family, facts });
+    if (!shares.ok) return fail(shares.error);
+    shareIds = shares.personIds;
 
     id = await getDb().transaction(async (tx) => {
       // Locked, so two vacations made at once cannot both take the last place.
@@ -120,6 +132,12 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
           .values(personIds.map((personId) => ({ tripId: row.id, personId })))
           .onConflictDoNothing();
       }
+      if (shareIds.length > 0) {
+        await tx
+          .insert(tripShares)
+          .values(shareIds.map((personId) => ({ tripId: row.id, personId, sharedBy: viewer.userId })))
+          .onConflictDoNothing();
+      }
       return row.id;
     });
   } catch (err) {
@@ -127,10 +145,11 @@ export async function createTrip(input: CreateTripInput): Promise<ActionResult<{
     return fail(GENERIC);
   }
 
-  if (id === null) return fail(VACATIONS_FULL);
+  if (id === null) return fail(VACATIONS_FULL, { limit: { kind: "vacations", familyId: input.familyId } });
   const tripId = id;
   if (personIds.length > 0) scheduleVisitedSync(tripId);
 
+  announceCreated(viewer.userId, tripId);
   // Push after the response; a failing push must never fail the create.
   after(async () => {
     try {
@@ -161,7 +180,8 @@ export type UpdateTripInput = {
   familyId?: string;
 };
 
-export async function updateTrip(input: UpdateTripInput): Promise<void> {
+// Throws on a bad input; a family without room for the vacation is a refusal.
+export async function updateTrip(input: UpdateTripInput): Promise<ActionResult> {
   const viewer = await getViewer();
   const current = await requireManagedTrip(viewer, input.id);
   const db = getDb();
@@ -173,9 +193,6 @@ export async function updateTrip(input: UpdateTripInput): Promise<void> {
     }
     const home = await homeFamilyFor(viewer, input.familyId);
     if (!home.ok) throw new AccessError(home.error);
-    const plan = await planOfFamily(home.familyId);
-    if (!vacationFits(plan, await vacationsIn(home.familyId))) throw new AccessError(VACATIONS_FULL);
-    if (!photosFit(plan, await photosIn(current.id), 0)) throw new AccessError(PHOTOS_FULL);
     patch.familyId = home.familyId;
   }
   if (input.title !== undefined) {
@@ -203,12 +220,27 @@ export async function updateTrip(input: UpdateTripInput): Promise<void> {
     }
   }
   if (input.coverPhotoId !== undefined) patch.coverPhotoId = input.coverPhotoId;
-  if (Object.keys(patch).length === 0) return;
+  if (Object.keys(patch).length === 0) return { ok: true };
 
-  await db.update(trips).set(patch).where(eq(trips.id, input.id));
+  const to = patch.familyId;
+  if (to) {
+    const full = await db.transaction(async (tx) => {
+      // Locked, as for a new vacation (createTrip).
+      const [family] = await tx.select({ plan: families.plan }).from(families).where(eq(families.id, to)).for("update");
+      const plan = family?.plan ?? "free";
+      if (!vacationFits(plan, await vacationsIn(to, tx))) return "vacations" as const;
+      if (!photosFit(plan, await photosIn(current.id, tx), 0)) return "photos" as const;
+      await tx.update(trips).set(patch).where(eq(trips.id, input.id));
+      return null;
+    });
+    if (full) return fail(full === "vacations" ? VACATIONS_FULL : PHOTOS_FULL, { limit: { kind: full, familyId: to } });
+  } else {
+    await db.update(trips).set(patch).where(eq(trips.id, input.id));
+  }
   // The vacation's own place counts for auto-visited.
   if (patch.lat !== undefined || patch.lng !== undefined) scheduleVisitedSync(input.id);
   revalidatePath("/", "layout");
+  return { ok: true };
 }
 
 // Replaces the tags. Tags belong to the creator and super admins: they may
@@ -235,6 +267,7 @@ export async function setTripPeople(tripId: string, personIds: string[]): Promis
           .onConflictDoNothing();
       }
     });
+    announceTagged(viewer.userId, tripId, next.filter((id) => !current.includes(id)));
   } catch (err) {
     console.error("[trips] set people failed", err instanceof Error ? err.name : "error");
     return fail(GENERIC);
@@ -244,9 +277,16 @@ export async function setTripPeople(tripId: string, personIds: string[]): Promis
   return { ok: true };
 }
 
-// Replaces the vacation's shares with the ticked people, limited to those the
-// saver may pick. Shares the saver could not have made are left alone and
-// never mentioned. Sharing sends no push.
+// Who sees a vacation, for the upload page. Null when the viewer cannot see it.
+export async function loadTripSharing(tripId: string): Promise<TripSharing | null> {
+  const viewer = await getViewer();
+  const trip = await findVisibleTrip(viewer, tripId);
+  return trip ? getTripSharing(viewer, trip) : null;
+}
+
+// Replaces the vacation's shares with the ticked people. New ones must be in the
+// vacation's family; shares with people the saver may not see are left alone and
+// never mentioned.
 export async function setTripShares(tripId: string, personIds: string[]): Promise<ActionResult> {
   const viewer = await getViewer();
   try {
@@ -254,7 +294,8 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
     const trip = await findVisibleTrip(viewer, tripId);
     if (!trip) return fail(TRIP_NOT_FOUND);
     const db = getDb();
-    const [tagged, shareRows] = await Promise.all([
+    const [family, tagged, shareRows] = await Promise.all([
+      shareFamily(viewer, trip),
       tagsOf(tripId),
       db.select({ personId: tripShares.personId }).from(tripShares).where(eq(tripShares.tripId, tripId)),
     ]);
@@ -266,6 +307,7 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
       current,
       ticked: personIds,
       facts,
+      family: family?.memberIds ?? [],
     });
     if (!plan.ok) return fail(plan.error);
     // 4. Both changes in one transaction.
@@ -283,6 +325,7 @@ export async function setTripShares(tripId: string, personIds: string[]): Promis
             .where(and(eq(tripShares.tripId, tripId), inArray(tripShares.personId, plan.remove)));
         }
       });
+      announceShared(viewer.userId, tripId, plan.add);
     }
   } catch (err) {
     console.error("[trips] set shares failed", err instanceof Error ? err.name : "error");

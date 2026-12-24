@@ -122,9 +122,22 @@ export function cleanCode(typed: string): string {
   return typed.replace(/\D/g, "").slice(0, 6);
 }
 
-// What an opened app URL (universal link on this origin, or memories://app/link)
-// means: the verify URL to load, or null for any other URL.
-export function verifyUrlFromOpenedUrl(opened: string, origin: string): string | null {
+// The invitation in an app link. The address is the same as a sign-in link's, so
+// every installed iPhone app opens it already.
+export const INVITE_PARAM = "invite";
+
+export function inviteUrl(token: string, origin: string): string {
+  const url = new URL(APP_LINK_PATH, origin);
+  url.searchParams.set(INVITE_PARAM, token);
+  return url.toString();
+}
+
+export const inviteSchemeUrl = (token: string): string =>
+  `${APP_SCHEME}://app/link?${new URLSearchParams({ [INVITE_PARAM]: token })}`;
+
+// The query of an app link (universal link on this origin, or memories://app/link),
+// null for any other URL.
+function openedAppLink(opened: string, origin: string): URLSearchParams | null {
   let parsed: URL;
   try {
     parsed = new URL(opened);
@@ -138,12 +151,20 @@ export function verifyUrlFromOpenedUrl(opened: string, origin: string): string |
     parsed.protocol === `${APP_SCHEME}:` &&
     parsed.host === "app" &&
     (parsed.pathname === "/link" || parsed.pathname === "/link/");
-  if (!isUniversal && !isScheme) return null;
-  return (
-    appLinkTarget(
-      parsed.searchParams.get("token"),
-      parsed.searchParams.get("callbackURL"),
-      origin,
-    )?.verifyUrl ?? null
-  );
+  return isUniversal || isScheme ? parsed.searchParams : null;
+}
+
+// The page of an opened invitation. It only asks, so it is safe to show to
+// someone who is signed in.
+export function inviteUrlFromOpenedUrl(opened: string, origin: string): string | null {
+  const token = openedAppLink(opened, origin)?.get(INVITE_PARAM);
+  return token ? inviteUrl(token, origin) : null;
+}
+
+// What an opened sign-in link means: the verify URL to load, or null for any
+// other URL.
+export function verifyUrlFromOpenedUrl(opened: string, origin: string): string | null {
+  const query = openedAppLink(opened, origin);
+  if (!query) return null;
+  return appLinkTarget(query.get("token"), query.get("callbackURL"), origin)?.verifyUrl ?? null;
 }

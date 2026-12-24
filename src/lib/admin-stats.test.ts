@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  byFullness,
   decidePlanChange,
   formatDayCopenhagen,
   lastWeeks,
-  monthlyStorageCostDkk,
   toFamilyView,
   weekStartCopenhagen,
   type FamilyRow,
 } from "./admin-stats";
-import { GB } from "./plans";
+import { GB, PLANS } from "./plans";
 
 const row = (over: Partial<FamilyRow> = {}): FamilyRow => ({
   id: "f1",
@@ -47,29 +47,45 @@ describe("toFamilyView", () => {
     expect(toFamilyView(row({ planId: "founder", usedBytes: 40 * GB })).full).toBe(false);
   });
 
-  it("has no limit and no fraction for founder", () => {
+  it("measures founder against the size of max", () => {
     const v = toFamilyView(row({ planId: "founder", usedBytes: 40 * GB }));
-    expect(v.limitBytes).toBeNull();
-    expect(v.fraction).toBeNull();
+    expect(v.limitBytes).toBe(PLANS.max.storageBytes);
+    expect(v.fraction).toBeCloseTo((40 * GB) / (PLANS.max.storageBytes as number), 6);
     expect(v.overLimit).toBe(false);
   });
 
-  it("flags more than 8 people but not exactly 8", () => {
-    expect(toFamilyView(row({ people: 9 })).overPeople).toBe(true);
-    expect(toFamilyView(row({ people: 8 })).overPeople).toBe(false);
+  it("flags more people or vacations than the plan holds, not exactly as many", () => {
+    for (const { id: planId, maxPeople, maxVacations } of Object.values(PLANS)) {
+      const at = toFamilyView(row({ planId, people: maxPeople, vacations: maxVacations }));
+      const above = toFamilyView(row({ planId, people: maxPeople + 1, vacations: maxVacations + 1 }));
+      expect([at.overPeople, at.overVacations], planId).toEqual([false, false]);
+      expect([above.overPeople, above.overVacations], planId).toEqual([true, true]);
+    }
   });
 });
 
 describe("decidePlanChange", () => {
+  const small = { people: 1, vacations: 1 };
+
+  it("moves a family with too many people and vacations down, and says so", () => {
+    const family = { planId: "max", usedBytes: 0, unmeasured: 0 } as const;
+    expect(decidePlanChange({ ...family, people: 7, vacations: 51 }, "plus")).toEqual({
+      ok: true,
+      warning:
+        "Plus allows 5 people and this family has 7, 50 vacations and this family has 51. Everything stays and can be seen, but no more can be added.",
+    });
+    expect(decidePlanChange({ ...family, people: 5, vacations: 50 }, "plus")).toEqual({ ok: true, warning: null });
+  });
+
   it("refuses leaving founder while photos are unmeasured", () => {
-    expect(decidePlanChange({ planId: "founder", usedBytes: 0, unmeasured: 3 }, "free")).toEqual({
+    expect(decidePlanChange({ ...small, planId: "founder", usedBytes: 0, unmeasured: 3 }, "free")).toEqual({
       ok: false,
       error: "Measure this family's photos first (pnpm backfill:photo-bytes)",
     });
   });
 
   it("allows a plan below usage with a warning naming plan and usage", () => {
-    const r = decidePlanChange({ planId: "plus", usedBytes: 3 * GB, unmeasured: 0 }, "free");
+    const r = decidePlanChange({ ...small, planId: "plus", usedBytes: 3 * GB, unmeasured: 0 }, "free");
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.warning).toContain("Free");
@@ -78,31 +94,36 @@ describe("decidePlanChange", () => {
   });
 
   it("allows the same plan with no warning", () => {
-    expect(decidePlanChange({ planId: "free", usedBytes: 5 * GB, unmeasured: 2 }, "free")).toEqual({
+    expect(decidePlanChange({ ...small, planId: "free", usedBytes: 5 * GB, unmeasured: 2 }, "free")).toEqual({
       ok: true,
       warning: null,
     });
   });
 
   it("allows a plan above usage with no warning", () => {
-    expect(decidePlanChange({ planId: "free", usedBytes: 1 * GB, unmeasured: 0 }, "plus")).toEqual({
+    expect(decidePlanChange({ ...small, planId: "free", usedBytes: 1 * GB, unmeasured: 0 }, "plus")).toEqual({
       ok: true,
       warning: null,
     });
   });
 
   it("allows moving up to founder even with unmeasured photos", () => {
-    expect(decidePlanChange({ planId: "free", usedBytes: 0, unmeasured: 3 }, "founder")).toEqual({
+    expect(decidePlanChange({ ...small, planId: "free", usedBytes: 0, unmeasured: 3 }, "founder")).toEqual({
       ok: true,
       warning: null,
     });
   });
 });
 
-describe("monthlyStorageCostDkk", () => {
-  it("is GB times the R2 rate times the exchange rate", () => {
-    expect(monthlyStorageCostDkk(100 * GB, 7)).toBeCloseTo(100 * 0.015 * 7, 6);
-    expect(monthlyStorageCostDkk(0, 7)).toBe(0);
+describe("byFullness", () => {
+  it("sorts by the share of the plan used, not by size", () => {
+    const rows = [
+      row({ id: "big", planId: "max", usedBytes: 10 * GB }),
+      row({ id: "small", planId: "free", usedBytes: 1.8 * GB }),
+      row({ id: "none-b", name: "B" }),
+      row({ id: "none-a", name: "A" }),
+    ].map(toFamilyView);
+    expect(byFullness(rows).map((f) => f.id)).toEqual(["small", "big", "none-a", "none-b"]);
   });
 });
 

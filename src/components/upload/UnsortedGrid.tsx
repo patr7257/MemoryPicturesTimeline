@@ -10,6 +10,7 @@ import { toast } from "@/lib/toast";
 
 import { deletePhoto, movePhotos } from "@/actions/photos";
 import { TripPicker } from "@/components/upload/TripPicker";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -33,6 +34,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [pending, startPending] = useTransition();
+  const { refused, popup } = useUpgrade();
 
   // Rows the server no longer sends (moved or deleted) drop out of the selection.
   const live = new Set(photos.map((p) => p.id));
@@ -52,7 +54,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
     startPending(async () => {
       const res = await movePhotos(chosen, target);
       if (!res.ok) {
-        toast.error(res.error);
+        if (!refused(res)) toast.error(res.error);
         return;
       }
       toast.success(`Moved ${res.moved} ${res.moved === 1 ? "photo" : "photos"}`);
@@ -85,7 +87,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
       <div className="flex flex-col items-center gap-4 py-12 text-center">
         <p className="font-hand text-3xl text-muted-foreground">Nothing waiting to be sorted.</p>
         <Button className="min-h-11 px-4" nativeButton={false} render={<Link href="/upload" />}>
-          Add photos
+          Upload images
         </Button>
       </div>
     );
@@ -145,7 +147,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
 
       {n > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-4 md:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 shadow-lg">
+          <div className="flex items-center gap-2 border bg-card px-3 py-2 shadow-lg">
             <span className="px-1 text-sm">{n} selected</span>
             <Button className="min-h-11 md:min-h-8" onClick={() => setMoveOpen(true)} disabled={pending}>
               <FolderInput data-icon="inline-start" />
@@ -177,6 +179,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
               {pending ? "Moving..." : "Move"}
             </Button>
           </DialogFooter>
+          {popup}
         </DialogContent>
       </Dialog>
 

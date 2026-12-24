@@ -11,6 +11,7 @@ import { useTimelineCastView } from "@/components/cast/useCastPageViews";
 
 import type { TimelineYear } from "@/lib/queries";
 import { formatTripDates } from "@/lib/dates";
+import { tripHref } from "@/lib/demo/ids";
 import { rotationFor } from "@/lib/scrapbook";
 import { cn } from "@/lib/utils";
 import Link from "next/link";
@@ -39,7 +40,7 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
           page; sticky still works (clip is no scroll container). */}
       <div
         className={cn(
-          "mx-auto max-w-5xl overflow-x-clip px-4 pt-6 pb-24 sm:px-6",
+          "mx-auto max-w-5xl overflow-x-clip px-4 pt-6 pb-8 sm:px-6 md:pb-24",
           yearList.length > 1 && "xl:grid xl:grid-cols-[6rem_minmax(0,1fr)] xl:gap-x-6",
         )}
       >
@@ -87,7 +88,7 @@ export function Timeline({ years }: { years: TimelineYear[] }) {
                       }`}
                     />
                     {/* A plain link: the flight is only for "Open" on the globe. */}
-                    <Link href={`/trips/${trip.id}`} className="group block">
+                    <Link href={tripHref(trip.id)} className="group block">
                       <h3 className="font-hand text-3xl leading-tight break-words group-hover:text-primary">
                         {trip.title}
                       </h3>

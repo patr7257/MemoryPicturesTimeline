@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Vacations",
+    title: "Vacation Timeline",
     statusBarStyle: "default",
   },
 };

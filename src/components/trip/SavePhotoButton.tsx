@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Download, Loader2 } from "lucide-react";
 
+import { useDemo } from "@/components/demo/DemoProvider";
 import { Button } from "@/components/ui/button";
 import { imgUrl } from "@/lib/img-url";
 import { photoFileName, savesThroughShareSheet, shareFailure } from "@/lib/save-photo";
@@ -27,6 +28,8 @@ export function SavePhotoButton({
   const [ready, setReady] = useState<File | null>(null);
   const fetching = useRef<AbortController | null>(null);
   useEffect(() => () => fetching.current?.abort(), []);
+  // The example's stock photos are not handed out.
+  const inDemo = useDemo() !== null;
 
   async function share(file: File) {
     if (!navigator.canShare?.({ files: [file] })) {
@@ -67,6 +70,8 @@ export function SavePhotoButton({
     }
   }
 
+  if (inDemo) return null;
+
   return (
     <>
       <Button
@@ -88,7 +93,7 @@ export function SavePhotoButton({
       </Button>
       {ready && (
         <Button
-          className="absolute bottom-full left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-full px-5 text-sm shadow-lg sm:[@media(max-height:500px)]:right-full sm:[@media(max-height:500px)]:bottom-14 sm:[@media(max-height:500px)]:left-auto sm:[@media(max-height:500px)]:mr-2 sm:[@media(max-height:500px)]:translate-x-0"
+          className="absolute bottom-full left-1/2 z-10 min-h-11 -translate-x-1/2 px-5 text-sm shadow-lg sm:[@media(max-height:500px)]:right-full sm:[@media(max-height:500px)]:bottom-14 sm:[@media(max-height:500px)]:left-auto sm:[@media(max-height:500px)]:mr-2 sm:[@media(max-height:500px)]:translate-x-0"
           onClick={() => void share(ready)}
         >
           <Download data-icon="inline-start" />

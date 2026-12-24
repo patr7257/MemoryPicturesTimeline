@@ -2,28 +2,30 @@ import type { Metadata } from "next";
 import { eq } from "drizzle-orm";
 
 import { SignOutButton } from "@/components/auth/SignOutButton";
-import { NameRow } from "@/components/settings/NameRow";
+import { ProfileForm } from "@/components/settings/ProfileForm";
 import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
 import { getDb } from "@/db";
 import { people } from "@/db/schema";
 import { getViewer } from "@/lib/access";
 import { getViewerFamilies } from "@/lib/family-queries";
+import { getOwnProfile } from "@/lib/profile-queries";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function ProfilePage() {
   const viewer = await getViewer();
-  const [person, families] = await Promise.all([
+  const [person, families, profile] = await Promise.all([
     viewer.personId ? getDb().query.people.findFirst({ where: eq(people.id, viewer.personId) }) : undefined,
     getViewerFamilies(viewer),
+    getOwnProfile(viewer),
   ]);
   // A super admin can see more families than the ones they are in.
   const own = families.filter((f) => viewer.familyIds.includes(f.id)).map((f) => f.name);
 
   return (
     <SettingsPage title="Profile">
+      <ProfileForm name={viewer.name} email={viewer.email} person={profile} />
       <SettingsCard>
-        <NameRow name={viewer.name} />
         <SettingsRow label="Email">
           <p>{viewer.email}</p>
           <p className="text-sm">You log in with this address. It cannot be changed here.</p>

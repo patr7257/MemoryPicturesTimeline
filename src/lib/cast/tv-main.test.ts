@@ -36,6 +36,16 @@ let stage: El;
 let answer: (path: string) => Reply;
 let imagePaths: string[];
 let say: (body: object) => void;
+let system: Record<string, (event: object) => void>;
+let sendCustomMessage: ReturnType<typeof vi.fn>;
+// The Cast SDK's media player, which plays the video that keeps the TV awake.
+let player: {
+  state: string;
+  load: ReturnType<typeof vi.fn>;
+  play: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  getPlayerState: () => string;
+};
 
 const visible = () => stage.children.filter((l) => / on$/.test(l.className));
 const texts = (el: El): string[] => [el.textContent, ...el.children.flatMap(texts)].filter(Boolean);
@@ -67,13 +77,23 @@ beforeEach(async () => {
     "/api/cast/slideshow": { status: 200, body: { slides: ["p0", "p1", "p2"].map(photo) } },
   };
   answer = () => ({ status: 200 });
+  system = {};
+  sendCustomMessage = vi.fn();
+  player = {
+    state: "IDLE",
+    load: vi.fn(async () => void (player.state = "PLAYING")),
+    play: vi.fn(() => void (player.state = "PLAYING")),
+    stop: vi.fn(() => void (player.state = "IDLE")),
+    getPlayerState: () => player.state,
+  };
   const context = {
-    sendCustomMessage: vi.fn(),
+    sendCustomMessage,
+    getPlayerManager: () => player,
     addCustomMessageListener: (ns: string, listener: (event: object) => void) => {
       expect(ns).toBe(CAST_NAMESPACE);
       say = (body) => listener({ senderId: "a", data: { v: 1, ...body } });
     },
-    addEventListener: vi.fn(),
+    addEventListener: (type: string, listener: (event: object) => void) => void (system[type] = listener),
     start: vi.fn(),
     stop: vi.fn(),
   };
@@ -82,13 +102,25 @@ beforeEach(async () => {
       framework: {
         CastReceiverContext: { getInstance: () => context },
         CastReceiverOptions: class {},
-        system: { EventType: {}, MessageType: { JSON: "JSON" } },
+        system: {
+          EventType: { VISIBILITY_CHANGED: "visibilitychanged" },
+          MessageType: { JSON: "JSON" },
+        },
+        messages: {
+          Command: { STREAM_VOLUME: 4 },
+          PlayerState: { IDLE: "IDLE", PLAYING: "PLAYING", PAUSED: "PAUSED", BUFFERING: "BUFFERING" },
+          StreamType: { BUFFERED: "BUFFERED" },
+          LoadRequestData: class {},
+          MediaInformation: class {},
+          GenericMediaMetadata: class {},
+        },
       },
     },
   };
   vi.stubGlobal("window", page);
   vi.stubGlobal("document", { getElementById: () => stage, createElement: (tag: string) => new El(tag) });
   vi.stubGlobal("navigator", { userAgent: "tv" });
+  vi.stubGlobal("location", { origin: "https://tv.example" });
   vi.spyOn(URL, "createObjectURL").mockImplementation((body) => "blob:" + String(body));
   vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
   vi.stubGlobal("fetch", async (url: string) => {
@@ -182,4 +214,81 @@ it("never turns a whole screen into text while it ticks", async () => {
   const keyed = again.mock.calls.filter(([value]) => value && typeof value === "object" && "name" in value);
   again.mockRestore();
   expect(keyed).toEqual([]);
+});
+
+it("plays the silent video only while photos are up, and not again on every tick", async () => {
+  await pass(60_000);
+  expect(player.load).not.toHaveBeenCalled();
+  await start();
+  await pass(10_000);
+  expect(player.load).toHaveBeenCalledTimes(1);
+  expect(player.load.mock.calls[0][0]).toMatchObject({
+    autoplay: true,
+    media: { contentId: "https://tv.example/cast/awake.mp4", contentType: "video/mp4" },
+  });
+  // Three photos of 5 seconds, then "The end".
+  await pass(20_000);
+  expect(onScreen()).toBe("The end");
+  expect(player.stop).toHaveBeenCalledTimes(1);
+  await pass(60_000);
+  expect(player.load).toHaveBeenCalledTimes(1);
+});
+
+it("starts the video again when something paused or stopped it", async () => {
+  await start();
+  // A paused show keeps its photo up, and the TV awake.
+  say({ type: "control", action: "pause" });
+  player.state = "PAUSED";
+  await pass(16_000);
+  expect(player.play).toHaveBeenCalledTimes(1);
+  player.state = "IDLE";
+  await pass(16_000);
+  expect(player.load).toHaveBeenCalledTimes(2);
+});
+
+it("goes on with the photos when the video cannot play", async () => {
+  player.load.mockRejectedValue(new Error("no decoder"));
+  await start();
+  await pass(5_000);
+  expect(onScreen()).toBe("Trip p1");
+  player.getPlayerState = () => {
+    throw new Error("broken");
+  };
+  await pass(5_000);
+  expect(onScreen()).toBe("Trip p2");
+});
+
+it("tells the phone when the TV shows something else", async () => {
+  await start();
+  system.visibilitychanged({ isVisible: false });
+  expect(sendCustomMessage.mock.calls.at(-1)?.[2]).toMatchObject({ type: "state", state: { hidden: true } });
+});
+
+it("leaves the video alone while the TV is on another input", async () => {
+  await start();
+  say({ type: "control", action: "pause" });
+  // The SDK pauses the video by itself then.
+  player.state = "PAUSED";
+  system.visibilitychanged({ isVisible: false });
+  await pass(60_000);
+  player.state = "IDLE";
+  await pass(60_000);
+  expect(player.play).not.toHaveBeenCalled();
+  expect(player.load).toHaveBeenCalledTimes(1);
+  // What a phone hears that comes back later: it was on when the TV left.
+  say({ type: "status" });
+  expect(sendCustomMessage.mock.calls.at(-1)?.[2]).toMatchObject({ state: { hidden: true, awake: true } });
+  system.visibilitychanged({ isVisible: true });
+  await pass(1_000);
+  expect(player.load).toHaveBeenCalledTimes(2);
+});
+
+it("loads the video again when it hangs", async () => {
+  await start();
+  say({ type: "control", action: "pause" });
+  player.state = "BUFFERING";
+  await pass(29_000);
+  expect(player.load).toHaveBeenCalledTimes(1);
+  await pass(3_000);
+  expect(player.load).toHaveBeenCalledTimes(2);
 });

@@ -1,3 +1,4 @@
+import type { ActionResult } from "./action-result";
 import { CONTINENTS, countryByKey, UN_MEMBER_TOTAL, COUNTRIES, type Continent } from "./country-catalog";
 import type { MapFill, MapFills, ThemeFill } from "./country-map-style";
 import type { Hex } from "./person-colors";
@@ -12,7 +13,7 @@ export type CountryMark = {
 
 // What every country action returns. Expected refusals come back as data,
 // because production builds hide the message of a thrown error.
-export type CountryActionResult = { ok: true } | { ok: false; error: string };
+export type CountryActionResult = ActionResult;
 
 // Removing this mark would lose a year or a note the viewer can see, so the
 // UI asks first. A note the viewer may not read is never on the mark.

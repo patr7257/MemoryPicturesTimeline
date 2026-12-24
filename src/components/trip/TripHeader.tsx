@@ -3,8 +3,8 @@
 import { Images, MapPin } from "lucide-react";
 
 import { formatTripDates } from "@/lib/dates";
-import type { TripSharing } from "@/lib/share-queries";
 import { rotationFor } from "@/lib/scrapbook";
+import type { TripSharing } from "@/lib/share-rules";
 import { ShareWithPeople } from "./ShareWithPeople";
 
 export function TripHeader({
@@ -23,7 +23,7 @@ export function TripHeader({
   };
   people: { id: string; name: string }[];
   photoCount: number;
-  // Shown only to someone who may share it and has anyone to share with.
+  // Who sees it is shown only to someone who may share it.
   sharing?: TripSharing;
 }) {
   return (
@@ -43,7 +43,7 @@ export function TripHeader({
         </span>
       </p>
       {people.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Who was along">
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Who was there">
           {people.map((p) => (
             <li
               key={p.id}
@@ -58,9 +58,9 @@ export function TripHeader({
       {trip.description && (
         <p className="mt-3 max-w-prose text-sm whitespace-pre-wrap">{trip.description}</p>
       )}
-      {sharing?.canShare && sharing.targets.length > 0 && (
+      {sharing?.canShare && (
         <div className="mt-4">
-          <ShareWithPeople tripId={trip.id} people={sharing.targets} sharedIds={sharing.sharedIds} />
+          <ShareWithPeople tripId={trip.id} sharing={sharing} />
         </div>
       )}
     </header>

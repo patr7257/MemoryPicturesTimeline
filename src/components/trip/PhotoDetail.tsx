@@ -17,6 +17,8 @@ import { toast } from "@/lib/toast";
 import { deletePhoto } from "@/actions/photos";
 import { CastButton } from "@/components/cast/CastButton";
 import { usePhotoCastView } from "@/components/cast/useCastPageViews";
+import { AccountNeededSheet } from "@/components/demo/AccountNeededSheet";
+import { useDemo } from "@/components/demo/DemoProvider";
 import { PostcardBack, type PostcardBackState } from "@/components/trip/PostcardBack";
 import { PostcardFront } from "@/components/trip/PostcardFront";
 import { SavePhotoButton } from "@/components/trip/SavePhotoButton";
@@ -33,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { CommentView } from "@/lib/comment-queries";
 import { imgUrl } from "@/lib/img-url";
+import { useXpEvent } from "@/lib/passport/report";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import { isZoomed, swipeStep, type TouchPoint } from "@/lib/photo-gesture";
 import { nearestLocated, pickerStart } from "@/lib/photo-location";
@@ -91,6 +94,7 @@ export function PhotoDetail({
   usePhotoCastView(photo?.id ?? null);
 
   const [face, setFace] = useState<Face>("front");
+  useXpEvent("postcard_turned", { when: open && face === "back" });
   const [wasOpen, setWasOpen] = useState(open);
   // The photo the view was opened on: focus goes back to its tile.
   const [openedId, setOpenedId] = useState(photo?.id ?? null);
@@ -106,8 +110,12 @@ export function PhotoDetail({
   const [discard, setDiscard] = useState<Pending>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, startDelete] = useTransition();
+  // In the example every edit button asks for an account. The sheet is a child of
+  // this dialog: opened from outside it, a tap on it would close the photo.
+  const inDemo = useDemo() !== null;
+  const [asking, setAsking] = useState(false);
   // Any open editor (the location map included) holds the arrow keys and F.
-  const blocked = deleteOpen || discard !== null || draft.editing;
+  const blocked = asking || deleteOpen || discard !== null || draft.editing;
 
   const near = photo ? nearestLocated(photos, photo.id) : null;
   const nearbyLocation =
@@ -171,7 +179,8 @@ export function PhotoDetail({
   useEffect(() => {
     if (!open) return;
     const active = document.activeElement;
-    if (!active || active === document.body || !popupEl?.contains(active)) {
+    // A click on the card's paper puts it on the dialog itself.
+    if (!active || active === popupEl || !popupEl?.contains(active) || active.closest("[inert]")) {
       turnButton.current?.focus({ preventScroll: true });
     }
   }, [face, open, popupEl]);
@@ -306,7 +315,7 @@ export function PhotoDetail({
             </DialogTitle>
 
             <div className="flex shrink-0 items-center justify-between gap-2 px-2 pt-2 pb-1 sm:px-4 sm:[@media(max-height:500px)]:absolute sm:[@media(max-height:500px)]:inset-x-0 sm:[@media(max-height:500px)]:top-0 sm:[@media(max-height:500px)]:items-start sm:[@media(max-height:500px)]:px-2">
-              <p className="rounded-full bg-white/10 px-3 py-1 text-xs text-white sm:[@media(max-height:500px)]:w-12 sm:[@media(max-height:500px)]:rounded-md sm:[@media(max-height:500px)]:px-1 sm:[@media(max-height:500px)]:text-center">
+              <p className="bg-white/10 px-3 py-1 text-xs text-white sm:[@media(max-height:500px)]:w-12 sm:[@media(max-height:500px)]:rounded-md sm:[@media(max-height:500px)]:px-1 sm:[@media(max-height:500px)]:text-center">
                 {index + 1} / {photos.length}
               </p>
               <div className="ml-auto flex items-center gap-2 sm:[@media(max-height:500px)]:flex-col-reverse sm:[@media(max-height:500px)]:gap-1">
@@ -404,6 +413,7 @@ export function PhotoDetail({
                       onStateChange={setDraft}
                       onTurn={flip}
                       onMoved={onPhotoDeleted}
+                      ask={inDemo ? () => setAsking(true) : null}
                     />
                   </div>
                 </div>
@@ -439,7 +449,7 @@ export function PhotoDetail({
                 <Button
                   variant="ghost"
                   className={`${iconBtn} text-red-200 hover:text-red-100`}
-                  onClick={() => setDeleteOpen(true)}
+                  onClick={() => (inDemo ? setAsking(true) : setDeleteOpen(true))}
                   aria-label="Delete photo"
                 >
                   <Trash2 className="size-5" />
@@ -457,6 +467,8 @@ export function PhotoDetail({
             </div>
           </div>
         )}
+
+        {inDemo && <AccountNeededSheet open={asking} onOpenChange={setAsking} />}
 
         <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
           <AlertDialogContent>

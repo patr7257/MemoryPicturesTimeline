@@ -1,7 +1,6 @@
 import type { Viewer } from "./access-policy";
 import { isSuperAdmin } from "./access-policy";
 import { isUuid } from "./family-admin";
-import { MAX_FAMILY_PEOPLE } from "./family-cap";
 
 // Super admin: any family. Member: only a family in viewer.familyIds.
 export function canPickHomeFamily(v: Viewer, familyId: string): boolean {
@@ -30,11 +29,12 @@ export function canMoveHomeFamily(v: Viewer, currentFamilyId: string | null): bo
 }
 
 export const NO_FAMILY = "Ask an admin to add you to a family before you create a vacation";
-export const NO_FAMILY_ADMIN = "Create a family first on the Family page";
+export const NO_FAMILY_ADMIN = "Create a family first under Admin, Families";
 export const NOT_YOUR_FAMILY = "Pick one of your own families";
 export const CANNOT_MOVE_HOME = "Only someone in this vacation's home family or a super admin can move it";
 export const FAMILY_HAS_VACATIONS = "Move or delete this family's vacations first";
-export const FAMILY_FULL = `A family can have at most ${MAX_FAMILY_PEOPLE} people`;
+// Names no plan or price: it also shows in the iPhone app.
+export const FAMILY_FULL = "This family has all the people its plan has room for.";
 
 // The home family a vacation is created in or moved to. exists: the id is a
 // family row (the caller looks it up; only meaningful when the id is a uuid).
@@ -83,12 +83,12 @@ export function planHomeFamilies(
 }
 
 // Ids of the families whose change is refused; empty when every change is allowed.
+// max: how many people the family's plan holds.
 export function familiesOverCap(
-  changes: readonly { familyId: string; currentIds: readonly string[]; nextIds: readonly string[] }[],
-  max: number = MAX_FAMILY_PEOPLE,
+  changes: readonly { familyId: string; currentIds: readonly string[]; nextIds: readonly string[]; max: number }[],
 ): string[] {
   return changes
-    .filter((c) => !familyChangeAllowed(c.currentIds, c.nextIds, max))
+    .filter((c) => !familyChangeAllowed(c.currentIds, c.nextIds, c.max))
     .map((c) => c.familyId);
 }
 
@@ -96,7 +96,7 @@ export function familiesOverCap(
 export function familyChangeAllowed(
   currentIds: readonly string[],
   nextIds: readonly string[],
-  max: number = MAX_FAMILY_PEOPLE,
+  max: number,
 ): boolean {
   if (new Set(nextIds).size <= max) return true;
   const current = new Set(currentIds);

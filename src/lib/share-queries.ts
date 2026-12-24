@@ -2,50 +2,68 @@
 // functions in share-rules.ts and access-policy.ts; this file loads facts.
 import "server-only";
 
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { people, tripPeople, tripShares } from "@/db/schema";
+import { user } from "@/db/auth-schema";
+import { members, people, tripPeople, tripShares } from "@/db/schema";
 import { canShareTrip, isUuid, type Viewer } from "@/lib/access-policy";
+import { getFamilyScope } from "@/lib/active-family-queries";
 import {
   getPersonFacts,
   getVisiblePeople,
+  type FamilyWithMembers,
   type PersonChoice,
 } from "@/lib/family-queries";
-import { mergeByName, shareTargetsFrom } from "@/lib/share-rules";
+import { buildTripSharing, mergeByName, NO_SHARING, type TripSharing } from "@/lib/share-rules";
 
-export type TripSharing = {
-  canShare: boolean;
-  targets: PersonChoice[];
-  sharedIds: string[];
-};
+// The family whose people this viewer may share the vacation with: its home
+// family, or the active one while it has none. Null when the home family is not
+// the viewer's to see.
+export async function shareFamily(viewer: Viewer, trip: { familyId: string | null }): Promise<FamilyWithMembers | null> {
+  const { families, active } = await getFamilyScope(viewer);
+  return trip.familyId === null ? active : (families.find((f) => f.id === trip.familyId) ?? null);
+}
 
-// Who the viewer may share this vacation with, and which of them it is shared
-// with now. Shares outside those targets (made by another family) are never
-// listed, counted or hinted at. The caller has already checked visibility.
+// The person behind the login that added the vacation.
+async function creatorPersonId(userId: string | null): Promise<string | null> {
+  if (userId === null) return null;
+  const [row] = await getDb()
+    .select({ personId: members.personId })
+    .from(user)
+    .innerJoin(members, sql`${members.email} = lower(${user.email})`)
+    .where(eq(user.id, userId));
+  return row?.personId ?? null;
+}
+
+// What the viewer may see and change about who sees this vacation
+// (buildTripSharing). The caller has already checked visibility.
 export async function getTripSharing(
   viewer: Viewer,
-  trip: { id: string; createdBy: string | null },
+  trip: { id: string; createdBy: string | null; familyId: string | null },
 ): Promise<TripSharing> {
   const db = getDb();
   const tagged = await db
     .select({ personId: tripPeople.personId })
     .from(tripPeople)
     .where(eq(tripPeople.tripId, trip.id));
-  const canShare = canShareTrip(viewer, { createdBy: trip.createdBy, personIds: tagged.map((t) => t.personId) });
-  if (!canShare) return { canShare: false, targets: [], sharedIds: [] };
+  const taggedIds = tagged.map((t) => t.personId);
+  if (!canShareTrip(viewer, { createdBy: trip.createdBy, personIds: taggedIds })) return NO_SHARING;
 
-  const visible = await getVisiblePeople(viewer);
-  const facts = await getPersonFacts(visible.map((p) => p.id));
-  const targets = shareTargetsFrom(viewer, visible, facts);
-  if (targets.length === 0) return { canShare: true, targets: [], sharedIds: [] };
-
-  const shares = await db
-    .select({ personId: tripShares.personId })
-    .from(tripShares)
-    .where(eq(tripShares.tripId, trip.id));
-  const targetIds = new Set(targets.map((t) => t.id));
-  return { canShare: true, targets, sharedIds: shares.map((s) => s.personId).filter((id) => targetIds.has(id)) };
+  const [visible, family, creatorId, shares] = await Promise.all([
+    getVisiblePeople(viewer),
+    shareFamily(viewer, trip),
+    creatorPersonId(trip.createdBy),
+    db.select({ personId: tripShares.personId }).from(tripShares).where(eq(tripShares.tripId, trip.id)),
+  ]);
+  return buildTripSharing(viewer, {
+    family,
+    visible,
+    facts: await getPersonFacts(visible.map((p) => p.id)),
+    tagged: taggedIds,
+    creatorId,
+    shares: shares.map((s) => s.personId),
+  });
 }
 
 // The people the viewer may tag: those they see plus those already tagged on

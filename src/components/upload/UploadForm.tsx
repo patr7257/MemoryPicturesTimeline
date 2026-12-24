@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
-import { CheckCircle2, CircleAlert, Loader2, RotateCw, Upload } from "lucide-react";
+import { CheckCircle2, CircleAlert, ImagePlus, Loader2, RotateCw, Upload } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { createTrip } from "@/actions/trips";
 import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";
+import type { UpgradeReason } from "@/lib/action-result";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
@@ -27,12 +28,15 @@ import {
 import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
+import { UploadAudience } from "@/components/upload/UploadAudience";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
+import { NewVacationSharing, useNewSharing } from "@/components/vacations/NewVacationSharing";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
 import { NoFamilyNote } from "@/components/vacations/NoFamilyNote";
 import { VacationFields } from "@/components/vacations/VacationFields";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 type FileState = {
   file: File;
@@ -55,9 +59,9 @@ function useScriptReady(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
 }
 
-async function serverError(res: Response): Promise<string | null> {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? null;
+async function serverError(res: Response): Promise<({ error: string } & UpgradeReason) | null> {
+  const body = (await res.json().catch(() => null)) as { error?: string } & UpgradeReason | null;
+  return body?.error ? { ...body, error: body.error } : null;
 }
 
 export function UploadForm({
@@ -84,10 +88,13 @@ export function UploadForm({
       : emptyDraft(viewerPersonId),
   );
   const familyId = families?.[0]?.id ?? "";
+  const [shareWith, setShareWith] = useNewSharing(familyId);
   // The vacation created during this upload, so the select can show it.
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
   const [busy, setBusy] = useState(false);
+  // Opens the upgrade popup when the family's plan is full.
+  const { refused, popup } = useUpgrade();
   // The photo picker is open and has not handed photos back yet. On iPhone
   // the picker converts every photo before anything arrives, which can take
   // a while for a big selection.
@@ -152,12 +159,13 @@ export function UploadForm({
           locationName: draft.locationName || null,
           description: draft.description || null,
           personIds: draft.personIds,
+          shareWith,
         }),
       );
       if (!res.ok) {
         // A refusal (say, a tag outside the viewer's families): nothing was
         // written, the form keeps its values and the error stays until dismissed.
-        toast.error(res.error, { duration: Infinity, closeButton: true });
+        if (!refused(res)) toast.error(res.error, { duration: Infinity, closeButton: true });
         return null;
       }
       const id = res.id;
@@ -221,7 +229,9 @@ export function UploadForm({
         );
         status = presignRes.status;
         if (!presignRes.ok) {
-          fromServer = await serverError(presignRes);
+          const refusal = await serverError(presignRes);
+          fromServer = refusal?.error ?? null;
+          if (refusal) refused(refusal);
           throw new Error("presign refused");
         }
         const presign = (await presignRes.json()) as { photoId: string; key: string; url: string };
@@ -272,7 +282,9 @@ export function UploadForm({
       if (!finalizeRes.ok) {
         // Refused for size: the original is kept on purpose, but the retry starts at presign again.
         if (status === 413) patchFile(index, { photoId: undefined, key: undefined });
-        fromServer = await serverError(finalizeRes);
+        const refusal = await serverError(finalizeRes);
+        fromServer = refusal?.error ?? null;
+        if (refusal) refused(refusal);
         throw new Error("finalize refused");
       }
       patchFile(index, { status: "done" });
@@ -377,22 +389,43 @@ export function UploadForm({
               disabled={busy}
               families={byFamily ? families : undefined}
             />
+            <NewVacationSharing
+              family={families?.[0]}
+              people={people}
+              tagged={draft.personIds}
+              viewerPersonId={viewerPersonId}
+              value={shareWith}
+              onChange={setShareWith}
+              disabled={busy}
+            />
           </div>
         )}
+        {tripId !== "new" && <UploadAudience target={tripId} />}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="relative flex flex-col gap-3">
         <Label htmlFor="photos">Photos</Label>
-        <Input
+        <input
           ref={inputRef}
           id="photos"
           type="file"
           accept="image/*"
           multiple
-          className="h-11 py-2 text-base md:pointer-fine:h-8 md:pointer-fine:py-1 md:pointer-fine:text-xs"
+          className="peer sr-only"
           onClick={() => setPickerOpen(true)}
           onChange={(e) => onPick(e.target.files)}
         />
+        {/* The browser's own file button cannot be styled: this label opens it. */}
+        <label
+          htmlFor="photos"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "h-11 cursor-pointer border-input bg-card text-sm peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground md:pointer-fine:h-8 md:pointer-fine:text-xs",
+          )}
+        >
+          <ImagePlus aria-hidden />
+          {files.length > 0 ? "Choose more photos" : "Choose photos"}
+        </label>
       </div>
 
       {compact && (
@@ -478,6 +511,7 @@ export function UploadForm({
           </p>
         )}
       </div>
+      {popup}
     </div>
   );
 }

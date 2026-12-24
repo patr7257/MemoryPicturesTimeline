@@ -2,11 +2,14 @@
 
 // One vacation drawn as a card (phones, or by choice) and as a dense table row
 // (md and up), plus the shared action buttons.
+import type { Route } from "next";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { Camera, ExternalLink, ImageOff, MapPin, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
 
+import { useDemo } from "@/components/demo/DemoProvider";
 import { formatTripDates } from "@/lib/dates";
+import { tripHref } from "@/lib/demo/ids";
 import { imgUrl } from "@/lib/img-url";
 import { lengthInDays, type VacationListItem } from "@/lib/vacations-view";
 import { BlurhashImage } from "@/components/timeline/BlurhashImage";
@@ -53,7 +56,7 @@ function People({ trip, className }: { trip: VacationListItem; className?: strin
       {trip.people.map((p) => (
         <li
           key={p.id}
-          className="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground"
+          className="bg-accent px-2 py-0.5 text-xs text-accent-foreground"
         >
           {p.name}
         </li>
@@ -70,6 +73,7 @@ export function VacationActions({
   onDelete,
   compact = false,
 }: { trip: VacationListItem; compact?: boolean } & ItemHandlers) {
+  const demo = useDemo();
   const label = (text: string) => (compact ? <span className="sr-only">{text}</span> : text);
   const size = compact ? "icon" : "default";
   const touch = compact ? "size-11 md:size-8" : "h-11 px-3 md:h-8 md:px-2.5";
@@ -79,7 +83,7 @@ export function VacationActions({
         variant="ghost"
         size={size}
         nativeButton={false}
-        render={<Link href={`/trips/${trip.id}/slideshow`} />}
+        render={<Link href={`${tripHref(trip.id)}/slideshow` as Route} />}
         className={touch}
         title="Slideshow"
       >
@@ -107,7 +111,7 @@ export function VacationActions({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem
-                render={<Link href={`/trips/${trip.id}/edit`} />}
+                {...(demo ? { onClick: demo.ask } : { render: <Link href={`/trips/${trip.id}/edit`} /> })}
                 className="min-h-11 text-sm md:min-h-0 md:text-xs"
               >
                 <ExternalLink />
@@ -149,7 +153,7 @@ export function VacationCard({
       <div className="flex flex-1 flex-col gap-2 p-3">
         <h3 className="font-hand text-2xl leading-tight break-words">
           <Link
-            href={`/trips/${trip.id}`}
+            href={tripHref(trip.id)}
             className="after:absolute after:inset-0 after:content-[''] hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
           >
             {trip.title}
@@ -190,7 +194,7 @@ export function VacationRow({ trip, ...handlers }: { trip: VacationListItem } & 
         <Cover trip={trip} className="h-12 w-14" />
       </td>
       <td className={cn(CELL, "max-w-72 min-w-44")}>
-        <Link href={`/trips/${trip.id}`} className="font-hand block text-xl leading-tight hover:text-primary">
+        <Link href={tripHref(trip.id)} className="font-hand block text-xl leading-tight hover:text-primary">
           {trip.title}
         </Link>
       </td>

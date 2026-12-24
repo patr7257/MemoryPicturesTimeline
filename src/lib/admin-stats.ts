@@ -1,5 +1,5 @@
 // Pure shaping for the /admin page. No database access, no machine time zone.
-import { formatBytes, GB, MAX_FAMILY_PEOPLE, PLANS, R2_USD_PER_GB_MONTH, type PlanId } from "./plans";
+import { formatBytes, PLANS, type PlanId } from "./plans";
 import { isFull } from "./quota";
 
 export type FamilyRow = {
@@ -15,28 +15,38 @@ export type FamilyRow = {
   lastUploadAt: Date | null;
 };
 
-export type FamilyView = FamilyRow & {
+// What the overview adds. growthBytes: stored in the last 30 days.
+export type AdminFamilyRow = FamilyRow & { growthBytes: number; lastActivityAt: Date | null };
+
+export type FamilyView<T extends FamilyRow = FamilyRow> = T & {
   limitBytes: number | null;
   fraction: number | null;
   overLimit: boolean;
   full: boolean;
+  maxPeople: number;
   overPeople: boolean;
+  maxVacations: number;
+  overVacations: boolean;
 };
 
-export function toFamilyView(row: FamilyRow): FamilyView {
-  const limitBytes = PLANS[row.planId].storageBytes;
+export function toFamilyView<T extends FamilyRow>(row: T): FamilyView<T> {
+  const { storageBytes: limitBytes, maxPeople, maxVacations } = PLANS[row.planId];
   return {
     ...row,
     limitBytes,
     fraction: limitBytes === null ? null : row.usedBytes / limitBytes,
     overLimit: limitBytes !== null && row.usedBytes > limitBytes,
     full: isFull(row.planId, row.usedBytes),
-    overPeople: row.people > MAX_FAMILY_PEOPLE,
+    maxPeople,
+    overPeople: row.people > maxPeople,
+    maxVacations,
+    overVacations: row.vacations > maxVacations,
   };
 }
 
-export function monthlyStorageCostDkk(totalBytes: number, usdToDkk: number): number {
-  return (totalBytes / GB) * R2_USD_PER_GB_MONTH * usdToDkk;
+// The fullest first; equal ones by name.
+export function byFullness<T extends FamilyRow>(rows: readonly FamilyView<T>[]): FamilyView<T>[] {
+  return [...rows].sort((a, b) => (b.fraction ?? 0) - (a.fraction ?? 0) || a.name.localeCompare(b.name, "en"));
 }
 
 const COPENHAGEN = "Europe/Copenhagen";
@@ -87,20 +97,22 @@ export const MEASURE_FIRST = "Measure this family's photos first (pnpm backfill:
 // Leaving a larger limit for a smaller one is judged on what is stored. With
 // unmeasured photos the stored total is a lower bound, so that move is refused.
 export function decidePlanChange(
-  row: Pick<FamilyRow, "planId" | "usedBytes" | "unmeasured">,
+  row: Pick<FamilyRow, "planId" | "usedBytes" | "unmeasured" | "people" | "vacations">,
   next: PlanId,
 ): PlanChange {
   if (row.planId === next) return { ok: true, warning: null };
   const current = PLANS[row.planId].storageBytes;
   const limit = PLANS[next].storageBytes;
-  if (limit === null) return { ok: true, warning: null };
-  const shrinks = current === null || limit < current;
+  const shrinks = limit !== null && (current === null || limit < current);
   if (shrinks && row.unmeasured > 0) return { ok: false, error: MEASURE_FIRST };
-  if (row.usedBytes > limit) {
-    return {
-      ok: true,
-      warning: `${PLANS[next].name} allows ${formatBytes(limit)} and this family stores ${formatBytes(row.usedBytes)}. Its photos stay readable, but it cannot upload more.`,
-    };
-  }
-  return { ok: true, warning: null };
+  const { name, maxPeople, maxVacations } = PLANS[next];
+  const over: string[] = [];
+  if (row.people > maxPeople) over.push(`${maxPeople} people and this family has ${row.people}`);
+  if (row.vacations > maxVacations) over.push(`${maxVacations} vacations and this family has ${row.vacations}`);
+  if (limit !== null && row.usedBytes > limit) over.push(`${formatBytes(limit)} and this family stores ${formatBytes(row.usedBytes)}`);
+  if (over.length === 0) return { ok: true, warning: null };
+  return {
+    ok: true,
+    warning: `${name} allows ${over.join(", ")}. Everything stays and can be seen, but no more can be added.`,
+  };
 }

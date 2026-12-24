@@ -20,6 +20,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { UpgradeButton, useUpgrade } from "@/components/upgrade/useUpgrade";
+import { useLocked } from "@/components/upgrade/UpgradeProvider";
 import type { CountriesTier } from "@/lib/access-policy";
 import {
   countryStats,
@@ -43,6 +45,7 @@ import { CountriesMap, type MapCapture, type MapLegendEntry } from "./CountriesM
 import { CountryCard } from "./CountryCard";
 import { CountryList, type RowState } from "./CountryList";
 import { CountryStatsPanel } from "./CountryStatsPanel";
+import { ProjectionSwitch } from "./ProjectionSwitch";
 import { ShareMapButton } from "./ShareMapButton";
 import { useMapProjection } from "./useMapProjection";
 import { VisitorsCard } from "./VisitorsCard";
@@ -57,22 +60,75 @@ export type CountriesViewProps =
     }
   | { mode: "multi"; people: { id: string; name: string; color: Hex; visited: string[] }[] };
 
-type MapView = ReturnType<typeof useMapProjection>;
+// The map's shared state, owned here so the line above the map can use it.
+type MapProps = ReturnType<typeof useMapProjection> & {
+  mapRef: React.RefObject<MapCapture | null>;
+  onReadyChange: (ready: boolean) => void;
+  onSwitchableChange: (switchable: boolean) => void;
+};
 
-// The page gives this a key that changes with the selection, so state never
-// carries from one person to the next. The map goes above the stats in each
-// mode.
-export function CountriesView(props: CountriesViewProps) {
-  const view = useMapProjection();
-  if (props.mode === "single") return <SingleCountries {...props} view={view} />;
-  if (props.mode === "multi") return <MultiCountries {...props} view={view} />;
+// What "Share map" puts in the image for the selection; nobody picked, nothing
+// to share.
+function shareOf(data: CountriesViewProps) {
+  if (data.mode === "empty") return null;
+  if (data.mode === "single") {
+    const visited = data.marks.filter((m) => m.status === "visited").map((m) => m.countryKey);
+    return {
+      fills: fillsForMarks(data.marks),
+      subject: { kind: "person" as const, name: data.person.name },
+      stats: countryStats(visited),
+    };
+  }
+  const anyone = data.people.flatMap((p) => p.visited).filter((k, i, all) => all.indexOf(k) === i);
+  // The image shows every country any of them visited, in the visited colour.
+  const fills: MapFills = Object.fromEntries(anyone.map((k) => [k, "visited" as const]));
+  return { fills, subject: { kind: "group" as const }, stats: countryStats(anyone) };
+}
+
+// One line above the map (who, flat or globe, share), then the map and the
+// stats. `selectionKey` changes with the selection, so state never carries from
+// one person to the next while the filter itself stays mounted.
+export function CountriesView({
+  data,
+  selectionKey,
+  filter,
+}: {
+  data: CountriesViewProps;
+  selectionKey: string;
+  filter: React.ReactNode;
+}) {
+  const saved = useMapProjection();
+  // A globe chosen before the plan ended is remembered, not shown.
+  const view = useLocked("countries_globe") ? { ...saved, projection: "mercator" as const } : saved;
+  const mapRef = useRef<MapCapture | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [switchable, setSwitchable] = useState(true);
+  const share = shareOf(data);
+  const map: MapProps = { ...view, mapRef, onReadyChange: setMapReady, onSwitchableChange: setSwitchable };
+
   return (
-    <div className="flex flex-col gap-3">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Globe aria-hidden className="size-5 shrink-0 text-country-visited" />
-        {props.message}
-      </p>
-      <CountriesMap fills={{}} {...view} />
+    <div className="mt-3 flex flex-col gap-3">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1 [&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">{filter}</div>
+        {switchable && <ProjectionSwitch value={view.projection} onChange={view.onProjectionChange} />}
+        {share && <ShareMapButton mapRef={mapRef} ready={mapReady} {...share} />}
+      </div>
+      <UpgradeButton feature="countries_together" className="justify-between sm:self-start">
+        Several people on one map
+      </UpgradeButton>
+      {data.mode === "single" ? (
+        <SingleCountries key={selectionKey} {...data} map={map} />
+      ) : data.mode === "multi" ? (
+        <MultiCountries key={selectionKey} {...data} map={map} />
+      ) : (
+        <div className="flex flex-col gap-3">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Globe aria-hidden className="size-5 shrink-0 text-country-visited" />
+            {data.message}
+          </p>
+          <CountriesMap fills={{}} {...map} />
+        </div>
+      )}
     </div>
   );
 }
@@ -91,10 +147,8 @@ const joinNames = (names: readonly string[]): string =>
 // never the only cue. Only visited rows reach this view.
 function MultiCountries({
   people,
-  view,
-}: Extract<CountriesViewProps, { mode: "multi" }> & { view: MapView }) {
-  const mapRef = useRef<MapCapture | null>(null);
-  const [mapReady, setMapReady] = useState(false);
+  map,
+}: Extract<CountriesViewProps, { mode: "multi" }> & { map: MapProps }) {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const byPerson: Record<string, string[]> = {};
@@ -108,9 +162,6 @@ function MultiCountries({
   const fills = fillsForPeople(byPerson, colors, SHARED_COLOR);
   const counts = multiStats(byPerson);
   const anyone = Object.keys(visitorsByKey);
-  // The image shows every country any of them visited, in the visited colour.
-  const shareFills: MapFills = Object.fromEntries(anyone.map((k) => [k, "visited" as const]));
-
   const legend: MapLegendEntry[] = [
     ...people.map((p) => ({ fill: p.color, label: p.name })),
     { fill: SHARED_COLOR, label: "Shared" },
@@ -134,24 +185,13 @@ function MultiCountries({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-3">
-        <CountriesMap
-          fills={fills}
-          onPick={setOpenKey}
-          legend={legend}
-          mapRef={mapRef}
-          onReadyChange={setMapReady}
-          label={`World map of countries visited by ${joinNames(people.map((p) => p.name))}`}
-          {...view}
-        />
-        <ShareMapButton
-          mapRef={mapRef}
-          fills={shareFills}
-          subject={{ kind: "group" }}
-          stats={countryStats(anyone)}
-          ready={mapReady}
-        />
-      </div>
+      <CountriesMap
+        fills={fills}
+        onPick={setOpenKey}
+        legend={legend}
+        label={`World map of countries visited by ${joinNames(people.map((p) => p.name))}`}
+        {...map}
+      />
       <CountryStatsPanel
         mode="multi"
         people={people.map((p) => ({ name: p.name, color: p.color, count: counts.perPerson[p.id] ?? 0 }))}
@@ -184,16 +224,15 @@ function SingleCountries({
   person,
   tier,
   marks,
-  view,
-}: Extract<CountriesViewProps, { mode: "single" }> & { view: MapView }) {
+  map,
+}: Extract<CountriesViewProps, { mode: "single" }> & { map: MapProps }) {
   const editable = tier !== "view";
+  const { refused, popup } = useUpgrade();
   // Always what the server last sent, with any pending changes on top.
   const [shown, addOptimistic] = useOptimistic(marks, applyMarkChange);
   const [pending, startTransition] = useTransition();
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const mapRef = useRef<MapCapture | null>(null);
-  const [mapReady, setMapReady] = useState(false);
 
   // Shows the change at once. Each action revalidates the page, so when its
   // transition ends the fresh marks prop is the base; a refusal or a failure
@@ -211,7 +250,8 @@ function SingleCountries({
         try {
           const result = await action();
           if (!result.ok) {
-            resolve(result.error);
+            // With the popup open there is no text to show beside it.
+            resolve(refused(result) ? "" : result.error);
             return;
           }
           // After an await, a state update joins the transition only when
@@ -301,7 +341,7 @@ function SingleCountries({
   // go" is pressed there (or a list checkbox is ticked).
   const pick = (key: string) => setOpenKey(key);
   // On screen an editor also sees the wishlist; the share button keeps only
-  // the visited fills for the image (shareFills).
+  // the visited fills for the image (shareFills in lib/share-map-image).
   const fills = fillsForMarks(shown);
   const stats = countryStats(visitedKeys);
 
@@ -312,23 +352,7 @@ function SingleCountries({
 
   return (
     <div className="flex flex-col gap-8" data-unsaved-work={pending ? "" : undefined}>
-      <div className="flex flex-col gap-3">
-        <CountriesMap
-          fills={fills}
-          onPick={pick}
-          legend={legendFor(fills)}
-          mapRef={mapRef}
-          onReadyChange={setMapReady}
-          {...view}
-        />
-        <ShareMapButton
-          mapRef={mapRef}
-          fills={fills}
-          subject={{ kind: "person", name: person.name }}
-          stats={stats}
-          ready={mapReady}
-        />
-      </div>
+      <CountriesMap fills={fills} onPick={pick} legend={legendFor(fills)} {...map} />
       <CountryStatsPanel mode="single" label={person.name} stats={stats} />
 
       <div className="flex flex-col gap-4">
@@ -362,6 +386,7 @@ function SingleCountries({
         </CountryCard>
       )}
       {!openCountry && confirmDialog}
+      {popup}
     </div>
   );
 }

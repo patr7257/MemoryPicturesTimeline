@@ -63,6 +63,12 @@ export type CastState = {
   passExpiresAt: string | null;
   // The TV's browser, to learn what old dongles run.
   userAgent: string;
+  // Both missing from a TV page loaded before they existed.
+  // The TV itself shows something else: another input, its screensaver, off.
+  hidden?: boolean;
+  // The video that keeps the TV's screensaver away is playing. While hidden:
+  // whether it was when the TV left.
+  awake?: boolean;
 };
 
 export type FromTv = { v: 1 } & (
@@ -103,7 +109,9 @@ export type CastSlide =
   | { key: string; kind: "photo"; photo: CastPhoto }
   | { key: string; kind: "vacation"; screen: VacationScreen; dates: string };
 // GET /api/cast/slideshow?kind=&order=&vacationShow=&seed=&(tripId=|personIds=a,b&familyId=&match=all)
-export type CastSlideshowResponse = { slides: CastSlide[] };
+// settings: in place of what the phone asked for, for someone whose plan does not
+// hold their own choice.
+export type CastSlideshowResponse = { slides: CastSlide[]; settings?: Pick<CastShow, "showInfo" | "seconds"> };
 // GET /api/cast/img/[id]/[size], size 400 or 1200.
 
 // ---- The iPhone app's own plugin, called through window.Capacitor. ----

@@ -6,9 +6,11 @@ import {
   canDeleteComment,
   canManagePhoto,
   canEditCountries,
+  canManageFamily,
   canManageTrip,
   canReadCountryNotes,
   canSeeCountries,
+  canSeeFamily,
   canSeePerson,
   canSeeTrip,
   canSeeUnsortedPhoto,
@@ -76,6 +78,35 @@ describe("loginAllowed", () => {
   it("rejects everyone else, also with empty env", () => {
     expect(loginAllowed("stranger@example.com", ["kid@example.com"], env)).toBe(false);
     expect(loginAllowed("stranger@example.com", [], {})).toBe(false);
+  });
+});
+
+describe("canSeeFamily and canManageFamily", () => {
+  const managed = { id: "f-holm", selfRun: false };
+  const selfRun = { id: "f-own", selfRun: true };
+
+  it("a member sees only the families they are in, and manages none", () => {
+    const kid = viewer({ familyIds: ["f-holm"] });
+    expect(canSeeFamily(kid, managed)).toBe(true);
+    expect(canSeeFamily(kid, { id: "f-lund" })).toBe(false);
+    expect(canSeeFamily(viewer(), managed)).toBe(false);
+    expect(canManageFamily(kid, managed)).toBe(false);
+  });
+
+  it("a super admin sees and manages every family that does not run itself", () => {
+    expect(canSeeFamily(admin, managed)).toBe(true);
+    expect(canManageFamily(admin, managed)).toBe(true);
+  });
+
+  it("a family that runs itself is hidden from a super admin who is not in it", () => {
+    expect(canSeeFamily(admin, selfRun)).toBe(false);
+    expect(canManageFamily(admin, selfRun)).toBe(false);
+  });
+
+  it("a super admin in a family that runs itself sees it without extra rights", () => {
+    const inIt = viewer({ role: "super_admin", familyIds: ["f-own"] });
+    expect(canSeeFamily(inIt, selfRun)).toBe(true);
+    expect(canManageFamily(inIt, selfRun)).toBe(false);
   });
 });
 
@@ -192,6 +223,9 @@ describe("families, shares and tags", () => {
     ["pCy", cy],
   ]);
 
+  // The vacation's home family for the share plans below.
+  const family = ["pAnn", "pBo"];
+
   it("canSeePerson: super admin, self, or a shared family", () => {
     expect(canSeePerson(admin, cy)).toBe(true);
     expect(canSeePerson(bo, bo_)).toBe(true); // self
@@ -227,12 +261,12 @@ describe("families, shares and tags", () => {
     expect(canShareWith(admin, cy)).toBe(true);
   });
   it("planShareChange never removes a share the viewer could not have made", () => {
-    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
     }); // pCy (other family) untouched
-    expect(planShareChange(bo, { current: ["pAnn", "pCy"], ticked: [], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pAnn", "pCy"], ticked: [], targets, family })).toEqual({
       ok: true,
       add: [],
       remove: ["pAnn"],
@@ -252,13 +286,13 @@ describe("families, shares and tags", () => {
   });
 
   it("planShareChange ignores duplicates and a kept share the viewer could not have made", () => {
-    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
     });
     // pCy was shared by the other family; posting it back ticked is not a refusal.
-    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pCy", "pAnn"], targets })).toEqual({
+    expect(planShareChange(bo, { current: ["pCy"], ticked: ["pCy", "pAnn"], targets, family })).toEqual({
       ok: true,
       add: ["pAnn"],
       remove: [],
@@ -266,15 +300,32 @@ describe("families, shares and tags", () => {
   });
 
   it("planShareChange refuses the whole save on any target that is not pickable", () => {
-    expect(planShareChange(bo, { current: [], ticked: ["pCy"], targets })).toEqual({ ok: false, refused: ["pCy"] });
-    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pZed"], targets })).toEqual({
+    expect(planShareChange(bo, { current: [], ticked: ["pCy"], targets, family })).toEqual({ ok: false, refused: ["pCy"] });
+    expect(planShareChange(bo, { current: [], ticked: ["pAnn", "pZed"], targets, family })).toEqual({
       ok: false,
       refused: ["pZed"],
     }); // unknown id
-    expect(planShareChange(admin, { current: [], ticked: ["pCy"], targets })).toEqual({
+  });
+  it("planShareChange: nobody adds someone outside the vacation's family, a super admin neither", () => {
+    expect(planShareChange(admin, { current: [], ticked: ["pCy"], targets, family })).toEqual({
+      ok: false,
+      refused: ["pCy"],
+    });
+    expect(planShareChange(admin, { current: [], ticked: ["pAnn"], targets, family })).toEqual({
       ok: true,
-      add: ["pCy"],
+      add: ["pAnn"],
       remove: [],
+    });
+    // One that is there already is kept while ticked and goes when unticked.
+    expect(planShareChange(admin, { current: ["pCy"], ticked: ["pCy"], targets, family })).toEqual({
+      ok: true,
+      add: [],
+      remove: [],
+    });
+    expect(planShareChange(admin, { current: ["pCy"], ticked: [], targets, family })).toEqual({
+      ok: true,
+      add: [],
+      remove: ["pCy"],
     });
   });
   it("canTagPerson: people the viewer sees, and anyone already tagged", () => {

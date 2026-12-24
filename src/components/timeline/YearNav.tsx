@@ -110,7 +110,7 @@ export function YearChips({ years, spy }: { years: number[]; spy: YearSpy }) {
             <YearButton
               year={y}
               spy={spy}
-              className="flex min-h-11 min-w-16 items-center justify-center rounded-full border border-border px-4 text-xl"
+              className="flex min-h-11 min-w-16 items-center justify-center border border-border px-4 text-xl"
             />
           </li>
         ))}

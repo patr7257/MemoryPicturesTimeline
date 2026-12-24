@@ -5,14 +5,19 @@ import { toast } from "@/lib/toast";
 
 import { addPerson, inviteMember, setPersonFamilies } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
+import { PickSheet } from "@/components/filter/PickSheet";
 import { Button } from "@/components/ui/button";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { Input } from "@/components/ui/input";
 import { NO_FAMILY, peopleForFilter, planSubmit, submitLabel } from "@/lib/family-admin";
 import type { AdminPerson } from "@/lib/member-queries";
 
-const selectClass =
-  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9 sm:text-sm";
 const inputClass = "h-11 text-base pointer-fine:h-9 sm:text-sm";
+const pickClass = "text-base sm:text-sm md:pointer-fine:h-9 md:pointer-fine:text-sm";
+const ROLES = [
+  { id: "member", label: "Member" },
+  { id: "super_admin", label: "Super admin" },
+];
 
 type Who = "new" | "existing";
 
@@ -22,6 +27,7 @@ type Who = "new" | "existing";
 // the first refusal.
 export function AddOrInviteForm({
   families,
+  oneFamily = false,
   people,
   filter,
   initialPersonId,
@@ -30,6 +36,8 @@ export function AddOrInviteForm({
   onDone,
 }: {
   families: { id: string; name: string }[];
+  // On a family's own page: everyone added joins it, and no families to choose.
+  oneFamily?: boolean;
   people: AdminPerson[];
   filter: string;
   initialPersonId: string | null;
@@ -48,6 +56,7 @@ export function AddOrInviteForm({
   const [role, setRole] = useState("member");
   const [sendEmail, setSendEmail] = useState(defaultSendEmail);
   const [error, setError] = useState<string | null>(null);
+  const { refused, popup } = useUpgrade();
   // A person created by this form whose invite was refused: they exist even
   // while the page data has not caught up yet.
   const [created, setCreated] = useState<{ id: string; name: string; familyIds: string[] } | null>(
@@ -69,6 +78,8 @@ export function AddOrInviteForm({
   const hasEmail = email.trim().length > 0;
   const input = { who, name, personId, familyIds, currentFamilyIds, email };
   const plan = planSubmit(input);
+  // Without families to change, only the invitation is left for them.
+  const inviteOnly = oneFamily && who === "existing";
 
   function chooseWho(next: Who) {
     setWho(next);
@@ -94,7 +105,7 @@ export function AddOrInviteForm({
           if (step === "addPerson") {
             const res = await addPerson({ name, familyIds });
             if (!res.ok) {
-              setError(res.error);
+              if (!refused(res)) setError(res.error);
               return;
             }
             id = res.id;
@@ -109,7 +120,7 @@ export function AddOrInviteForm({
           } else if (step === "setPersonFamilies") {
             const res = await setPersonFamilies(id, familyIds);
             if (!res.ok) {
-              setError(res.error);
+              if (!refused(res)) setError(res.error);
               return;
             }
           } else {
@@ -124,7 +135,7 @@ export function AddOrInviteForm({
             }
             if (res.mailSent === false) {
               toast.warning(
-                "Invited, but the mail could not be sent. Use Resend invite to try again.",
+                "Invited, but the mail could not be sent. Try sending it again.",
                 { duration: 7000 },
               );
             } else {
@@ -188,33 +199,33 @@ export function AddOrInviteForm({
           <label htmlFor="add-invite-person" className="text-sm font-medium">
             Person
           </label>
-          <select
+              <PickSheet
             id="add-invite-person"
-            value={personId}
-            onChange={(e) => choosePerson(e.target.value)}
-            aria-describedby="add-invite-person-hint"
-            className={selectClass}
-          >
-            <option value="">Choose a person...</option>
-            {options.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            title="Person"
+            name="Person"
+            label={options.find((p) => p.id === personId)?.name ?? "Choose a person..."}
+            options={options.map((p) => ({ id: p.id, label: p.name }))}
+            value={[personId]}
+            onPick={([id]) => choosePerson(id)}
+            describedBy="add-invite-person-hint"
+            className={pickClass}
+          />
           <p id="add-invite-person-hint" className="text-xs text-muted-foreground">
             {inFilter.length === 0
-              ? "Everyone in this view already has a login."
-              : "People in the family shown above who have no login yet."}
+              ? "Everyone here already has a login."
+              : oneFamily
+                ? "People in this family who have no login yet."
+                : "People in the family shown above who have no login yet."}
           </p>
         </div>
       )}
 
-      {(who === "new" || personId !== "") && (
+      {!oneFamily && (who === "new" || personId !== "") && (
         <FamilyChecks
           legend={who === "new" ? "Families" : `Families of ${knownPerson?.name ?? "this person"}`}
           options={families}
           selected={familyIds}
+          saved={who === "new" ? [] : currentFamilyIds}
           disabled={pending}
           onChange={who === "new" ? setNewFamilies : setExistingFamilies}
         />
@@ -222,7 +233,7 @@ export function AddOrInviteForm({
 
       <div className="flex flex-col gap-2">
         <label htmlFor="add-invite-email" className="text-sm font-medium">
-          Email (optional)
+          {inviteOnly ? "Email" : "Email (optional)"}
         </label>
         <Input
           id="add-invite-email"
@@ -235,8 +246,9 @@ export function AddOrInviteForm({
           className={inputClass}
         />
         <p id="add-invite-email-hint" className="text-xs text-muted-foreground">
-          Leave empty for someone who will not sign in. They can still be tagged on vacations and
-          have their own countries map.
+          {inviteOnly
+            ? "They sign in with this address."
+            : "Leave empty for someone who will not sign in. They can still be tagged on vacations and have their own countries map."}
         </p>
       </div>
 
@@ -246,15 +258,16 @@ export function AddOrInviteForm({
             <label htmlFor="add-invite-role" className="text-sm font-medium">
               Role
             </label>
-            <select
+                  <PickSheet
               id="add-invite-role"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className={selectClass}
-            >
-              <option value="member">Member</option>
-              <option value="super_admin">Super admin</option>
-            </select>
+              title="Role"
+              name="Role"
+              label={ROLES.find((r) => r.id === role)?.label ?? role}
+              options={ROLES}
+              value={[role]}
+              onPick={([id]) => setRole(id)}
+              className={pickClass}
+            />
           </div>
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input
@@ -275,8 +288,9 @@ export function AddOrInviteForm({
       )}
 
       <Button type="submit" disabled={!plan.ok || pending} className="h-11 pointer-fine:h-8 sm:self-start">
-        {submitLabel(input)}
+        {inviteOnly ? "Invite" : submitLabel(input)}
       </Button>
+      {popup}
     </form>
   );
 }

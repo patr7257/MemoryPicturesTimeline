@@ -12,6 +12,7 @@ export type LatLng = { lat: number; lng: number };
 // Copenhagen area. The single place the home point lives: the owner will
 // confirm this value.
 export const HOME: LatLng = { lat: 55.68, lng: 12.57 };
+export const HOME_NAME = "Copenhagen";
 
 const DEG = Math.PI / 180;
 
@@ -92,12 +93,6 @@ export function slerp(a: Vec3, b: Vec3, t: number): Vec3 {
 // long haul never leaves the frame.
 export function arcHeight(angle: number): number {
   return clamp(0.03 + 0.16 * angle, 0.03, 0.4);
-}
-
-// Flight length in seconds: 3 s for a short hop, about 4 s across
-// Europe-to-America distances, never beyond 4.8 s.
-export function flightDuration(angle: number): number {
-  return clamp(3 + 0.9 * angle, 3, 4.8);
 }
 
 // Where the globe should look first: the mean direction of home plus every

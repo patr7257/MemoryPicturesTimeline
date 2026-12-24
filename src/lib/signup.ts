@@ -41,5 +41,14 @@ export function signupStep(facts: { previousAt: Date | null; lastHour: number; n
   return facts.lastHour >= MAX_REQUESTS_PER_HOUR ? "too-busy" : "send";
 }
 
+// Where a finished sign-up goes. Only a family made just now is asked about its
+// plan, and never inside the iPhone app: nothing may be sold or priced there.
+export const afterSignup = (result: "created" | "exists" | "none", inApp: boolean) =>
+  result !== "created" ? "/timeline" : inApp ? "/settings/my-family" : "/signup/plan";
+
+// Lets /signup/plan show once: set when the family is made, gone after "Continue".
+export const PLAN_COOKIE = { name: "vt.plan", path: "/signup/plan" } as const;
+export const PLAN_COOKIE_SECONDS = 60 * 60;
+
 export const signupExpired = (createdAt: Date, now: Date): boolean =>
   now.getTime() - createdAt.getTime() > SIGNUP_TTL_MS;

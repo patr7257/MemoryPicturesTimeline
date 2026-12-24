@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
 
+import nextConfig from "../../next.config";
+
 import {
+  adminTabFor,
+  asksForInvite,
   cleanFamilyName,
   cleanIds,
   isUuid,
-  initialFamilyTab,
+  familyAddress,
   invitePersonId,
+  onlyFamily,
   peopleWithoutFamily,
   NO_FAMILY,
   defaultFilter,
@@ -17,6 +22,7 @@ import {
   resolveFilter,
   submitLabel,
 } from "./family-admin";
+import { familyPage, MY_FAMILY } from "./nav";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
@@ -34,13 +40,95 @@ describe("cleanFamilyName", () => {
   });
 });
 
-describe("initialFamilyTab", () => {
-  it("follows the hash, then the invite, then families", () => {
-    expect(initialFamilyTab("#people", false)).toBe("people");
-    expect(initialFamilyTab("", true)).toBe("people");
-    expect(initialFamilyTab("#families", true)).toBe("families");
-    expect(initialFamilyTab("", false)).toBe("families");
-    expect(initialFamilyTab("#nonsense", false)).toBe("families");
+describe("adminTabFor", () => {
+  it("follows the hash, then an address about people, then the overview", () => {
+    expect(adminTabFor("#people", false)).toBe("people");
+    expect(adminTabFor("", true)).toBe("people");
+    expect(adminTabFor("#families", true)).toBe("families");
+    expect(adminTabFor("#overview", true)).toBe("overview");
+    expect(adminTabFor("", false)).toBe("overview");
+    expect(adminTabFor("#nonsense", false)).toBe("overview");
+  });
+});
+
+describe("familyAddress", () => {
+  const base = { superAdmin: false, activeId: "fa", familyIds: ["fa", "fb"] };
+
+  it("is the active family's page", () => {
+    expect(familyAddress(base)).toBe("/settings/my-family/fa");
+    expect(familyAddress({ ...base, superAdmin: true })).toBe("/settings/my-family/fa");
+  });
+
+  it("is null for someone in no family", () => {
+    expect(familyAddress({ superAdmin: false, activeId: null, familyIds: [] })).toBeNull();
+  });
+
+  it("follows an old link to one family, only when the viewer sees it", () => {
+    expect(familyAddress({ ...base, family: "fb" })).toBe("/settings/my-family/fb");
+    expect(familyAddress({ ...base, family: ["fb", "fa"] })).toBe("/settings/my-family/fb");
+    expect(familyAddress({ ...base, family: "other" })).toBe("/settings/my-family/fa");
+  });
+
+  it("sends a super admin's old links about people to Admin, and nobody else's", () => {
+    expect(familyAddress({ ...base, superAdmin: true, invite: P1 })).toBe(`/admin?invite=${P1}#people`);
+    expect(familyAddress({ ...base, superAdmin: true, family: "none" })).toBe("/admin?family=none#people");
+    expect(familyAddress({ ...base, superAdmin: true, invite: "nope" })).toBe("/settings/my-family/fa");
+    expect(familyAddress({ ...base, invite: P1, family: "none" })).toBe("/settings/my-family/fa");
+  });
+});
+
+describe("the old tabs of a family's page", () => {
+  const base = { superAdmin: false, activeId: "fa", familyIds: ["fa", "fb"] };
+
+  it("open the invite form for invite, and just the page for the others", () => {
+    expect(asksForInvite("invite")).toBe(true);
+    expect(asksForInvite(["invite", "logins"])).toBe(true);
+    for (const raw of [undefined, "", "people", "logins", "nope"]) expect(asksForInvite(raw)).toBe(false);
+  });
+
+  it("are kept on the way to the family", () => {
+    expect(familyAddress({ ...base, tab: "logins" })).toBe("/settings/my-family/fa");
+    expect(familyAddress({ ...base, family: "fb", tab: ["invite", "logins"] })).toBe("/settings/my-family/fb?tab=invite");
+    expect(familyAddress({ ...base, tab: "nope" })).toBe("/settings/my-family/fa");
+  });
+});
+
+describe("the old addresses of the family's page", () => {
+  it("lead to the new one, keeping the id", async () => {
+    const all = (await nextConfig.redirects?.()) ?? [];
+    const to = (source: string) => all.find((r) => r.source === source)?.destination;
+    for (const old of ["/family", "/people", "/members", "/settings/family"]) expect(to(old)).toBe(MY_FAMILY);
+    expect(to("/family/:id")).toBe(familyPage(":id"));
+  });
+});
+
+describe("onlyFamily", () => {
+  const all = {
+    families: [{ id: "fa" }, { id: "fb" }],
+    people: [
+      { id: "p1", familyIds: ["fa"], color: "green" },
+      { id: "p2", familyIds: ["fa", "fb"], color: null },
+      { id: "p3", familyIds: ["fb"], color: "blue" },
+      { id: "p4", familyIds: [], color: null },
+    ],
+    logins: [
+      { kind: "member", personId: "p2" },
+      { kind: "member", personId: "p3" },
+      { kind: "config_super_admin" },
+    ],
+  };
+
+  it("keeps the family's people and logins, and the colours they cannot have", () => {
+    const one = onlyFamily(all, "fa");
+    expect(one?.family).toEqual({ id: "fa" });
+    expect(one?.people.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(one?.logins).toEqual([{ kind: "member", personId: "p2" }]);
+    // p2 is in both families, p1 never meets p3.
+    expect(one?.takenColors).toMatchObject({ p1: [], p2: ["green", "blue"] });
+  });
+
+  it("is null for a family that is not there", () => {
+    expect(onlyFamily(all, "fc")).toBeNull();
   });
 });
 

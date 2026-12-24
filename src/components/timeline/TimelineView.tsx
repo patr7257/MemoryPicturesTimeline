@@ -10,12 +10,12 @@
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { Play, Plane, Search, SearchX, X } from "lucide-react";
+import { Search, SearchX, X } from "lucide-react";
 
 import type { TimelineYear } from "@/lib/queries";
-import type { ResolvedFilter, filterQuery } from "@/lib/person-filter";
+import type { ResolvedFilter } from "@/lib/person-filter";
 import { searchYears } from "@/lib/trip-search";
-import { CastButton } from "@/components/cast/CastButton";
+import { useAppHref } from "@/components/demo/DemoProvider";
 import { GlobeOfMemories } from "@/components/globe/GlobeOfMemories";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
 import { Button } from "@/components/ui/button";
@@ -29,14 +29,13 @@ export function TimelineView({
   years,
   totalTrips,
   resolved,
-  slideshowQuery,
 }: {
   years: TimelineYear[];
   totalTrips: number;
   resolved: ResolvedFilter;
-  slideshowQuery: ReturnType<typeof filterQuery>;
 }) {
   const pathname = usePathname();
+  const toHref = useAppHref();
   const searchParams = useSearchParams();
   const urlQ = searchParams.get("q") ?? "";
   const inputRef = useRef<HTMLInputElement>(null);
@@ -81,60 +80,40 @@ export function TimelineView({
   return (
     <>
       <TimelineHeader subtitle={subtitle}>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <div role="search" className="relative w-full sm:w-56 md:w-64">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              ref={inputRef}
-              type="search"
-              value={q}
-              onChange={(e) => change(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape" && q) {
-                  e.preventDefault();
-                  change("");
-                }
-              }}
-              placeholder="Title, place, note, person or year"
-              aria-label="Search vacations"
-              enterKeyHint="search"
-              autoComplete="off"
-              spellCheck={false}
-              // 16px text on touch screens, at every width, stops iOS from zooming on focus.
-              className="h-11 bg-card pr-11 pl-9 text-base md:h-8 md:pr-9 md:text-xs pointer-coarse:h-11 pointer-coarse:pr-11 pointer-coarse:text-base [&::-webkit-search-cancel-button]:appearance-none"
-            />
-            {q && (
-              <button
-                type="button"
-                onClick={clear}
-                aria-label="Clear search"
-                className="absolute top-0 right-0 grid size-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:size-8 pointer-coarse:size-11"
-              >
-                <X className="size-4" aria-hidden />
-              </button>
-            )}
-          </div>
-          <Button
-            variant="outline"
-            nativeButton={false}
-            render={<Link href="/vacations" />}
-            className="h-11 px-4 md:h-8 md:px-2.5"
-          >
-            <Plane />
-            All vacations
-          </Button>
-          <Button
-            nativeButton={false}
-            render={<Link href={{ pathname: "/slideshow", query: slideshowQuery }} />}
-            className="h-11 px-4 md:h-8 md:px-2.5"
-          >
-            <Play />
-            Play slideshow
-          </Button>
-          <CastButton />
+        <div role="search" className="relative w-full md:w-64">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            ref={inputRef}
+            type="search"
+            value={q}
+            onChange={(e) => change(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && q) {
+                e.preventDefault();
+                change("");
+              }
+            }}
+            placeholder="Title, place, note, person or year"
+            aria-label="Search vacations"
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            // 16px text on touch screens, at every width, stops iOS from zooming on focus.
+            className="h-11 bg-card pr-11 pl-9 text-base md:h-8 md:pr-9 md:text-xs pointer-coarse:h-11 pointer-coarse:pr-11 pointer-coarse:text-base [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {q && (
+            <button
+              type="button"
+              onClick={clear}
+              aria-label="Clear search"
+              className="absolute top-0 right-0 grid size-11 place-items-center text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:size-8 pointer-coarse:size-11"
+            >
+              <X className="size-4" aria-hidden />
+            </button>
+          )}
         </div>
       </TimelineHeader>
 
@@ -169,7 +148,7 @@ export function TimelineView({
               variant="outline"
               className="h-11 md:h-9"
               nativeButton={false}
-              render={<Link href="/vacations" />}
+              render={<Link href={toHref("/vacations")} />}
             >
               Open the vacations overview
             </Button>

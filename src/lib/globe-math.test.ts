@@ -6,7 +6,6 @@ import {
   arcHeight,
   clusterIndices,
   flightEligible,
-  flightDuration,
   initialView,
   latLngToVec,
   lngDelta,
@@ -100,27 +99,19 @@ describe("slerp", () => {
   });
 });
 
-describe("arcHeight and flightDuration", () => {
+describe("arcHeight", () => {
   const angles = [0, 0.02, 0.1, 0.5, 1, 2, Math.PI];
-  it("are monotonic non-decreasing", () => {
+  it("never falls with the distance", () => {
     for (let i = 1; i < angles.length; i++) {
       expect(arcHeight(angles[i])).toBeGreaterThanOrEqual(arcHeight(angles[i - 1]));
-      expect(flightDuration(angles[i])).toBeGreaterThanOrEqual(flightDuration(angles[i - 1]));
     }
   });
-  it("is longer and higher for far than for near", () => {
-    expect(flightDuration(2)).toBeGreaterThan(flightDuration(0.05));
+  it("is higher for far than for near", () => {
     expect(arcHeight(2)).toBeGreaterThan(arcHeight(0.05));
   });
   it("is clamped to sane bounds", () => {
-    expect(flightDuration(0)).toBeGreaterThanOrEqual(3);
-    expect(flightDuration(100)).toBeLessThanOrEqual(5);
     expect(arcHeight(0)).toBeGreaterThan(0);
     expect(arcHeight(100)).toBeLessThanOrEqual(0.4);
-  });
-  it("keeps a short hop between 3 and 4 seconds", () => {
-    expect(flightDuration(0.17)).toBeGreaterThanOrEqual(3);
-    expect(flightDuration(0.17)).toBeLessThanOrEqual(4);
   });
 });
 

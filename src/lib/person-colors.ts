@@ -31,6 +31,16 @@ export const SHARED_COLOR: Hex = "#2b2d4a";
 // Drawn by the map at partial opacity over the hovered country.
 export const HOVER_TINT: Hex = "#fffdf7";
 
+// Black or white, whichever reads better on the colour (WCAG contrast).
+export function textOn(hex: string): "#000000" | "#ffffff" {
+  const [r, g, b] = [1, 3, 5].map((at) => {
+    const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  const light = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return 1.05 / (light + 0.05) > (light + 0.05) / 0.05 ? "#ffffff" : "#000000";
+}
+
 export function isPaletteKey(x: unknown): x is string {
   return typeof x === "string" && PALETTE.some((p) => p.key === x);
 }
@@ -43,23 +53,40 @@ export function firstFreeColorKey(taken: readonly (string | null)[]): string | n
 const byId = <T extends { id: string }>(list: readonly T[]) =>
   [...list].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-export function colorsForMissing(
-  people: readonly { id: string; color: string | null }[],
-): { personId: string; color: string }[] {
-  const taken = new Set<string>(
-    people.filter((p) => isPaletteKey(p.color)).map((p) => p.color as string),
+// Two people who share a family never have the same colour. Everyone else may:
+// the palette is far too small for all families together.
+type ColorOwner = { id: string; color: string | null; familyIds: readonly string[] };
+
+const colorsAround = (people: readonly ColorOwner[], person: ColorOwner): string[] =>
+  people.flatMap((o) =>
+    o.id !== person.id && isPaletteKey(o.color) && o.familyIds.some((f) => person.familyIds.includes(f)) ? [o.color] : [],
   );
+
+// The colours each person cannot have.
+export const takenColorsOf = (people: readonly ColorOwner[]): Record<string, string[]> =>
+  Object.fromEntries(people.map((p) => [p.id, colorsAround(people, p)]));
+
+// A colour for someone new: one nobody has while there is one, so families that
+// grow together later rarely clash, else one that is free among their own.
+export const newColorKey = (everyones: readonly (string | null)[], familys: readonly (string | null)[]): string | null =>
+  firstFreeColorKey(everyones) ?? firstFreeColorKey(familys);
+
+export function colorsForMissing(people: readonly ColorOwner[]): { personId: string; color: string }[] {
+  const now = byId(people).map((p) => ({ ...p }));
   const out: { personId: string; color: string }[] = [];
-  for (const p of byId(people)) {
+  for (const p of now) {
     if (isPaletteKey(p.color)) continue;
-    const key = firstFreeColorKey([...taken]);
-    if (key === null) break;
-    taken.add(key);
+    const key = newColorKey(now.map((o) => o.color), colorsAround(now, p));
+    if (key === null) continue;
+    p.color = key;
     out.push({ personId: p.id, color: key });
   }
   return out;
 }
 
+// What a list of people is drawn with, each their own colour while the palette
+// lasts. Of two with the same stored colour (from different families, or since
+// one joined the other's) the first by id keeps it.
 export function resolvePersonColors(
   people: readonly { id: string; color: string | null }[],
 ): Record<string, Hex> {
@@ -69,9 +96,12 @@ export function resolvePersonColors(
   const pool = free.length > 0 ? free : PALETTE;
   const out: Record<string, Hex> = {};
   let next = 0;
+  const given = new Set<string>();
   for (const p of byId(people)) {
-    if (isPaletteKey(p.color)) out[p.id] = hexOf(p.color);
-    else out[p.id] = pool[next++ % pool.length].hex;
+    if (isPaletteKey(p.color) && !given.has(p.color)) {
+      given.add(p.color);
+      out[p.id] = hexOf(p.color);
+    } else out[p.id] = pool[next++ % pool.length].hex;
   }
   return out;
 }

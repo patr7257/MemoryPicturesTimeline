@@ -7,15 +7,17 @@ import { decidePlanChange } from "./admin-stats";
 import type { ActionResult } from "./action-result";
 import { isUuid } from "./family-admin";
 import { isPlanId, type PlanId } from "./plans";
+import { VACATIONS_FULL } from "./quota";
 
 export type AdminStore = {
   // The family's stored plan id and usage, or null when the family is missing.
-  findFamilyForPlan(familyId: string): Promise<{ plan: string; usedBytes: number; unmeasured: number } | null>;
+  findFamilyForPlan(familyId: string): Promise<{ plan: string; usedBytes: number; unmeasured: number; people: number; vacations: number } | null>;
   updatePlan(familyId: string, planId: PlanId): Promise<void>;
   familyExists(familyId: string): Promise<boolean>;
   // Sets the home family only where the vacation has none (family_id IS NULL).
-  // Returns the number of rows changed.
-  placeTrip(tripId: string, familyId: string): Promise<number>;
+  // Returns the number of rows changed, or "full" when the family's plan holds no
+  // more vacations.
+  placeTrip(tripId: string, familyId: string): Promise<number | "full">;
 };
 
 export const NOT_ADMIN = "Only a super admin can do this";
@@ -38,7 +40,7 @@ export async function setFamilyPlanCore(
   const family = await store.findFamilyForPlan(familyId);
   if (!family) return refuse(UNKNOWN_FAMILY);
   const current: PlanId = isPlanId(family.plan) ? family.plan : "free";
-  const decision = decidePlanChange({ planId: current, usedBytes: family.usedBytes, unmeasured: family.unmeasured }, planId);
+  const decision = decidePlanChange({ ...family, planId: current }, planId);
   if (!decision.ok) return refuse(decision.error);
   await store.updatePlan(familyId, planId);
   return { ok: true, warning: decision.warning };
@@ -53,6 +55,8 @@ export async function setTripHomeFamilyCore(
   if (!viewer || !isSuperAdmin(viewer)) return refuse(NOT_ADMIN);
   if (!isUuid(tripId) || !isUuid(familyId)) return refuse(UNKNOWN_TRIP_OR_FAMILY);
   if (!(await store.familyExists(familyId))) return refuse(UNKNOWN_FAMILY);
-  if ((await store.placeTrip(tripId, familyId)) === 0) return refuse(ALREADY_PLACED);
+  const placed = await store.placeTrip(tripId, familyId);
+  if (placed === "full") return refuse(VACATIONS_FULL);
+  if (placed === 0) return refuse(ALREADY_PLACED);
   return { ok: true };
 }

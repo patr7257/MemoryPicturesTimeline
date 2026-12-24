@@ -3,6 +3,10 @@
 @import "shadcn/tailwind.css";
 @source "../**/*.{ts,tsx}";
 
+/* The app has one light theme. Without this line Tailwind's dark: classes in
+   src/components/ui follow the device, and half the controls turn dark. */
+@custom-variant dark (&:is(.dark *));
+
 /*
   Scrapbook-warm palette, single light theme (no dark mode in v1).
   Paper-cream surfaces (hue ~85), deep warm brown text, terracotta primary,
@@ -37,6 +41,8 @@
   --chart-4: oklch(0.459 0.073 198);
   --chart-5: oklch(0.622 0.027 135);
   --radius: 0.5rem;
+  /* The text on buttons and field labels: larger under a finger. */
+  --control-text: 0.75rem;
   /* Scrapbook extras */
   --paper-shadow: oklch(0.33 0.032 55 / 12%);
   --tape: oklch(0.884 0.062 82 / 75%);
@@ -81,7 +87,20 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) * 1.5);
+  /* A capsule on the public pages, square in the signed-in app. */
+  --radius-pill: calc(var(--radius) * 100);
+}
+
+/* The signed-in app has square corners everywhere, also in what opens outside
+   the page (menus, dialogs). The public pages keep their round ones. */
+:root:has([data-app]) {
+  --radius: 0rem;
+}
+@media (pointer: coarse) {
+  :root {
+    --control-text: 0.875rem;
+  }
 }
 
 @layer base {
@@ -167,4 +186,8 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
   outline-offset: -1px;
+}
+/* A scrolling panel cuts off a ring outside its rows. */
+[data-inset-focus] :focus-visible {
+  outline-offset: -2px;
 }

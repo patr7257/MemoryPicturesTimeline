@@ -17,6 +17,7 @@ import {
   formatPlace,
   formatTakenAt,
   parseSettings,
+  playableSettings,
   selectionTitle,
   shuffle,
   sortByTime,
@@ -116,8 +117,8 @@ describe("settings", () => {
     });
     expect(parseSettings('{"order":"sideways","showInfo":"yes","seconds":500}')).toEqual({
       ...DEFAULT_SETTINGS,
-      order: "time",
-      showInfo: true,
+      order: "shuffle",
+      showInfo: false,
       seconds: 30,
       style: "projector",
     });
@@ -141,11 +142,11 @@ describe("settings", () => {
       style: "simple",
       kind: "photo",
       vacationShow: "selected",
-      screenSeconds: 6,
+      screenSeconds: 7,
     });
     expect(DEFAULT_SETTINGS.kind).toBe("photo");
     expect(DEFAULT_SETTINGS.vacationShow).toBe("selected");
-    expect(DEFAULT_SETTINGS.screenSeconds).toBe(6);
+    expect(DEFAULT_SETTINGS.screenSeconds).toBe(7);
   });
   it("remembers the vacation fields and repairs each invalid one on its own", () => {
     expect(
@@ -154,10 +155,38 @@ describe("settings", () => {
     const bad = parseSettings('{"kind":"movie","vacationShow":"some","screenSeconds":"x","order":"shuffle"}');
     expect(bad.kind).toBe("photo");
     expect(bad.vacationShow).toBe("selected");
-    expect(bad.screenSeconds).toBe(6);
+    expect(bad.screenSeconds).toBe(7);
     expect(bad.order).toBe("shuffle");
     expect(parseSettings('{"screenSeconds":99}').screenSeconds).toBe(MAX_SECONDS);
     expect(parseSettings('{"screenSeconds":1}').screenSeconds).toBe(MIN_SECONDS);
+  });
+});
+
+describe("playableSettings", () => {
+  const mine = parseSettings('{"order":"time","showInfo":true,"seconds":12,"screenSeconds":4,"style":"projector","kind":"vacation","vacationShow":"all"}');
+
+  it("starts shuffled, photos only, seven seconds each", () => {
+    expect(DEFAULT_SETTINGS).toMatchObject({ order: "shuffle", showInfo: false, seconds: 7 });
+  });
+
+  it("plays the open choice without the plan, and leaves the saved one as it is", () => {
+    const saved = { ...mine };
+    expect(playableSettings(mine, { ownWay: false, projector: false })).toEqual({
+      order: "shuffle",
+      showInfo: false,
+      seconds: 7,
+      screenSeconds: 7,
+      style: "simple",
+      kind: "vacation",
+      vacationShow: "all",
+    });
+    expect(mine).toEqual(saved);
+    expect(playableSettings(mine, { ownWay: true, projector: true })).toEqual(mine);
+  });
+
+  it("defaults to the projector only for who may use it", () => {
+    expect(playableSettings(DEFAULT_SETTINGS, { ownWay: true, projector: true }).style).toBe("projector");
+    expect(playableSettings(DEFAULT_SETTINGS, { ownWay: false, projector: false }).style).toBe("simple");
   });
 });
 

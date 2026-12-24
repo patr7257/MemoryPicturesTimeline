@@ -14,9 +14,11 @@
 //   member who created it, members whose person is tagged on it, and members
 //   whose person it is shared with. To everyone else it does not exist.
 // - Sharing: a super admin, the creator or a tagged person may share a
-//   vacation, with people in their own families (a super admin: anyone).
-//   Someone it was shared with cannot share it on. Saving shares never removes
-//   a share the saver could not have made.
+//   vacation, with the people of its home family, and only when they are in
+//   that family themselves or manage it. Someone it was shared with cannot
+//   share it on. A share with someone outside that family stays until it is
+//   taken off by hand, and one with a person the saver may not see is never
+//   touched.
 // - Any member creates vacations and tags people while doing so. Details,
 //   tags and deletion belong to the creator and super admins. Tag targets are
 //   the people the viewer sees, plus people already tagged, who stay.
@@ -91,6 +93,18 @@ export function canSeePerson(v: Viewer, p: PersonFacts): boolean {
   return v.personId === p.id || sharesFamily(v.familyIds, p.familyIds);
 }
 
+export type FamilyAccessFacts = { id: string; selfRun?: boolean };
+
+// A family's page: the people in it, and super admins for a family that does
+// not run itself.
+export function canSeeFamily(v: Viewer, f: FamilyAccessFacts): boolean {
+  return v.familyIds.includes(f.id) || canManageFamily(v, f);
+}
+
+// Managing a family's people and logins as a super admin. A family that runs
+// itself is managed by its own admins only (own-family.ts).
+export const canManageFamily = (v: Viewer, f: FamilyAccessFacts): boolean => isSuperAdmin(v) && !f.selfRun;
+
 export type TripAccessFacts = {
   createdBy: string | null;
   personIds: readonly string[];
@@ -118,28 +132,35 @@ export function canShareTrip(v: Viewer, trip: { createdBy: string | null; person
   return v.personId !== null && trip.personIds.includes(v.personId);
 }
 
-// Share targets: people in the sharer's own families (a super admin: anyone).
+// People whose shares the viewer may handle: those in their own families (a
+// super admin: anyone). A new share is narrower: see planShareChange.
 export function canShareWith(v: Viewer, target: PersonFacts): boolean {
   return (isSuperAdmin(v) && !target.selfRun) || sharesFamily(v.familyIds, target.familyIds);
 }
 
 export type ShareChangePlan = { ok: true; add: string[]; remove: string[] } | { ok: false; refused: string[] };
 
-// Pickable = known in targets and canShareWith. Any newly ticked id that is
-// not pickable refuses the whole save. A current share that is not pickable
-// was made by someone else (another family): it is never removed, and ticking
-// it again changes nothing. The caller checks canShareTrip first; this only
-// decides who may be picked.
+// Pickable = known in targets and canShareWith. A new share must also be with
+// someone in `family`, the people of the vacation's family; any other newly
+// ticked id refuses the whole save. A current share that is not pickable was
+// made by someone else (another family): it is never removed, and ticking it
+// again changes nothing. A pickable one outside `family` can only be taken off.
+// The caller checks canShareTrip first; this only decides who may be picked.
 export function planShareChange(
   v: Viewer,
-  input: { current: readonly string[]; ticked: readonly string[]; targets: ReadonlyMap<string, PersonFacts> },
+  input: {
+    current: readonly string[];
+    ticked: readonly string[];
+    targets: ReadonlyMap<string, PersonFacts>;
+    family: readonly string[];
+  },
 ): ShareChangePlan {
   const pickable = (id: string): boolean => {
     const t = input.targets.get(id);
     return t !== undefined && canShareWith(v, t);
   };
   const ticked = Array.from(new Set(input.ticked));
-  const refused = ticked.filter((id) => !pickable(id) && !input.current.includes(id));
+  const refused = ticked.filter((id) => !(pickable(id) && input.family.includes(id)) && !input.current.includes(id));
   if (refused.length > 0) return { ok: false, refused };
   return {
     ok: true,

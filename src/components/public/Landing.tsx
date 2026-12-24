@@ -1,10 +1,12 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
 
+import { signUpLabel } from "@/components/demo/signup-state";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { SIDE_SAFE } from "@/components/public/side-safe";
 import { Scene, Stamp, type SceneId } from "@/components/subscriptions/PlanArt";
+import { demoHref } from "@/lib/demo/ids";
 import { PLANS } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
@@ -14,10 +16,10 @@ export const LINK_EXPIRED = "That link has expired or was already used. Ask for 
 const primary =
   "inline-flex h-13 items-center rounded-lg bg-foreground px-7 text-lg font-bold text-background transition-colors duration-100 hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 const second =
-  "inline-flex h-13 items-center rounded-lg px-4 text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+  "inline-flex h-13 items-center rounded-lg text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
 // The public front page. The pictures are drawings: no family's photo is ever
-// shown here.
+// shown here. "Demo tour" opens the example, a made-up family with stock photos.
 export function Landing({
   signupOpen,
   loginOpen,
@@ -27,7 +29,7 @@ export function Landing({
   loginOpen: boolean;
   linkFailed: boolean;
 }) {
-  const start = signupOpen ? "Start for free" : "Sign-up opens soon";
+  const start = signUpLabel(signupOpen);
   return (
     <div className="overflow-x-clip selection:bg-accent">
       <PublicHeader signedIn={false} loginOpen={loginOpen} notice={linkFailed ? LINK_EXPIRED : null} />
@@ -38,9 +40,12 @@ export function Landing({
             <p className="mt-6 max-w-lg text-xl text-pretty">
               Vacation Timeline keeps your family&apos;s vacations in one place, year by year: the photos, the places and the stories you tell about them.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-2">
               <Link href="/signup" className={primary}>
                 {start}
+              </Link>
+              <Link href={demoHref("/timeline")} className={second}>
+                Demo tour
               </Link>
               <Link href="/subscriptions" className={second}>
                 See subscriptions
@@ -117,12 +122,12 @@ export function Landing({
 
         <section aria-labelledby="price" className={cn("mx-auto w-full max-w-6xl py-24 text-center", SIDE_SAFE)}>
           <h2 id="price" className="font-hand text-5xl leading-none text-balance sm:text-7xl">
-            {PLANS.free.maxVacations} vacations, {PLANS.free.maxPhotosPerVacation} photos in each, 0 kr
+            {PLANS.free.maxPeople} people, {PLANS.free.maxVacations} vacations, {PLANS.free.maxPhotosPerVacation} photos in each, 0 kr
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-xl text-pretty">
             Start with the vacations you talk about most. If the family wants more room, one subscription covers everyone.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
             <Link href="/signup" className={primary}>
               {start}
             </Link>

@@ -1,4 +1,4 @@
-// Server-only reads for the /family admin page.
+// Server-only reads for /admin and a super admin's family page.
 import "server-only";
 
 import { asc, count, eq } from "drizzle-orm";
@@ -41,7 +41,7 @@ export type AdminPerson = {
   soleTripPhotos: number;
 };
 
-// Everything the super admin /family page needs, in one go (families that run
+// Everything a super admin manages people with, in one go (families that run
 // themselves and their people left out): all families with
 // their members, every person with families and logins, and the merged logins.
 export async function getFamilyAdminData(): Promise<{

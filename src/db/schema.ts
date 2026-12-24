@@ -5,6 +5,7 @@ import {
   date,
   doublePrecision,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -25,11 +26,22 @@ export const people = pgTable("people", {
   name: text("name").notNull(),
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   // A palette key from src/lib/person-colors.ts; null means "use the fallback".
-  color: text("color").unique(),
+  // People who share a family have different ones (src/lib/color-queries.ts).
+  color: text("color"),
   // Added by a family that runs itself (public sign-up). A super admin sees
   // such a person only through a family they share (access-policy.ts).
   selfRun: boolean("self_run").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// The letters a person chose for their avatar. No row means the default from the
+// name. A table of its own and not a column on people: until its migration has
+// run, only this read fails, and it is made to (src/lib/profile-queries.ts).
+export const personInitials = pgTable("person_initials", {
+  personId: uuid("person_id")
+    .primaryKey()
+    .references(() => people.id, { onDelete: "cascade" }),
+  initials: text("initials").notNull(),
 });
 
 // A named group of people. Members see the people who share a family with them.
@@ -236,12 +248,66 @@ export const notificationPrefs = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.type] })],
 );
 
+// What the bell lists (src/lib/notifications). A row holds ids and never a text:
+// title and body are built on read, for a viewer who may still see the thing. The
+// key (src/lib/notifications/key.ts) names the event, so telling it twice is one row.
+export const notifications = pgTable(
+  "notifications",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    // A key of NOTIFICATION_TYPES (src/lib/push/registry.ts).
+    type: text("type").notNull(),
+    tripId: uuid("trip_id").references(() => trips.id, { onDelete: "cascade" }),
+    familyId: uuid("family_id").references(() => families.id, { onDelete: "cascade" }),
+    // Who did it, where the text names them.
+    actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
+    data: jsonb("data").$type<NotificationData>().notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+export type NotificationData = {
+  // The Copenhagen day it is about: photos and notes of one day are one message.
+  day?: string;
+  // The person was tagged, not only shown the vacation.
+  tagged?: boolean;
+  // Who joined the family.
+  personIds?: string[];
+  // A new stamp.
+  countryKey?: string;
+  // A rank reached. silent: only remembered, never listed.
+  level?: number;
+  silent?: boolean;
+};
+
 // Idempotency ledger for scheduled pushes. key = "<type>:<yyyy-mm-dd>"
 // (Copenhagen day); the primary key makes a second run the same day a no-op.
 export const pushDispatchLog = pgTable("push_dispatch_log", {
   key: text("key").primaryKey(),
   sentAt: timestamp("sent_at").defaultNow().notNull(),
 });
+
+// Using the app, for XP (src/lib/passport/events.ts). One row per thing that
+// counts: the key makes a repeat a no-op, and day is the Copenhagen day. What a
+// row is worth is decided on read.
+export const xpEvents = pgTable(
+  "xp_events",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    key: text("key").notNull(),
+    day: date("day").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.kind, t.key] })],
+);
 
 // One row is one country for one person. status is "visited", "wishlist" or
 // "dismissed" (validated in the server actions). note and non-visited rows are

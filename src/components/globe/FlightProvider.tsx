@@ -1,68 +1,36 @@
 "use client";
 
-// Owns the "flight to the destination" transition. Wrap a page in
-// <FlightProvider> and open vacations with <FlightLink>: a plain click plays
-// the flight and lands on /trips/[id]; everything else (modified clicks,
-// vacations without coordinates, reduced motion, no WebGL, a slow chunk)
-// behaves as an ordinary link. Three.js is only reached through the lazy
-// overlay, never from this file.
-import {
-  Suspense,
-  createContext,
-  lazy,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-} from "react";
-import { createPortal } from "react-dom";
+// Owns the flight to a vacation. Wrap a page in <FlightProvider> and open
+// vacations with <FlightLink>: a plain click plays the flight and lands on
+// /trips/[id]; everything else (modified clicks, vacations without coordinates, a
+// flight that could not be loaded) behaves as an ordinary link. Reduced motion, no
+// WebGL and a small device get a simpler flight (FlightShell). three.js is only
+// reached through dynamic imports, never from this file.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { createRoot } from "react-dom/client";
+import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { tripHref } from "@/lib/demo/ids";
 import { flightEligible } from "@/lib/globe-math";
-import { raiseVeil } from "./flight-veil";
-import { loadLandMask } from "./land";
+import { reportXp } from "@/lib/passport/report";
+import { globeView } from "./flight/globe-view";
+import { dropStage, fetchFlight, flightShell, flightShellNow, takeStage, warmStage, type ShellModule } from "./flight/warm";
 import type { FlightTarget } from "./types";
-import { prefersReducedMotion, webglAvailable } from "./webgl";
+import { prefersReducedMotion } from "./webgl";
 
 // Do not make anyone wait for a download to watch an animation.
 const LOAD_BUDGET_MS = 400;
 const IDLE_PRELOAD_MS = 2500;
 
-type OverlayModule = typeof import("./FlightOverlay");
-let overlayModule: Promise<OverlayModule> | null = null;
-let overlayLoaded = false;
-
-function loadOverlayModule(): Promise<OverlayModule> {
-  if (!overlayModule) {
-    overlayModule = import("./FlightOverlay").catch((err) => {
-      overlayModule = null;
-      throw err;
-    });
-  }
-  return overlayModule;
-}
-
-// Fetches the three.js chunk and the land data. Safe to call repeatedly.
-export function preloadFlight(): Promise<void> {
-  return Promise.all([loadOverlayModule(), loadLandMask()]).then(() => {
-    overlayLoaded = true;
-  });
-}
-
-const LazyOverlay = lazy(loadOverlayModule);
-
-type TripHref = `/trips/${string}`;
-
 type FlightApi = {
-  // True while the overlay is mounted (the page's own globe pauses).
+  // True while a flight plays (the page's own globe pauses).
   flying: boolean;
   // Starts a flight to `href`. Returns true when it took over the navigation
   // (the caller must preventDefault), false when it declined (plain link).
-  start: (target: FlightTarget, href: TripHref) => boolean;
+  start: (target: FlightTarget, href: Route) => boolean;
+  // A flight is likely: get the stage ready.
   preload: () => void;
 };
 
@@ -75,94 +43,85 @@ export function useFlight(): FlightApi | null {
 
 export function FlightProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
-  const [flight, setFlight] = useState<{ target: FlightTarget; href: TripHref } | null>(null);
+  const [flying, setFlying] = useState(false);
   const busy = useRef(false);
-  const navigated = useRef(false);
 
-  // Warm the chunk once the page is idle so the first click already has it.
+  // The files, once the page is idle, so the first flight already has them.
   useEffect(() => {
-    if (prefersReducedMotion() || !webglAvailable()) return;
     const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-    if (conn?.saveData) return;
-    const id = window.setTimeout(() => void preloadFlight().catch(() => {}), IDLE_PRELOAD_MS);
-    return () => window.clearTimeout(id);
-  }, []);
-
-  const preload = useCallback(() => {
-    if (prefersReducedMotion() || !webglAvailable()) return;
-    void preloadFlight().catch(() => {});
+    const id = conn?.saveData ? 0 : window.setTimeout(fetchFlight, IDLE_PRELOAD_MS);
+    return () => {
+      window.clearTimeout(id);
+      dropStage();
+    };
   }, []);
 
   const start = useCallback(
-    (target: FlightTarget, href: TripHref): boolean => {
+    (target: FlightTarget, href: Route): boolean => {
       if (busy.current) return true; // a flight is already on its way
-      if (prefersReducedMotion() || !flightEligible(target.lat, target.lng)) return false;
+      if (!flightEligible(target.lat, target.lng)) return false;
       busy.current = true;
-      navigated.current = false;
       // The page is fetched while the plane flies.
       router.prefetch(href);
-      const go = (ok: boolean) => {
-        if (!ok || !webglAvailable()) {
-          busy.current = false;
-          router.push(href);
-          return;
-        }
-        setFlight({ target, href });
+      const open = () => {
+        reportXp("globe_flight");
+        router.push(href);
       };
-      if (overlayLoaded) go(true);
+      const launch = ({ FlightShell }: ShellModule) => {
+        // On <body>, with a root of its own: it outlives the page it starts from.
+        const host = document.createElement("div");
+        document.body.appendChild(host);
+        const root = createRoot(host);
+        const view = globeView();
+        setFlying(true);
+        root.render(
+          <FlightShell
+            target={target}
+            stage={takeStage()}
+            view={view}
+            quiet={prefersReducedMotion()}
+            open={open}
+            arrived={() => window.location.pathname === href}
+            onDone={() => {
+              root.unmount();
+              host.remove();
+              busy.current = false;
+              setFlying(false);
+            }}
+          />,
+        );
+      };
+      const now = flightShellNow();
+      if (now) launch(now);
       else {
         void Promise.race([
-          preloadFlight().then(
-            () => true,
-            () => false,
-          ),
-          new Promise<boolean>((resolve) => window.setTimeout(() => resolve(false), LOAD_BUDGET_MS)),
-        ]).then(go);
+          flightShell().catch(() => null),
+          new Promise<null>((resolve) => window.setTimeout(() => resolve(null), LOAD_BUDGET_MS)),
+        ]).then((shell) => {
+          if (shell) return launch(shell);
+          busy.current = false;
+          router.push(href);
+        });
       }
       return true;
     },
     [router],
   );
 
-  const api = useMemo<FlightApi>(
-    () => ({ flying: flight !== null, start, preload }),
-    [flight, start, preload],
-  );
+  const api = useMemo<FlightApi>(() => ({ flying, start, preload: warmStage }), [flying, start]);
 
-  return (
-    <FlightContext.Provider value={api}>
-      {children}
-      {flight &&
-        createPortal(
-          <Suspense fallback={null}>
-            <LazyOverlay
-              target={flight.target}
-              onNavigate={() => {
-                if (navigated.current) return;
-                navigated.current = true;
-                // Veil first: it must be on screen before this page unmounts.
-                raiseVeil(flight.href);
-                router.push(flight.href);
-                busy.current = false;
-                setFlight(null);
-              }}
-              onFail={() => {
-                if (navigated.current) return;
-                navigated.current = true;
-                busy.current = false;
-                setFlight(null);
-                router.push(flight.href);
-              }}
-            />
-          </Suspense>,
-          document.body,
-        )}
-    </FlightContext.Provider>
-  );
+  return <FlightContext.Provider value={api}>{children}</FlightContext.Provider>;
 }
 
 type FlightLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
-  trip: { id: string; title: string; lat: number | null; lng: number | null };
+  trip: {
+    id: string;
+    title: string;
+    lat: number | null;
+    lng: number | null;
+    locationName?: string | null;
+    coverPhotoId?: string | null;
+  };
 };
 
 // A real link to /trips/[id]. A plain primary click plays the flight when a
@@ -171,7 +130,7 @@ type FlightLinkProps = Omit<ComponentProps<typeof Link>, "href"> & {
 // menu, stay ordinary link behaviour.
 export function FlightLink({ trip, onClick, onPointerEnter, onFocus, ...rest }: FlightLinkProps) {
   const flight = useFlight();
-  const href = `/trips/${trip.id}` as const;
+  const href = tripHref(trip.id);
   return (
     <Link
       href={href}
@@ -190,7 +149,15 @@ export function FlightLink({ trip, onClick, onPointerEnter, onFocus, ...rest }: 
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         if (rest.target && rest.target !== "_self") return;
         if (trip.lat === null || trip.lng === null) return;
-        const target: FlightTarget = { id: trip.id, title: trip.title, lat: trip.lat, lng: trip.lng };
+        const target: FlightTarget = {
+          id: trip.id,
+          title: trip.title,
+          // "Kyoto, Japan" is too long for the line under the flight.
+          place: trip.locationName?.split(",")[0].trim() || null,
+          lat: trip.lat,
+          lng: trip.lng,
+          coverPhotoId: trip.coverPhotoId ?? null,
+        };
         if (flight.start(target, href)) e.preventDefault();
       }}
     />

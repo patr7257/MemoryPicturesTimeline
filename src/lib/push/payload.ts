@@ -1,6 +1,11 @@
 // Payload shaping. Everything sent goes through fitPushPayload (inside the one
 // deliver function), so no caller can skip the size cap.
+import { PUSH_PARAM } from "../passport/events";
+
 export type PushPayload = {
+  // Marks the address, never sent as such. The key of the event when the bell
+  // lists it too, so opening both counts once; otherwise a new one per push.
+  id?: string;
   title: string;
   body?: string;
   tag?: string;
@@ -42,6 +47,15 @@ export function fitPushPayload<T extends { title: string; body?: string }>(
   return out;
 }
 
-export function withDefaults(p: PushPayload): PushPayload {
-  return { icon: DEFAULT_ICON, badge: DEFAULT_BADGE, url: "/", ...p };
+// The address a tap opens, marked with an id, so the page it opens can report
+// the tap once (src/components/push/ActivityReporter.tsx). "/" redirects to the
+// timeline and would lose the mark. The test push does not count.
+export function markedUrl(url: string, tag: string | undefined, id: string): string {
+  if (tag === "push-test") return url;
+  const path = url === "/" ? "/timeline" : url;
+  return `${path}${path.includes("?") ? "&" : "?"}${PUSH_PARAM}=${id}`;
+}
+
+export function withDefaults({ id: own, ...p }: PushPayload, id: string = own ?? crypto.randomUUID()): PushPayload {
+  return { icon: DEFAULT_ICON, badge: DEFAULT_BADGE, ...p, url: markedUrl(p.url ?? "/", p.tag, id) };
 }

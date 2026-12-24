@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   appLinkTarget,
   cleanCode,
+  inviteSchemeUrl,
+  inviteUrl,
+  inviteUrlFromOpenedUrl,
   isAppShell,
   isAppUserAgent,
   isIosBrowser,
@@ -103,6 +106,29 @@ describe("verifyUrlFromOpenedUrl", () => {
   it("never lets a hostile callbackURL through", () => {
     const u = verifyUrlFromOpenedUrl(`${ORIGIN}/app/link?token=tok&callbackURL=https%3A%2F%2Fevil.example`, ORIGIN);
     expect(u).toContain("callbackURL=%2Ftimeline");
+  });
+});
+
+describe("invitation links", () => {
+  const token = "key-_1.secret";
+  const url = `${ORIGIN}/app/link?invite=${token}`;
+
+  it("use the path the installed iPhone app already opens", () => {
+    expect(inviteUrl(token, ORIGIN)).toBe(url);
+    expect(inviteUrlFromOpenedUrl(url, ORIGIN)).toBe(url);
+    expect(inviteUrlFromOpenedUrl(inviteSchemeUrl(token), ORIGIN)).toBe(url);
+  });
+
+  it("are never followed as a sign-in link", () => {
+    expect(verifyUrlFromOpenedUrl(url, ORIGIN)).toBeNull();
+  });
+
+  it("open only a page of this site, with nothing else carried over", () => {
+    expect(inviteUrlFromOpenedUrl(`${url}&callbackURL=https%3A%2F%2Fevil.example`, ORIGIN)).toBe(url);
+    expect(inviteUrlFromOpenedUrl(`https://evil.example/app/link?invite=${token}`, ORIGIN)).toBeNull();
+    expect(inviteUrlFromOpenedUrl(`${ORIGIN}/timeline?invite=${token}`, ORIGIN)).toBeNull();
+    expect(inviteUrlFromOpenedUrl(`${ORIGIN}/app/link?token=t`, ORIGIN)).toBeNull();
+    expect(inviteUrlFromOpenedUrl("nonsense", ORIGIN)).toBeNull();
   });
 });
 

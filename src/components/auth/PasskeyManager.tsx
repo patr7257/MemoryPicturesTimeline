@@ -186,9 +186,9 @@ export function PasskeyManager({ userId }: { userId: string }) {
           value={newName}
           maxLength={60}
           onChange={(e) => setNewName(e.target.value)}
-          className="h-10 min-w-0 flex-1 basis-48"
+          className="h-10 min-w-0 flex-1 basis-48 max-sm:basis-full"
         />
-        <Button className="h-10" onClick={addPasskey} disabled={adding}>
+        <Button className="h-10 max-sm:w-full" onClick={addPasskey} disabled={adding}>
           <Fingerprint data-slot="icon" />
           Add passkey
         </Button>

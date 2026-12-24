@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GB } from "./plans";
+import { GB, PLANS } from "./plans";
 import {
   finalizeLimitStep,
   isFull,
@@ -19,8 +19,10 @@ describe("uploadAllowed", () => {
   it("allows when there are no facts (unplaced vacation or sort later)", () => {
     expect(uploadAllowed(null, 10 * GB)).toBe(true);
   });
-  it("allows a plan without a limit whatever the usage", () => {
-    expect(uploadAllowed({ planId: "founder", usedBytes: 9999 * GB }, 10 * GB)).toBe(true);
+  it("holds a founder family to the size of max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(uploadAllowed({ planId: "founder", usedBytes: max - 5 }, 5)).toBe(true);
+    expect(uploadAllowed({ planId: "founder", usedBytes: max - 5 }, 6)).toBe(false);
   });
   it("refuses free at the limit minus 1 byte plus 2 bytes", () => {
     expect(uploadAllowed({ planId: "free", usedBytes: 2 * GB - 1 }, 2)).toBe(false);
@@ -38,8 +40,10 @@ describe("isOverLimit", () => {
     expect(isOverLimit("free", 2 * GB + 1)).toBe(true);
     expect(isOverLimit("free", 2 * GB)).toBe(false);
   });
-  it("is never true without a limit", () => {
-    expect(isOverLimit("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  it("treats founder like max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(isOverLimit("founder", max)).toBe(false);
+    expect(isOverLimit("founder", max + 1)).toBe(true);
   });
 });
 
@@ -49,8 +53,10 @@ describe("isFull", () => {
     expect(isFull("free", 2 * GB)).toBe(true);
     expect(isFull("free", 2 * GB + 1)).toBe(true);
   });
-  it("is never true for a plan without a limit", () => {
-    expect(isFull("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  it("treats founder like max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(isFull("founder", max - 1)).toBe(false);
+    expect(isFull("founder", max)).toBe(true);
   });
 });
 
@@ -73,12 +79,13 @@ describe("STORAGE_FULL", () => {
   });
 });
 
-describe("the counted limits of the free plan", () => {
-  it("takes the 10th vacation and refuses the 11th", () => {
-    expect(vacationFits("free", 9)).toBe(true);
-    expect(vacationFits("free", 10)).toBe(false);
-    expect(vacationFits("founder", 9999)).toBe(true);
-    expect(vacationFits("plus", 9999)).toBe(true);
+describe("the counted limits", () => {
+  it("takes the last vacation each plan holds, and none at or above the limit", () => {
+    for (const { id, maxVacations } of Object.values(PLANS)) {
+      expect(vacationFits(id, maxVacations - 1), id).toBe(true);
+      expect(vacationFits(id, maxVacations), id).toBe(false);
+      expect(vacationFits(id, maxVacations + 1), id).toBe(false);
+    }
   });
   it("takes the 5th photo and refuses the 6th, also several at once", () => {
     expect(photosFit("free", 4)).toBe(true);
@@ -88,8 +95,8 @@ describe("the counted limits of the free plan", () => {
     expect(photosFit("founder", 9999, 500)).toBe(true);
   });
   it("caps waiting photos only for someone in nothing but free families", () => {
-    expect(unsortedFits(["free"], 49)).toBe(true);
-    expect(unsortedFits(["free"], 50)).toBe(false);
+    expect(unsortedFits(["free"], 24)).toBe(true);
+    expect(unsortedFits(["free"], 25)).toBe(false);
     expect(unsortedFits(["free", "founder"], 5000)).toBe(true);
     expect(unsortedFits([], 5000)).toBe(true);
   });

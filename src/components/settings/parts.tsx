@@ -2,15 +2,15 @@
 export function SettingsPage({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
   return (
     <>
-      <h2 className="font-hand text-4xl leading-none">{title}</h2>
+      <h2 className="font-hand text-3xl leading-none sm:text-4xl">{title}</h2>
       {intro && <p className="mt-2 max-w-prose text-pretty text-muted-foreground">{intro}</p>}
-      <div className="mt-6 space-y-8">{children}</div>
+      <div className="mt-5 space-y-8">{children}</div>
     </>
   );
 }
 
 export function SettingsCard({ children }: { children: React.ReactNode }) {
-  return <div className="divide-y divide-border rounded-xl bg-card px-5 shadow-[0_2px_10px_var(--paper-shadow)]">{children}</div>;
+  return <div className="divide-y divide-border rounded-xl bg-card px-4 shadow-[0_2px_10px_var(--paper-shadow)]">{children}</div>;
 }
 
 export function SettingsRow({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }) {

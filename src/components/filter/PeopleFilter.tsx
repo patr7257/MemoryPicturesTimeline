@@ -11,6 +11,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Users } from "lucide-react";
 
+import { useAppHref } from "@/components/demo/DemoProvider";
 import {
   filterQuery,
   MAX_PEOPLE_FILTER,
@@ -20,6 +21,7 @@ import {
   type Match,
   type ResolvedFilter,
 } from "@/lib/person-filter";
+import { useLocked } from "@/components/upgrade/UpgradeProvider";
 import { cn } from "@/lib/utils";
 
 import { PickSheet } from "./PickSheet";
@@ -33,7 +35,7 @@ const MATCHES: readonly { key: Match; label: string }[] = [
 
 const segment = (on: boolean) =>
   cn(
-    "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-sm whitespace-nowrap transition-colors md:pointer-fine:min-h-8 md:px-3",
+    "inline-flex min-h-11 flex-1 items-center justify-center px-4 text-sm whitespace-nowrap transition-colors md:pointer-fine:min-h-8 md:px-3",
     on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
   );
 
@@ -52,11 +54,14 @@ export function PeopleFilter({
   matching?: boolean;
 }) {
   const router = useRouter();
+  const toHref = useAppHref();
   const { people, selection } = resolved;
   const [draftMatch, setDraftMatch] = useState(selection.match);
+  // Comparing people needs a plan. Without it a tap changes whose map it is.
+  const single = useLocked("countries_together") !== null && !matching;
   if (people.length === 0) return null;
 
-  const hrefFor = (next: FilterSelection) => ({ pathname, query: { ...keep, ...filterQuery(next, { emptyAs }) } });
+  const hrefFor = (next: FilterSelection) => ({ pathname: toHref(pathname), query: { ...keep, ...filterQuery(next, { emptyAs }) } });
   const names = people.filter((p) => selection.personIds.includes(p.id)).map((p) => p.name);
   const several = matching && selection.personIds.length > 1;
 
@@ -64,25 +69,26 @@ export function PeopleFilter({
     const { query } = hrefFor({ personIds, match: draftMatch });
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) for (const v of [value].flat()) if (v) params.append(key, v);
-    router.push(`${pathname}${params.size > 0 ? `?${params}` : ""}` as Route);
+    router.push(`${toHref(pathname)}${params.size > 0 ? `?${params}` : ""}` as Route);
   }
 
   return (
-    <nav aria-label="Filter by person" className="mx-auto max-w-5xl px-4 py-3 sm:px-6">
+    <nav aria-label="Filter by person" className="mx-auto max-w-5xl px-4 pt-2 pb-3 sm:px-6 md:pt-3">
       <div className="md:hidden">
         <PickSheet
           key={`${selection.personIds.join()}:${selection.match}`}
-          Icon={Users}
+          // On Countries the button shares its line, and the names need the room.
+          Icon={matching ? Users : undefined}
           title="Who was there"
           label={`${selectionLabel(names, emptyAs === "none" ? "Pick people" : "Everyone")}${several && selection.match === "all" ? ", together" : ""}`}
           options={people.map((p) => ({ id: p.id, label: p.name }))}
           value={selection.personIds}
-          multiple
+          multiple={!single}
           max={MAX_PEOPLE_FILTER}
           onPick={apply}
           extra={(ids) =>
             matching && ids.length > 1 ? (
-              <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border p-0.5">
+              <div role="group" aria-label="Show vacations with" className="flex border border-border p-0.5">
                 {MATCHES.map((m) => (
                   <button key={m.key} type="button" aria-pressed={draftMatch === m.key} onClick={() => setDraftMatch(m.key)} className={segment(draftMatch === m.key)}>
                     {m.label}
@@ -101,12 +107,12 @@ export function PeopleFilter({
             return (
               <li key={p.id}>
                 <Link
-                  href={hrefFor({ ...selection, personIds: togglePerson(selection.personIds, p.id) })}
+                  href={hrefFor({ ...selection, personIds: single && !on ? [p.id] : togglePerson(selection.personIds, p.id) })}
                   prefetch={false}
                   scroll={false}
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors pointer-fine:min-h-8 pointer-fine:px-3",
+                    "inline-flex min-h-11 items-center border px-4 text-sm transition-colors pointer-fine:min-h-8 pointer-fine:px-3",
                     on
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
@@ -119,7 +125,7 @@ export function PeopleFilter({
           })}
         </ul>
         {several && (
-          <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border bg-card p-0.5">
+          <div role="group" aria-label="Show vacations with" className="flex border border-border bg-card p-0.5">
             {MATCHES.map((m) => (
               <Link
                 key={m.key}

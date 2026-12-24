@@ -13,6 +13,8 @@ import { authClient } from "@/lib/auth-client";
 import { readPasskeyMemory, writePasskeyMemory } from "@/lib/passkey-memory";
 import { ASK_AGAIN_MS, deviceName, shouldOfferPasskey } from "@/lib/passkeys";
 
+const SETTLE_MS = 800;
+
 export function PasskeyPrompt({ userId, hasPasskeys }: { userId: string; hasPasskeys: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -24,6 +26,10 @@ export function PasskeyPrompt({ userId, hasPasskeys }: { userId: string; hasPass
       // The page that manages passkeys already offers it.
       if (window.location.pathname === "/settings/security") return;
       if (!shouldOfferPasskey(readPasskeyMemory(userId), hasPasskeys, Date.now())) return;
+      // An open dialog hides the page behind it from screen readers, and a page
+      // still starting up must not be touched: wait until it has loaded.
+      if (document.readyState !== "complete") await new Promise((done) => window.addEventListener("load", done, { once: true }));
+      await new Promise((done) => setTimeout(done, SETTLE_MS));
       const able = await window.PublicKeyCredential?.isUserVerifyingPlatformAuthenticatorAvailable?.().catch(() => false);
       if (live && able) setOpen(true);
     }
@@ -71,7 +77,7 @@ export function PasskeyPrompt({ userId, hasPasskeys }: { userId: string; hasPass
           </span>
           <DialogTitle className="font-hand text-4xl leading-tight">Skip the email next time</DialogTitle>
           <DialogDescription className="text-base text-pretty">
-            Create a passkey, and you log in on this device with your face, fingerprint or screen lock.
+            Create a passkey, and next time you open the app with your face, fingerprint or screen lock. Otherwise we mail you a new link each time.
           </DialogDescription>
         </DialogHeader>
         {error && (

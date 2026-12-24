@@ -71,6 +71,34 @@
       "when": 1798030768180,
       "tag": "0009_drop_old_domain_passkeys",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798118381067,
+      "tag": "0010_passport_xp_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798121107799,
+      "tag": "0011_person_initials",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798121978544,
+      "tag": "0012_colours_per_family",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798128017236,
+      "tag": "0013_notifications",
+      "breakpoints": true
     }
   ]
 }

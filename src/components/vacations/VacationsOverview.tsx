@@ -7,12 +7,12 @@
 // through the changes. The people filter navigates instead: the
 // server resolves it against what the viewer may see and hands down
 // `resolved`.
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { LayoutGrid, Plane, Plus, Rows3, Search, X } from "lucide-react";
+import { LayoutGrid, Plane, Plus, Rows3, Search, Upload, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { deleteTrip } from "@/actions/trips";
@@ -26,6 +26,8 @@ import {
   hasActiveFilters,
   parseViewState,
   serializeViewState,
+  wantsNewVacation,
+  withoutNewParam,
   type SortKey,
   type ViewMode,
   type ViewState,
@@ -33,7 +35,9 @@ import {
 } from "@/lib/vacations-view";
 import type { ResolvedFilter } from "@/lib/person-filter";
 import type { PersonRef } from "@/lib/queries";
+import { useDemo } from "@/components/demo/DemoProvider";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
+import { PickSheet } from "@/components/filter/PickSheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,9 +56,6 @@ import { QuickEditVacation } from "./QuickEditVacation";
 import { ResponsiveDialog } from "./ResponsiveDialog";
 import { VacationForm } from "./VacationForm";
 import { VacationCard, VacationRow } from "./VacationItems";
-
-const SELECT =
-  "h-11 w-full min-w-0 border border-input bg-card px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 md:h-8 md:w-auto md:text-xs";
 
 export function VacationsOverview({
   vacations,
@@ -75,7 +76,13 @@ export function VacationsOverview({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const state = useMemo(() => parseViewState(searchParams), [searchParams]);
+  const demo = useDemo();
+  const picked = resolved.selection.personIds;
+  const state = useMemo(() => {
+    const parsed = parseViewState(searchParams);
+    // The people of the example have no uuids, so the parser drops them.
+    return demo ? { ...parsed, person: picked } : parsed;
+  }, [searchParams, demo, picked]);
 
   // The search box keeps its own text so typing is instant; the URL follows.
   const [qInput, setQInput] = useState(state.q);
@@ -87,6 +94,21 @@ export function VacationsOverview({
   }
 
   const [creating, setCreating] = useState(false);
+  // "?new=1" (the account menu's "New vacation") opens the dialog, also when
+  // this page is already on screen. The param goes at once, so a reload or the
+  // back button does not open it again.
+  const wantsNew = wantsNewVacation(searchParams);
+  const [seenNew, setSeenNew] = useState(false);
+  if (wantsNew !== seenNew) {
+    setSeenNew(wantsNew);
+    if (wantsNew && !demo) setCreating(true);
+  }
+  useEffect(() => {
+    if (!wantsNew) return;
+    // Through the router: on a first load the History API is not yet Next's.
+    const qs = withoutNewParam(searchParams.toString());
+    router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, { scroll: false });
+  }, [wantsNew, searchParams, pathname, router]);
   const [editing, setEditing] = useState<VacationListItem | null>(null);
   const [deleting, setDeleting] = useState<VacationListItem | null>(null);
   const [deletePending, startDelete] = useTransition();
@@ -136,43 +158,51 @@ export function VacationsOverview({
     });
   }
 
-  const handlers = { onQuickEdit: setEditing, onDelete: setDeleting };
+  // The example mounts none of the forms below: its buttons ask for an account.
+  const create = demo ? demo.ask : () => setCreating(true);
+  const handlers = demo
+    ? { onQuickEdit: demo.ask, onDelete: demo.ask }
+    : { onQuickEdit: setEditing, onDelete: setDeleting };
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:px-6 md:gap-5">
         <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
           <div>
             <h1 className="font-hand text-4xl leading-none sm:text-5xl">Vacations</h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-1 hidden text-sm text-muted-foreground sm:block">
               Every vacation you can see, with the details to find and edit them.
             </p>
           </div>
-          <Button onClick={() => setCreating(true)} className="h-11 px-4 md:h-8 md:px-2.5">
-            <Plus />
-            New vacation
-          </Button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Button onClick={create} className="h-11 px-2 md:h-8 md:px-2.5">
+              <Plus />
+              New vacation
+            </Button>
+            <Button
+              variant="outline"
+              {...(demo ? { onClick: demo.ask } : { nativeButton: false, render: <Link href="/upload" /> })}
+              className="h-11 bg-card px-2 md:h-8 md:px-2.5"
+            >
+              <Upload />
+              Upload images
+            </Button>
+          </div>
         </header>
 
         {vacations.length === 0 ? (
-          <EmptyAll onCreate={() => setCreating(true)} />
+          <EmptyAll onCreate={create} />
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
+            <dl className="grid grid-cols-[1fr_1fr_1.9fr_1fr] divide-x divide-border border border-border bg-card md:grid-cols-4 md:gap-3 md:divide-x-0 md:border-0 md:bg-transparent">
               <Stat label="Vacations" value={String(stats.count)} />
               <Stat label="Photos" value={stats.photos.toLocaleString("en-GB")} />
               <Stat label="Years" value={formatYearSpan(stats)} />
               <Stat label="Places" value={String(stats.places)} />
             </dl>
 
-            <div className="[&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
-              <PeopleFilter
-                pathname="/vacations"
-                resolved={resolved}
-                keep={keep}
-              />
-            </div>
-
+            {/* A column on a phone: search, people, then year and sort. From md
+                up the people chips take their own line above the rest. */}
             <div role="search" className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
               <div className="relative md:w-72">
                 <Search
@@ -191,37 +221,37 @@ export function VacationsOverview({
                   className="h-11 bg-card pl-9 text-base md:h-8 md:text-xs"
                 />
               </div>
+              <div className="empty:hidden md:-order-1 md:w-full [&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
+                <PeopleFilter pathname="/vacations" resolved={resolved} keep={keep} />
+              </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
-                <select
-                  aria-label="Filter by year"
-                  value={state.year ?? ""}
-                  onChange={(e) => update({ year: e.target.value ? Number(e.target.value) : null })}
-                  className={SELECT}
-                >
-                  <option value="">All years</option>
-                  {years.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Sort"
-                  value={state.sort}
-                  onChange={(e) => update({ sort: e.target.value as SortKey })}
-                  className={cn(SELECT, "col-span-2 md:col-span-1")}
-                >
-                  {SORT_KEYS.map((k) => (
-                    <option key={k} value={k}>
-                      {SORT_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
+                <PickSheet
+                  title="Year"
+                  name="Filter by year"
+                  label={state.year === null ? "All years" : String(state.year)}
+                  options={[{ id: "", label: "All years" }, ...years.map((y) => ({ id: String(y), label: String(y) }))]}
+                  value={[state.year === null ? "" : String(state.year)]}
+                  onPick={([id]) => update({ year: id ? Number(id) : null })}
+                  className="md:w-36"
+                />
+                <PickSheet
+                  title="Sort by"
+                  name="Sort"
+                  label={SORT_LABELS[state.sort]}
+                  options={SORT_KEYS.map((k) => ({ id: k, label: SORT_LABELS[k] }))}
+                  value={[state.sort]}
+                  onPick={([id]) => update({ sort: id as SortKey })}
+                  className="md:w-36"
+                />
               </div>
               <ViewSwitch value={state.view} onChange={(view) => update({ view })} />
             </div>
 
-            <p className="flex min-h-6 flex-wrap items-center gap-x-3 text-sm text-muted-foreground" aria-live="polite">
+            {/* Seen only when something is filtered away; the totals are above. */}
+            <p
+              className={cn("flex min-h-6 flex-wrap items-center gap-x-3 text-sm text-muted-foreground", !filtered && "sr-only")}
+              aria-live="polite"
+            >
               <span>
                 Showing {shown.length} of {vacations.length}
               </span>
@@ -288,9 +318,9 @@ export function VacationsOverview({
         open={creating}
         onOpenChange={setCreating}
         title="New vacation"
-        description="Tag who was there. They will be able to see it."
+        description="Say who was there and who can see it."
       >
-        {creating && (
+        {creating && !demo && (
           <VacationForm
             people={people}
             viewerPersonId={viewerPersonId}
@@ -302,7 +332,9 @@ export function VacationsOverview({
         )}
       </ResponsiveDialog>
 
-      <QuickEditVacation trip={editing} people={people} families={families} onClose={() => setEditing(null)} />
+      {!demo && (
+        <QuickEditVacation trip={editing} people={people} families={families} onClose={() => setEditing(null)} />
+      )}
 
       <AlertDialog
         open={deleting !== null}
@@ -344,10 +376,10 @@ function Stat({ label, value }: { label: string; value: string }) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25 }}
-      className="border border-border bg-card px-3 py-2.5 shadow-[0_1px_6px_var(--paper-shadow)]"
+      className="min-w-0 px-1 py-2 text-center md:border md:border-border md:bg-card md:px-3 md:py-2.5 md:text-left md:shadow-[0_1px_6px_var(--paper-shadow)]"
     >
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="font-hand text-3xl leading-tight">{value}</dd>
+      <dd className="font-hand text-2xl leading-tight whitespace-nowrap md:text-3xl">{value}</dd>
     </motion.div>
   );
 }
@@ -395,7 +427,7 @@ function EmptyAll({ onCreate }: { onCreate: () => void }) {
           render={<Link href="/upload" />}
           className="h-11 md:h-9"
         >
-          Add photos
+          Upload images
         </Button>
       </div>
     </section>

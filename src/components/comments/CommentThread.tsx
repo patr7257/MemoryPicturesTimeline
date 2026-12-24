@@ -8,6 +8,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { addComment, deleteComment } from "@/actions/comments";
+import { useDemo } from "@/components/demo/DemoProvider";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { CommentView } from "@/lib/comment-queries";
@@ -37,6 +38,7 @@ export function CommentThread({
   emptyText = "No notes yet.",
   idPrefix = "thread",
 }: CommentThreadProps) {
+  const demo = useDemo();
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -75,6 +77,60 @@ export function CommentThread({
       }
     });
   }
+
+  // The example never mounts the form.
+  const form = demo ? (
+    <Button className="min-h-11 self-end px-4 pointer-fine:min-h-8" onClick={demo.ask}>
+      Add note
+    </Button>
+  ) : (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <label htmlFor={inputId} className="sr-only">
+        Add a note
+      </label>
+      <Textarea
+        id={inputId}
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            submit();
+          }
+        }}
+        placeholder={placeholder}
+        rows={2}
+        maxLength={COMMENT_MAX}
+        disabled={pending}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${inputId}-error` : undefined}
+        className="min-h-20 bg-card text-base md:text-sm"
+      />
+      {error && (
+        <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground" aria-hidden={body.length < COMMENT_MAX - 200}>
+          {body.length >= COMMENT_MAX - 200 ? `${body.length}/${COMMENT_MAX}` : ""}
+        </span>
+        <Button
+          type="submit"
+          className="min-h-11 px-4 pointer-fine:min-h-8"
+          disabled={pending || body.trim().length === 0}
+        >
+          {pending ? "Saving..." : "Add note"}
+        </Button>
+      </div>
+    </form>
+  );
 
   return (
     <div className="flex flex-col gap-3">
@@ -127,7 +183,7 @@ export function CommentThread({
                       variant="ghost"
                       size="icon-sm"
                       className="-mt-1 -mr-1.5 size-11 shrink-0 text-muted-foreground pointer-fine:size-7"
-                      onClick={() => setConfirmId(c.id)}
+                      onClick={demo ? demo.ask : () => setConfirmId(c.id)}
                       aria-label={`Delete note by ${c.authorName}`}
                       autoFocus={keptId === c.id}
                     >
@@ -141,52 +197,7 @@ export function CommentThread({
         </ul>
       )}
 
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit();
-        }}
-      >
-        <label htmlFor={inputId} className="sr-only">
-          Add a note
-        </label>
-        <Textarea
-          id={inputId}
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          placeholder={placeholder}
-          rows={2}
-          maxLength={COMMENT_MAX}
-          disabled={pending}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${inputId}-error` : undefined}
-          className="min-h-20 bg-card text-base md:text-sm"
-        />
-        {error && (
-          <p id={`${inputId}-error`} role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs text-muted-foreground" aria-hidden={body.length < COMMENT_MAX - 200}>
-            {body.length >= COMMENT_MAX - 200 ? `${body.length}/${COMMENT_MAX}` : ""}
-          </span>
-          <Button
-            type="submit"
-            className="min-h-11 px-4 pointer-fine:min-h-8"
-            disabled={pending || body.trim().length === 0}
-          >
-            {pending ? "Saving..." : "Add note"}
-          </Button>
-        </div>
-      </form>
+      {form}
     </div>
   );
 }

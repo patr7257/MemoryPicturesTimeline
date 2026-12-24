@@ -127,12 +127,12 @@ function Row({
             className="size-5 rounded-sm data-checked:border-country-visited data-checked:bg-country-visited"
           />
           {flag}
-          <span className="truncate">{country.name}</span>
+          <span className="min-w-0 break-words">{country.name}</span>
         </label>
       ) : (
         <div className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
           {flag}
-          <span className="truncate">{country.name}</span>
+          <span className="min-w-0 break-words">{country.name}</span>
         </div>
       )}
       {year}
@@ -166,7 +166,7 @@ function Marker({ state }: { state: RowState }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs text-foreground",
+        "inline-flex items-center gap-1.5 border px-2 py-0.5 text-xs text-foreground",
         // A list of names may be long: it shrinks and truncates, the details
         // card names everyone.
         state.kind === "people" ? "min-w-0 max-w-[50%]" : "shrink-0",

@@ -13,11 +13,13 @@ Stripe on the web. Patrick's home address must not become public on the way.
 
 - The first App Store version is free and sells nothing. Anyone can start a
   family.
-- Free family: 10 vacations with 5 photos in each. No video.
+- Free family: 5 vacations with 5 photos in each, 2 people. No video. (First 10
+  vacations; changed 2026-12-24, when every plan got a number of people and vacations.)
 - Name: "Vacation Timeline", with "Vacations" under the phone icon.
 - Product domain: `vacationtimeline.com`. Moves before open sign-up, because
   passkeys are tied to the domain.
-- Existing families keep the founder plan for good.
+- Existing families keep the founder plan for good: the limits of Max, and
+  every personal extra for the people in them.
 - The owner of the app sees only numbers for families they are not in.
 - A vacation is seen by its creator, the people tagged on it and those it is
   shared with, in new families too.
@@ -42,7 +44,8 @@ Stripe on the web. Patrick's home address must not become public on the way.
 - The highlighted tier says "Recommended". "Most picked" waits until sales
   numbers prove it: an untrue popularity claim is misleading marketing.
 - Tiers and prices in `src/lib/plans.ts`. The old 500 GB for 59 kr cost more to
-  store when full than it brought in after moms and card fees, so Max is 200 GB.
+  store when full than it brought in after moms and card fees, so Max is 80 GB
+  and Plus 20 GB, which is plenty.
 - "Sort later" photos count toward the free limit.
 
 ## Approaches

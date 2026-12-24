@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   output: "standalone",
   typedRoutes: true,
   reactCompiler: true,
+  // The dev badge sits on the first tab of the phone's bottom bar.
+  devIndicators: false,
   // No next/image optimization: thumbnails are pre-generated fixed-size WebP
   // at upload time (sharp) and streamed through the authenticated
   // /api/img/[id]/[size] proxy, so runtime optimization has nothing to add.
@@ -21,12 +23,22 @@ const nextConfig: NextConfig = {
   // iPhone association file and the push worker of old installs. Temporary (307)
   // so no browser remembers it for good; make it permanent once it has settled.
   async redirects() {
-    return ["memories.patrickrobel.dk", "www.vacationtimeline.com"].map((host) => ({
+    const oldHosts = ["memories.patrickrobel.dk", "www.vacationtimeline.com"].map((host) => ({
       source: "/:path((?!api/|\\.well-known/|sw\\.js$|_next/).*)",
       has: [{ type: "host" as const, value: host }],
       destination: "https://vacationtimeline.com/:path",
       permanent: false,
     }));
+    // Where the family's page used to be. The query and the hash come along.
+    const oldFamilyPages = [
+      { source: "/family/:id", destination: "/settings/my-family/:id", permanent: false },
+      ...["/family", "/people", "/members", "/settings/family"].map((source) => ({
+        source,
+        destination: "/settings/my-family",
+        permanent: false,
+      })),
+    ];
+    return [...oldHosts, ...oldFamilyPages];
   },
   // The TV page is plain files in public/cast, served at /cast (the address
   // registered for the Cast receiver).
@@ -46,6 +58,17 @@ const nextConfig: NextConfig = {
             value: "private, no-cache, no-store, max-age=0, must-revalidate",
           },
         ],
+      },
+      // The example's photos: public files that hardly ever change. After the rule
+      // for pages, because the last rule that matches decides.
+      {
+        source: "/demo-photos/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
+      },
+      // The earth of the flight: a changed picture gets a new name.
+      {
+        source: "/flight/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
       // The push worker is registered by path: never cache it.
       {

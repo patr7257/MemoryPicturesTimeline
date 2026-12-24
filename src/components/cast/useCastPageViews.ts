@@ -5,9 +5,10 @@
 import { useEffect, useState, type RefObject } from "react";
 
 import { useCast, useCastView } from "@/components/cast/CastProvider";
+import { useLocked } from "@/components/upgrade/UpgradeProvider";
 import type { CastView } from "@/lib/cast/protocol";
 import { nearestToMiddle, timelineView } from "@/lib/cast/remote-core";
-import { SETTINGS_STORAGE_KEY, parseSettings } from "@/lib/slideshow";
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, parseSettings } from "@/lib/slideshow";
 
 const SETTLE_MS = 300;
 
@@ -51,13 +52,14 @@ function savedShowInfo(): boolean {
   try {
     return parseSettings(window.localStorage.getItem(SETTINGS_STORAGE_KEY)).showInfo;
   } catch {
-    return true;
+    return DEFAULT_SETTINGS.showInfo;
   }
 }
 
 export function usePhotoCastView(photoId: string | null) {
   const connected = useCast()?.snapshot.sender.connected ?? false;
+  const locked = useLocked("slideshow_own_way") !== null;
   useCastView(
-    connected && photoId ? { kind: "photo", photoId, showInfo: savedShowInfo() } : null,
+    connected && photoId ? { kind: "photo", photoId, showInfo: !locked && savedShowInfo() } : null,
   );
 }

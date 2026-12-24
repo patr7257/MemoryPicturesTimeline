@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Viewer } from "./access-policy";
+import { PLANS } from "./plans";
 import {
   FAMILY_FULL,
   FAMILY_HAS_VACATIONS,
@@ -109,8 +110,8 @@ describe("decideHomeFamily", () => {
 });
 
 describe("refusal texts", () => {
-  it("are the agreed sentences", () => {
-    expect(FAMILY_FULL).toBe("A family can have at most 8 people");
+  it("are the agreed sentences, and a full family is told no number, plan or price", () => {
+    expect(FAMILY_FULL).not.toMatch(/\d|upgrade|Free|Plus|Max|\bkr\b/);
     expect(FAMILY_HAS_VACATIONS).toBe("Move or delete this family's vacations first");
   });
 });
@@ -165,11 +166,11 @@ describe("planHomeFamilies", () => {
 describe("familiesOverCap", () => {
   const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `p${i + from}`);
 
-  it("names the one full family among several", () => {
+  it("holds each family to its own number", () => {
     const over = familiesOverCap([
-      { familyId: "a", currentIds: ids(3), nextIds: ids(4) },
-      { familyId: "b", currentIds: ids(8), nextIds: ids(9) },
-      { familyId: "c", currentIds: ids(7), nextIds: ids(8) },
+      { familyId: "a", currentIds: ids(3), nextIds: ids(4), max: 5 },
+      { familyId: "b", currentIds: ids(5), nextIds: ids(6), max: 5 },
+      { familyId: "c", currentIds: ids(5), nextIds: ids(6), max: 10 },
     ]);
     expect(over).toEqual(["b"]);
   });
@@ -177,57 +178,41 @@ describe("familiesOverCap", () => {
   it("is empty when every family has room", () => {
     expect(
       familiesOverCap([
-        { familyId: "a", currentIds: ids(2), nextIds: ids(3) },
-        { familyId: "b", currentIds: [], nextIds: ids(8) },
+        { familyId: "a", currentIds: ids(2), nextIds: ids(3), max: 5 },
+        { familyId: "b", currentIds: [], nextIds: ids(10), max: 10 },
       ]),
     ).toEqual([]);
   });
 
   it("allows a family above the cap that only shrinks", () => {
-    expect(familiesOverCap([{ familyId: "a", currentIds: ids(10), nextIds: ids(9) }])).toEqual([]);
+    expect(familiesOverCap([{ familyId: "a", currentIds: ids(10), nextIds: ids(9), max: 2 }])).toEqual([]);
   });
 
   it("refuses a new person added to two families when the second is full", () => {
     const first = ids(2);
-    const second = ids(8);
+    const second = ids(5);
     expect(
       familiesOverCap([
-        { familyId: "a", currentIds: first, nextIds: [...first, "new"] },
-        { familyId: "b", currentIds: second, nextIds: [...second, "new"] },
+        { familyId: "a", currentIds: first, nextIds: [...first, "new"], max: 5 },
+        { familyId: "b", currentIds: second, nextIds: [...second, "new"], max: 5 },
       ]),
     ).toEqual(["b"]);
-  });
-
-  it("honours a custom max", () => {
-    expect(familiesOverCap([{ familyId: "a", currentIds: ids(2), nextIds: ids(3) }], 2)).toEqual(["a"]);
   });
 });
 
 describe("familyChangeAllowed", () => {
   const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `p${i + from}`);
 
-  it("refuses 8 to 9", () => {
-    expect(familyChangeAllowed(ids(8), ids(9))).toBe(false);
-  });
+  for (const { name, maxPeople: max } of Object.values(PLANS)) {
+    it(`takes person ${max} of ${name} and refuses one more`, () => {
+      expect(familyChangeAllowed(ids(max - 1), ids(max), max)).toBe(true);
+      expect(familyChangeAllowed(ids(max), ids(max + 1), max)).toBe(false);
+    });
+  }
 
-  it("allows 7 to 8", () => {
-    expect(familyChangeAllowed(ids(7), ids(8))).toBe(true);
-  });
-
-  it("allows 10 to 9", () => {
-    expect(familyChangeAllowed(ids(10), ids(9))).toBe(true);
-  });
-
-  it("refuses 10 to 10 with one swapped", () => {
-    const next = [...ids(9), "new"];
-    expect(familyChangeAllowed(ids(10), next)).toBe(false);
-  });
-
-  it("allows 10 to 10 unchanged", () => {
-    expect(familyChangeAllowed(ids(10), ids(10))).toBe(true);
-  });
-
-  it("honours a custom max", () => {
-    expect(familyChangeAllowed(ids(2), ids(3), 2)).toBe(false);
+  it("lets a family above the limit shrink or stay, and swap or add nobody", () => {
+    expect(familyChangeAllowed(ids(10), ids(9), 2)).toBe(true);
+    expect(familyChangeAllowed(ids(10), ids(10), 2)).toBe(true);
+    expect(familyChangeAllowed(ids(10), [...ids(9), "new"], 2)).toBe(false);
   });
 });

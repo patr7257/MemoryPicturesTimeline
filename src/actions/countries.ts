@@ -15,6 +15,7 @@ import {
   type CountryStore,
 } from "@/lib/country-actions-core";
 import { getPersonTarget } from "@/lib/country-queries";
+import { refuseFeature } from "@/lib/feature-access";
 import { currentYearIn, YEAR_ZONE, type CountryActionResult, type CountryStatus } from "@/lib/countries";
 
 // Thin wrappers: every decision (validation, check order, permission, refusal
@@ -113,7 +114,10 @@ function dbStore(viewer: Viewer): CountryStore {
 }
 
 function afterWrite(result: CountryActionResult): CountryActionResult {
-  if (result.ok) revalidatePath("/countries");
+  if (result.ok) {
+    revalidatePath("/countries");
+    revalidatePath("/passport");
+  }
   return result;
 }
 
@@ -124,6 +128,8 @@ export async function setCountryStatus(
   year?: unknown,
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
+  const refusal = await refuseFeature(viewer, status === "wishlist" ? "wishlist" : "countries");
+  if (refusal) return refusal;
   return afterWrite(
     await setCountryStatusCore(
       dbStore(viewer),
@@ -140,6 +146,8 @@ export async function setCountryYear(
   year: unknown,
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
+  const refusal = await refuseFeature(viewer, "country_details");
+  if (refusal) return refusal;
   return afterWrite(
     await setCountryYearCore(
       dbStore(viewer),
@@ -156,6 +164,8 @@ export async function setCountryNote(
   note: unknown,
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
+  const refusal = await refuseFeature(viewer, "country_details");
+  if (refusal) return refusal;
   return afterWrite(await setCountryNoteCore(dbStore(viewer), viewer, { personId, countryKey, note }));
 }
 
@@ -166,6 +176,8 @@ export async function removeCountry(
   confirmed: boolean,
 ): Promise<CountryActionResult> {
   const viewer = await getViewer();
+  const refusal = await refuseFeature(viewer, "countries");
+  if (refusal) return refusal;
   return afterWrite(
     await removeCountryCore(dbStore(viewer), viewer, { personId, countryKey, confirmed }),
   );

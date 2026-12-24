@@ -109,7 +109,7 @@ describe("pass", () => {
     hello("a", "anna")();
     play(3);
     dispatch({ type: "unauthorized", pass: state.pass });
-    expect(screen()).toMatchObject({ name: "message", text: "Open Vacations on your phone to continue" });
+    expect(screen()).toMatchObject({ name: "message", text: "Open Vacation Timeline on your phone to continue" });
     expect(sent()[0]).toEqual({ to: "a", message: { v: 1, type: "error", code: "pass_invalid" } });
     wait(MIN);
     hello("a", "anna", "new")();
@@ -355,6 +355,17 @@ describe("the slideshow list", () => {
     msg("a", { type: "play", show });
   });
 
+  it("lets the server's seconds and notes win over the phone's", () => {
+    const { requestId } = of("fetchSlides")[0];
+    dispatch({ type: "slides", requestId, status: 200, slides: slides(2), settings: { showInfo: false, seconds: 7 } });
+    expect(screen().showInfo).toBe(false);
+    ready();
+    wait(6_000);
+    expect(screen().index).toBe(0);
+    wait(1_500);
+    expect(screen().index).toBe(1);
+  });
+
   it("is asked for again after a network failure", () => {
     dispatch({ type: "slides", requestId: of("fetchSlides")[0].requestId, status: 0 });
     expect(sent()).toContainEqual({ to: "a", message: { v: 1, type: "error", code: "load_failed" } });
@@ -521,5 +532,80 @@ describe("closing", () => {
     state = core.init("tv", now);
     wait(30 * MIN);
     expect(of("close")).toHaveLength(1);
+  });
+});
+
+describe("keeping the TV awake", () => {
+  const awake = () => core.awake(state);
+
+  it("holds while photos are up or on their way, and not on the name", () => {
+    expect(awake()).toBe(false);
+    hello("a", "anna")();
+    expect(awake()).toBe(false);
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 200, data: {} });
+    expect(awake()).toBe(true);
+    play(1);
+    expect(awake()).toBe(true);
+    leave("a");
+    wait(60 * MIN);
+    expect(awake()).toBe(true);
+  });
+
+  it("ends with the show, with the pass and when the page closes", () => {
+    hello("a", "anna")();
+    play(1);
+    ready();
+    wait(5000);
+    expect(screen().name).toBe("end");
+    expect(awake()).toBe(false);
+    msg("a", { type: "control", action: "replay" });
+    expect(awake()).toBe(true);
+    msg("a", { type: "control", action: "pause" });
+    leave("a");
+    expect(awake()).toBe(true);
+    wait(30 * MIN);
+    expect(of("close")).toHaveLength(1);
+    expect(awake()).toBe(false);
+  });
+
+  it("lasts 30 minutes after the last command for a still picture, however long a show runs", () => {
+    hello("a", "anna")();
+    msg("a", { type: "show", view: { kind: "vacation", tripId: "t1" } });
+    dispatch({ type: "view", requestId: of("fetchView")[0].requestId, status: 200, data: {} });
+    wait(29 * MIN);
+    // Only asking is no command.
+    msg("a", { type: "status" });
+    expect(awake()).toBe(true);
+    wait(MIN);
+    expect(awake()).toBe(false);
+    play(3);
+    wait(3 * 60 * MIN);
+    expect(awake()).toBe(true);
+    msg("a", { type: "control", action: "pause" });
+    wait(29 * MIN);
+    expect(awake()).toBe(true);
+    wait(MIN);
+    expect(awake()).toBe(false);
+    msg("a", { type: "control", action: "resume" });
+    expect(awake()).toBe(true);
+  });
+
+  it("stops at the text that asks for the phone", () => {
+    hello("a", "anna")();
+    play(3);
+    wait(12 * 60 * MIN);
+    expect(screen().name).toBe("message");
+    expect(awake()).toBe(false);
+  });
+
+  it("tells the phone when the TV shows something else, and whether the video plays", () => {
+    hello("a", "anna")();
+    dispatch({ type: "awake", on: true });
+    expect(lastState()).toMatchObject({ hidden: false, awake: true });
+    dispatch({ type: "visibility", visible: false });
+    expect(lastState()).toMatchObject({ hidden: true, awake: true });
+    dispatch({ type: "visibility", visible: true });
+    expect(lastState()).toMatchObject({ hidden: false });
   });
 });

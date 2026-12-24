@@ -69,6 +69,13 @@ export function resolveFilter(input: { selection: FilterSelection; people: reado
   };
 }
 
+// For someone who may look at one map at a time: themselves when picked, else the
+// first.
+export function onlyOne(selection: FilterSelection, ownId: string | null): FilterSelection {
+  const { personIds } = selection;
+  return { ...selection, personIds: ownId !== null && personIds.includes(ownId) ? [ownId] : personIds.slice(0, 1) };
+}
+
 export type FilterParams = { person?: PersonParam; match?: PersonParam; pick?: string | string[] };
 
 export function parseFilterParams(p: FilterParams): { selection: FilterSelection; bare: boolean } {

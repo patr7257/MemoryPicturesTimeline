@@ -5,6 +5,7 @@ import {
   bearerPass,
   castJson,
   castPhoto,
+  castShow,
   castSlides,
   castTrip,
   parseImageSize,
@@ -216,6 +217,25 @@ describe("castTrip", () => {
   it("falls back to the first photo when the cover is not in the vacation", () => {
     expect(castTrip({ ...trip, coverPhotoId: id(9) }, [{ id: id(1) }], []).coverPhotoId).toBe(id(1));
     expect(castTrip({ ...trip, coverPhotoId: null }, [], []).coverPhotoId).toBeNull();
+  });
+});
+
+describe("castShow", () => {
+  const photos = [1, 2, 3, 4, 5, 6].map((n) => photo(n));
+  const asked = { order: "time", vacationShow: "all", seed: 3 } as const;
+
+  it("plays what was asked for with the plan", () => {
+    expect(castShow({ kind: "photo", photos }, asked, true)).toEqual({ slides: castSlides({ kind: "photo", photos }, asked) });
+  });
+
+  it("without it: shuffled, seven seconds, and no date or note leaves the server", () => {
+    const show = castShow({ kind: "photo", photos }, asked, false);
+    expect(show.settings).toEqual({ showInfo: false, seconds: 7 });
+    expect(show.slides.map((s) => s.key)).toEqual(castSlides({ kind: "photo", photos }, { ...asked, order: "shuffle" }).map((s) => s.key));
+    for (const s of show.slides) {
+      if (s.kind !== "photo") throw new Error("a photo show");
+      expect(s.photo).toMatchObject({ line: null, caption: null, comments: [], takenAt: null, city: null, country: null });
+    }
   });
 });
 

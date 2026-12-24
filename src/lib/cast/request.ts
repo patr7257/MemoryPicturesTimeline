@@ -5,6 +5,7 @@ import { isUuid } from "../access-policy";
 import {
   buildVacationScreens,
   dateAndPlaceLine,
+  OPEN_SETTINGS,
   shuffle,
   vacationDates,
   type SlideshowPhoto,
@@ -12,7 +13,7 @@ import {
 } from "../slideshow";
 import { effectiveCover } from "../trip-pin";
 import { readPass } from "./pass";
-import type { CastPhoto, CastShow, CastSlide, CastTrip } from "./protocol";
+import type { CastPhoto, CastShow, CastSlide, CastSlideshowResponse, CastTrip } from "./protocol";
 
 export const MAX_TRIP_IDS = 5;
 const MAX_SEED = 0xffffffff;
@@ -98,6 +99,31 @@ export function parseSlideshowQuery(params: URLSearchParams): SlideshowQuery | n
   const scope = parseScope(params);
   if (!kind || !order || !vacationShow || seed === null || !scope) return null;
   return { kind, scope, order, vacationShow, seed };
+}
+
+// For someone whose plan does not hold dates and notes on the TV.
+export const withoutInfo = (photo: CastPhoto): CastPhoto => ({
+  ...photo,
+  takenAt: null,
+  city: null,
+  country: null,
+  caption: null,
+  comments: [],
+  line: null,
+});
+
+// The slideshow as this person may play it, whatever the phone asked for.
+export function castShow(
+  source: Parameters<typeof castSlides>[0],
+  query: Pick<CastShow, "order" | "vacationShow" | "seed">,
+  ownWay: boolean,
+): CastSlideshowResponse {
+  if (ownWay) return { slides: castSlides(source, query) };
+  const { order, showInfo, seconds } = OPEN_SETTINGS;
+  return {
+    slides: castSlides(source, { ...query, order }).map((s) => (s.kind === "photo" ? { ...s, photo: withoutInfo(s.photo) } : s)),
+    settings: { showInfo, seconds },
+  };
 }
 
 export const castPhoto = (photo: SlideshowPhoto): CastPhoto => ({ ...photo, line: dateAndPlaceLine(photo) });

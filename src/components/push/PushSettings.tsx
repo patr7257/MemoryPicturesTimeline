@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Bell, BellOff, Send, Share } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import {
   currentSupport,
   enablePush,
@@ -14,11 +17,16 @@ import {
   type PushState,
 } from "@/lib/push/client";
 import { blockedNotice, type PushSupport } from "@/lib/push/client-decisions";
+import type { UpgradeReason } from "@/lib/action-result";
+import type { FeatureId } from "@/lib/features";
 import {
   NOTIFICATION_TYPE_KEYS,
   NOTIFICATION_TYPES,
   type NotificationType,
 } from "@/lib/push/registry";
+
+// The types that need a personal plan.
+const NEEDS_PLAN: Partial<Record<NotificationType, FeatureId>> = { on_this_day: "on_this_day" };
 
 type Prefs = Record<NotificationType, boolean>;
 
@@ -27,6 +35,7 @@ export function PushSettings() {
   const [state, setState] = useState<PushState>("off");
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [busy, setBusy] = useState(false);
+  const upgrade = useUpgrade();
 
   useEffect(() => {
     setSupport(currentSupport());
@@ -71,7 +80,8 @@ export function PushSettings() {
       setPrefs(((await res.json()) as { prefs: Prefs }).prefs);
     } else {
       setPrefs(before);
-      toast.error("Could not save.");
+      const body = (await res?.json().catch(() => null)) as ({ error: string } & UpgradeReason) | null;
+      if (!body || !upgrade.refused(body)) toast.error("Could not save.");
     }
   }
 
@@ -92,7 +102,7 @@ export function PushSettings() {
             Tap <Share className="inline size-4" aria-label="Share" /> in Safari.
           </li>
           <li>Choose &quot;Add to Home Screen&quot;.</li>
-          <li>Open Vacations from the Home Screen and switch notifications on here.</li>
+          <li>Open Vacation Timeline from the Home Screen and switch notifications on here.</li>
         </ol>
       </div>
     );
@@ -105,8 +115,8 @@ export function PushSettings() {
     <div className="flex flex-col gap-6">
       {support === "app-shell" ? (
         <p className="rounded-lg border bg-card p-5 text-sm">
-          Notifications are not in the iPhone app yet. Your choices below are saved to your account and count on
-          every device where notifications are on.
+          The iPhone app cannot send messages to your phone yet: look under the bell at the top. Your choices below
+          are saved to your account and count on every device where notifications are on.
         </p>
       ) : (
       <div className="flex flex-wrap items-center gap-3">
@@ -141,27 +151,41 @@ export function PushSettings() {
       </div>
       )}
 
+      <p className="max-w-prose text-pretty text-muted-foreground">
+        Choose what is sent to your devices. What you switch off still shows up quietly under the bell and on{" "}
+        <Link href="/notifications" className="font-medium text-foreground underline underline-offset-4">
+          all notifications
+        </Link>
+        .
+      </p>
+
       <ul className="flex flex-col gap-3">
         {NOTIFICATION_TYPE_KEYS.map((type) => {
           const def = NOTIFICATION_TYPES[type];
+          const feature = NEEDS_PLAN[type];
+          const locked = feature !== undefined && upgrade.isLocked(feature);
           return (
             <li key={type} className="flex items-start gap-3">
               <input
                 id={`pref-${type}`}
                 type="checkbox"
                 className="mt-1 size-5 shrink-0 accent-primary"
-                checked={prefs ? prefs[type] : true}
-                disabled={!prefs || !def.userCanDisable}
-                onChange={(e) => void toggle(type, e.target.checked)}
+                checked={locked ? false : prefs ? prefs[type] : true}
+                disabled={!locked && (!prefs || !def.userCanDisable)}
+                onChange={(e) => (locked ? upgrade.ask(feature) : void toggle(type, e.target.checked))}
               />
               <label htmlFor={`pref-${type}`} className="flex flex-col">
-                <span className="font-medium">{def.label}</span>
+                <span className="flex flex-wrap items-center gap-x-2 font-medium">
+                  {def.label}
+                  {feature && <PlanLock feature={feature} />}
+                </span>
                 <span className="text-sm text-muted-foreground">{def.description}</span>
               </label>
             </li>
           );
         })}
       </ul>
+      {upgrade.popup}
     </div>
   );
 }

@@ -18,6 +18,7 @@ import { PhotoDayRow } from "@/components/trip/PhotoDayRow";
 import { PhotoDetail } from "@/components/trip/PhotoDetail";
 import { Button } from "@/components/ui/button";
 import type { CommentView } from "@/lib/comment-queries";
+import { useXpEvent } from "@/lib/passport/report";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import { countCommentsByPhoto, groupPhotosByDay } from "@/lib/trip-view";
 
@@ -57,6 +58,7 @@ export function TripOverview({
   );
 
   useCastView({ kind: "vacation", tripId });
+  useXpEvent("vacation_view", { tripId });
 
   const groups = groupPhotosByDay(photos, startDate);
   const ordered = groups.flatMap((g) => g.photos);
@@ -88,7 +90,7 @@ export function TripOverview({
             render={<Link href="/upload" />}
           >
             <ImagePlus data-icon="inline-start" />
-            Add photos
+            Upload images
           </Button>
         </div>
       ) : (

@@ -16,6 +16,9 @@ export type GlobeTrip = {
 export type FlightTarget = {
   id: string;
   title: string;
+  // The town, for the progress line; the title stands in when there is none.
+  place: string | null;
   lat: number;
   lng: number;
+  coverPhotoId: string | null;
 };

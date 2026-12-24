@@ -1,5 +1,8 @@
-// Pure helpers for the /family admin page: name validation, which tab opens,
-// the invite deep link and the list of people in no family. No I/O.
+// Pure helpers for the family page and the Families and People tabs of /admin:
+// name validation, where old addresses lead, whether the invite form opens, the invite deep
+// link and the list of people in no family. No I/O.
+import { familyPage } from "./nav";
+import { takenColorsOf } from "./person-colors";
 
 export const FAMILY_NAME_MAX = 60;
 
@@ -14,13 +17,63 @@ export function cleanFamilyName(
   return { ok: true, name };
 }
 
-export type FamilyTab = "families" | "people";
+export type AdminTab = "overview" | "families" | "people";
 
-// An explicit hash wins; otherwise an invite link opens People.
-export function initialFamilyTab(hash: string, hasInvite: boolean): FamilyTab {
+// The tab of /admin. An explicit hash wins; otherwise an address about people
+// (an invite, a picked family) opens People.
+export function adminTabFor(hash: string, aboutPeople: boolean): AdminTab {
   if (hash === "#people") return "people";
   if (hash === "#families") return "families";
-  return hasInvite ? "people" : "families";
+  if (hash === "#overview") return "overview";
+  return aboutPeople ? "people" : "overview";
+}
+
+// A family's page is one page. Its tabs are gone, but ?tab=invite still opens it
+// with the invite form; the old "people" and "logins" are simply the page.
+export function asksForInvite(tab: string | string[] | undefined): boolean {
+  return (Array.isArray(tab) ? tab[0] : tab) === "invite";
+}
+
+// Where /settings/my-family leads: the page of the active family, or null for
+// someone in no family. The old /family, /people and /members lead there too, so
+// their links with ?invite= or ?family= still arrive; super admins once managed
+// everyone there.
+export function familyAddress(input: {
+  superAdmin: boolean;
+  activeId: string | null;
+  // The families the viewer sees.
+  familyIds: readonly string[];
+  invite?: string | string[];
+  family?: string | string[];
+  tab?: string | string[];
+}): string | null {
+  const first = (raw: string | string[] | undefined) => (Array.isArray(raw) ? raw[0] : raw);
+  const invite = first(input.invite);
+  const family = first(input.family);
+  if (input.superAdmin && isUuid(invite)) return `/admin?invite=${invite}#people`;
+  if (input.superAdmin && family === NO_FAMILY) return `/admin?family=${NO_FAMILY}#people`;
+  const id = family !== undefined && input.familyIds.includes(family) ? family : input.activeId;
+  if (id === null) return null;
+  return asksForInvite(input.tab) ? `${familyPage(id)}?tab=invite` : familyPage(id);
+}
+
+// One family out of everything a super admin manages: its people and their
+// logins, and the colours each of them cannot have.
+export function onlyFamily<
+  F extends { id: string },
+  P extends FilterPerson & { color: string | null },
+  L extends { kind: string; personId?: string },
+>(all: { families: readonly F[]; people: readonly P[]; logins: readonly L[] }, familyId: string) {
+  const family = all.families.find((f) => f.id === familyId);
+  if (!family) return null;
+  const people = peopleForFilter(all.people, familyId);
+  const ids = new Set(people.map((p) => p.id));
+  return {
+    family,
+    people,
+    logins: loginsForFilter(all.logins, ids, familyId),
+    takenColors: takenColorsOf(all.people),
+  };
 }
 
 // ?invite=<personId>: the first value, only when it names a known person.

@@ -11,6 +11,7 @@ import type { Billing, PriceView, StampId } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
 
 import { Scene, Stamp, type SceneId } from "./PlanArt";
+import { BillingSwitch, PaidButton, PlanCounts } from "./plan-parts";
 
 type Card = {
   id: string;
@@ -19,8 +20,10 @@ type Card = {
   recommended: boolean;
   price: Record<Billing, PriceView>;
   free: boolean;
+  // Where it is bought; null while nothing is for sale.
+  checkout: Record<Billing, string> | null;
 };
-export type FamilyCard = Card & { scene: SceneId; layers: number; room: string; roomNote: string };
+export type FamilyCard = Card & { scene: SceneId; layers: number; counts: [string, string, string] };
 export type PersonCard = Card & { stamps: StampId[]; includes: string | null; features: string[] };
 
 export type ShelfText = {
@@ -34,6 +37,7 @@ export type ShelfText = {
   personIntro: string;
   freeAction: string;
   paidAction: string;
+  checkoutAction: string;
 };
 
 // The sheets behind a family card: the bigger the plan, the thicker the pile.
@@ -54,22 +58,12 @@ export function PlanShelves({
 
   return (
     <>
-      <fieldset className="mt-8 inline-flex rounded-full bg-secondary p-1">
-        <legend className="sr-only">{text.billingLegend}</legend>
-        {(["monthly", "yearly"] as const).map((b) => (
-          <label key={b} className="cursor-pointer">
-            <input type="radio" name="billing" value={b} checked={billing === b} onChange={() => setBilling(b)} className="peer sr-only" />
-            <span className="flex h-11 items-center rounded-full px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
-              {b === "monthly" ? text.monthly : text.yearly}
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <BillingSwitch value={billing} onChange={setBilling} text={text} className="mt-8" />
 
       <section aria-labelledby="family-plans" className="mt-14">
         <h2 id="family-plans" className="font-hand text-4xl sm:text-5xl">{text.familyHeading}</h2>
         <p className="mt-1 text-lg text-muted-foreground">{text.familyIntro}</p>
-        <ul className="mt-12 grid grid-cols-1 list-none gap-x-8 gap-y-14 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
+        <ul className="mt-12 grid grid-cols-1 list-none gap-x-8 gap-y-14 p-0 lg:grid-cols-[1fr_1.18fr_1fr]">
           {family.map((plan) => (
             <li key={plan.id} className="group relative mx-auto w-full max-w-md">
               {SHEETS.slice(0, plan.layers).map((tilt) => (
@@ -79,18 +73,17 @@ export function PlanShelves({
                   className={cn("absolute inset-0 bg-card shadow-[0_2px_10px_var(--paper-shadow)]", tilt)}
                 />
               ))}
-              <article aria-labelledby={`plan-${plan.id}`} className="relative bg-card p-3 pb-6 shadow-[0_6px_24px_var(--paper-shadow)]">
+              <article aria-labelledby={`plan-${plan.id}`} className="relative flex h-full flex-col bg-card p-3 pb-6 shadow-[0_6px_24px_var(--paper-shadow)]">
                 {plan.recommended && <Tape>{text.recommended}</Tape>}
-                <div className={cn("overflow-hidden", plan.recommended ? "h-48" : "h-36")}>
+                <div className="h-40 shrink-0 overflow-hidden">
                   <Scene id={plan.scene} />
                 </div>
-                <div className="px-3 pt-4">
+                <div className="flex flex-1 flex-col px-3 pt-4">
                   <h3 id={`plan-${plan.id}`} className="font-hand text-4xl leading-none">{plan.name}</h3>
-                  <p className="mt-4 text-2xl font-bold tabular-nums">{plan.room}</p>
-                  <p>{plan.roomNote}</p>
+                  <PlanCounts counts={plan.counts} className="mt-4 text-xl" />
                   <p className="mt-3 text-muted-foreground text-pretty">{plan.line}</p>
                   <Price view={plan.price[billing]} />
-                  <Action plan={plan} text={text} freeHref={freeHref} />
+                  <Action plan={plan} billing={billing} text={text} freeHref={freeHref} />
                 </div>
               </article>
             </li>
@@ -101,20 +94,20 @@ export function PlanShelves({
       <section aria-labelledby="person-plans" className="mt-24">
         <h2 id="person-plans" className="font-hand text-4xl sm:text-5xl">{text.personHeading}</h2>
         <p className="mt-1 text-lg text-muted-foreground">{text.personIntro}</p>
-        <ul className="mt-12 grid grid-cols-1 list-none gap-8 p-0 lg:grid-cols-[1fr_1.18fr_1fr] lg:items-center">
+        <ul className="mt-12 grid grid-cols-1 list-none gap-8 p-0 lg:grid-cols-[1fr_1.18fr_1fr]">
           {person.map((plan) => (
             <li key={plan.id} className="relative mx-auto w-full max-w-md">
               <article
                 aria-labelledby={`plan-${plan.id}`}
                 className={cn(
-                  "relative rounded-xl px-6 pb-7",
-                  plan.recommended ? "bg-accent pt-10 text-accent-foreground shadow-[0_6px_24px_var(--paper-shadow)]" : "bg-secondary pt-7",
+                  "relative flex h-full flex-col rounded-xl px-6 pt-10 pb-7",
+                  plan.recommended ? "bg-accent text-accent-foreground shadow-[0_6px_24px_var(--paper-shadow)]" : "bg-secondary",
                 )}
               >
                 {plan.recommended && <Tape light>{text.recommended}</Tape>}
                 <div className="flex justify-center">
                   {plan.stamps.map((s) => (
-                    <Stamp key={s} id={s} className={cn("-mx-1", plan.recommended ? "size-24 sm:size-28" : "size-20 sm:size-24")} />
+                    <Stamp key={s} id={s} className="-mx-1 size-20 sm:size-24" />
                   ))}
                 </div>
                 <h3 id={`plan-${plan.id}`} className="mt-5 font-hand text-4xl leading-none">{plan.name}</h3>
@@ -129,7 +122,7 @@ export function PlanShelves({
                   ))}
                 </ul>
                 <Price view={plan.price[billing]} />
-                <Action plan={plan} text={text} freeHref={freeHref} />
+                <Action plan={plan} billing={billing} text={text} freeHref={freeHref} />
               </article>
             </li>
           ))}
@@ -139,7 +132,7 @@ export function PlanShelves({
   );
 }
 
-function Tape({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
+export function Tape({ children, light = false }: { children: React.ReactNode; light?: boolean }) {
   return (
     <p
       className={cn(
@@ -152,10 +145,11 @@ function Tape({ children, light = false }: { children: React.ReactNode; light?: 
   );
 }
 
-// The note line keeps its height in both periods, so the cards do not jump.
+// The note line keeps its height in both periods, so the cards do not jump. The
+// cards of a row are equally tall, and the prices stand level at the bottom.
 function Price({ view }: { view: PriceView }) {
   return (
-    <div className="mt-6">
+    <div className="mt-auto pt-6">
       <p className="flex items-baseline gap-2">
         <span className="text-4xl font-extrabold tabular-nums">{view.amount}</span>
         {view.per && <span>{view.per}</span>}
@@ -165,30 +159,26 @@ function Price({ view }: { view: PriceView }) {
   );
 }
 
-function Action({ plan, text, freeHref }: { plan: Card; text: ShelfText; freeHref: "/signup" | "/timeline" }) {
-  const base = "mt-3 flex h-12 w-full items-center justify-center rounded-lg px-4 font-bold";
+function Action({
+  plan,
+  billing,
+  text,
+  freeHref,
+}: {
+  plan: Card;
+  billing: Billing;
+  text: ShelfText;
+  freeHref: "/signup" | "/timeline";
+}) {
   if (plan.free) {
     return (
       <Link
         href={freeHref}
-        className={cn(
-          base,
-          "border-2 border-foreground transition-colors duration-100 hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground",
-        )}
+        className="mt-3 flex h-12 w-full items-center justify-center rounded-lg border-2 border-foreground px-4 font-bold transition-colors duration-100 hover:bg-foreground hover:text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         {text.freeAction}
       </Link>
     );
   }
-  // Payment does not exist yet, so there is nothing to start: never a live button.
-  return (
-    <button
-      type="button"
-      disabled
-      aria-label={`${plan.name}: ${text.paidAction}`}
-      className={cn(base, "cursor-not-allowed", plan.recommended ? "bg-foreground text-background" : "border-2 border-foreground/40")}
-    >
-      {text.paidAction}
-    </button>
-  );
+  return <PaidButton plan={plan.name} recommended={plan.recommended} checkout={plan.checkout?.[billing] ?? null} text={text} />;
 }

@@ -19,9 +19,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PeoplePicker, type PickerFamily } from "@/components/vacations/PeoplePicker";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import type { HomeFamilyLabel } from "@/lib/home-family";
-import { needsSomeone, outsideFamilies } from "@/lib/share-rules";
-import type { TripSharing } from "@/lib/share-queries";
+import { needsSomeone, outsideFamilies, type TripSharing } from "@/lib/share-rules";
 import { ShareWithPeople } from "./ShareWithPeople";
 
 type Person = { id: string; name: string };
@@ -52,6 +52,7 @@ export function EditTripForm({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const { refused, popup } = useUpgrade();
   const [title, setTitle] = useState(trip.title);
   const [startDate, setStartDate] = useState(trip.startDate);
   const [endDate, setEndDate] = useState(trip.endDate ?? "");
@@ -69,7 +70,7 @@ export function EditTripForm({
   function save() {
     startTransition(async () => {
       try {
-        await updateTrip({
+        const saved = await updateTrip({
           id: trip.id,
           title,
           startDate,
@@ -78,6 +79,10 @@ export function EditTripForm({
           description: description || null,
           ...(homeId !== "" && homeId !== originalHomeId ? { familyId: homeId } : {}),
         });
+        if (!saved.ok) {
+          if (!refused(saved)) toast.error(saved.error, { duration: Infinity, closeButton: true });
+          return;
+        }
         const res = await setTripPeople(trip.id, selected);
         if (!res.ok) {
           // The details are saved; the people are not. Stay on the form.
@@ -157,10 +162,10 @@ export function EditTripForm({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label>Who was along?</Label>
+        <Label>Who was there</Label>
         {allPeople.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No people to tag yet; add them on the Family page first.
+            No people to tag yet; add them to the family first.
           </p>
         ) : (
           <PeoplePicker
@@ -174,10 +179,10 @@ export function EditTripForm({
         )}
       </div>
 
-      {sharing?.canShare && sharing.targets.length > 0 && (
+      {sharing?.canShare && (
         <div className="flex flex-col items-start gap-2">
-          <Label>Shared with</Label>
-          <ShareWithPeople tripId={trip.id} people={sharing.targets} sharedIds={sharing.sharedIds} />
+          <Label>Who can see it</Label>
+          <ShareWithPeople tripId={trip.id} sharing={sharing} />
         </div>
       )}
 
@@ -219,6 +224,7 @@ export function EditTripForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {popup}
     </div>
   );
 }

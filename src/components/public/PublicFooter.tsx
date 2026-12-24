@@ -13,7 +13,7 @@ export function PublicFooter() {
         Subscriptions
       </Link>
       <Link href="/signup" className={link}>
-        Sign up
+        Create account
       </Link>
       <Link href="/login" className={link}>
         Log in

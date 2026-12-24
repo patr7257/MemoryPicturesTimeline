@@ -10,9 +10,10 @@
 
   var END_CLOSE_MS = 10 * 60 * 1000;
   var IDLE_CLOSE_MS = 30 * 60 * 1000;
+  var STILL_AWAKE_MS = 30 * 60 * 1000;
   var RETRY_FIRST_MS = 1000;
   var RETRY_MAX_MS = 30 * 1000;
-  var EXPIRED_TEXT = "Open Vacations on your phone to continue";
+  var EXPIRED_TEXT = "Open Vacation Timeline on your phone to continue";
 
   function copy(source, changes) {
     return Object.assign({}, source, changes);
@@ -27,6 +28,8 @@
       noPhoneSince: now,
       // Since when no show has been running (none, paused or pass over).
       idleSince: now,
+      // When the phone last asked for something.
+      commandAt: now,
       // The checked phone, its pass, and who it belongs to.
       active: null,
       pass: null,
@@ -44,6 +47,10 @@
       requests: 0,
       lastSent: null,
       closed: false,
+      // The TV shows something else (another input, its screensaver, off).
+      hidden: false,
+      // The video that keeps the TV awake is playing.
+      awake: false,
     };
   }
 
@@ -74,7 +81,14 @@
         ended: s.show.ended,
       };
     }
-    return { view: s.view, show: show, passExpiresAt: s.passExpiresAt, userAgent: s.userAgent };
+    return {
+      view: s.view,
+      show: show,
+      passExpiresAt: s.passExpiresAt,
+      userAgent: s.userAgent,
+      hidden: s.hidden,
+      awake: s.awake,
+    };
   }
 
   function sendState(s, effects, always) {
@@ -189,6 +203,7 @@
 
   // A message from the checked phone.
   function command(s, effects, message) {
+    if (message.type !== "status") s.commandAt = s.lastNow;
     if (message.type === "show" && message.view) {
       s.view = message.view;
       if (!s.show && !s.passOver) fetchView(s, effects);
@@ -299,7 +314,8 @@
   function onSlides(s, effects, event) {
     if (!s.show || event.requestId !== s.show.requestId) return;
     if (event.status === 200 && event.slides && event.slides.length) {
-      s.show = copy(s.show, { slides: event.slides, retry: null });
+      // The server may put its own seconds and notes in place of the phone's.
+      s.show = copy(s.show, { slides: event.slides, retry: null, config: copy(s.show.config, event.settings || {}) });
       return;
     }
     // Asked for again with the next pass.
@@ -425,6 +441,10 @@
       else if (currentView(s, event.token) && !event.missing) {
         s.content = copy(s.content, { retry: later(s, s.content.retry) });
       }
+    } else if (event.type === "visibility") {
+      s.hidden = !event.visible;
+    } else if (event.type === "awake") {
+      s.awake = event.on;
     } else if (event.type === "tick") {
       onTick(s, effects);
     }
@@ -464,6 +484,17 @@
     return { name: "idle" };
   }
 
-  var api = { init: init, reduce: reduce, screen: screen };
+  // Whether the TV must be kept from its screensaver: while photos are up or on
+  // their way, not on the name, the end screen or the "open your phone" text. A
+  // picture that stands still gives the TV its screensaver back after a while,
+  // however long a forgotten phone or laptop stays connected.
+  function awake(s) {
+    if (s.closed || s.passOver) return false;
+    if (running(s)) return true;
+    if (s.lastNow - Math.max(s.commandAt, s.idleSince) >= STILL_AWAKE_MS) return false;
+    return s.show ? !s.show.ended : !!s.content;
+  }
+
+  var api = { init: init, reduce: reduce, screen: screen, awake: awake };
   root.CastTvCore = api;
 })(typeof window !== "undefined" ? window : globalThis);

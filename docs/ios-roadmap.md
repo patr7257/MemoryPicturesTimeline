@@ -30,15 +30,15 @@ check it live before relying on it).
 | Sign-in | Passkeys (Face ID) and email magic link only. No Google, so Sign in with Apple is not required (guideline 4.8) |
 | Payments | In-app auto-renewable subscription (In-App Purchase), via RevenueCat |
 | Seller | Enkeltmandsvirksomhed (CVR) on the existing Individual Apple Developer account, same account as EndoMonday |
-| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Vacations"; App Store name "Family Vacation Timeline" proposed, must be unique worldwide |
+| Bundle id | `dk.patrickrobel.memories` (permanent after the first upload). Home-screen name "Vacation Timeline"; App Store name "Family Vacation Timeline" proposed, must be unique worldwide |
 
 ## Open decisions
 
 | Question | Notes |
 |---|---|
-| Subscription prices, plan sizes, free trial | Placeholders in `src/lib/plans.ts`, tracked in the pricing issue. Storage cost is small (R2: 0.015 USD per GB-month, egress free), so price on value, not cost |
+| Subscription prices, plan sizes, free trial | Placeholders in `src/lib/plans.ts`, tracked in the pricing issue. Storage cost is small (R2: the rates in `src/lib/plans.ts`, egress free), so price on value, not cost |
 | Do paid plans unlock features as well as storage | Undecided: see `docs/free-vs-premium.md` |
-| What happens to the current family when sign-up opens | The current families are on the founder plan (no limit) today. What they get when sales open is not settled |
+| What happens to the current family when sign-up opens | The current families are on the founder plan for good: the limits of Max and every personal extra, free |
 | Brand and domain for a product sold to strangers | Today `memories.patrickrobel.dk`. A new domain later means new AASA hosts, passkey rpID and magic-link host: decide before Phase C |
 | What a lapsed subscription does | Recommended: read-only, never delete photos without long notice |
 

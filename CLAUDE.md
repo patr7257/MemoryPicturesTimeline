@@ -2,7 +2,7 @@
 
 Vacation Timeline: family photo timeline at `https://vacationtimeline.com`
 (`https://memories.patrickrobel.dk` and `www` redirect there, `next.config.ts`). The app is called "Vacation Timeline"
-and "Vacations" under a phone's icon; "memories" lives on only in internal
+everywhere, also under a phone's icon; "memories" lives on only in internal
 identifiers (bundle id, Cast plugin and namespace, bucket, storage keys). Private:
 family-only login, photos never publicly reachable.
 
@@ -30,7 +30,8 @@ multi-tenancy work.
 - **Auth**: Better Auth 1.6 (`src/lib/auth.ts`), passkey plugin from
   `@better-auth/passkey`, magic link via ZeptoMail (`src/lib/email.ts`).
   NO passwords, ever. Who may sign in: rows in the `members` table (invited
-  in the app on `/family`, People tab, each tied to a Person), plus `SUPER_ADMIN_EMAILS`
+  in the app on the family's page or under `/admin`, People tab, each tied to a
+  Person), plus `SUPER_ADMIN_EMAILS`
   env, plus `FAMILY_EMAILS` env as a legacy fallback. Passkeys are managed on
   `/settings/security`, and offered in a dialog after a login on a device that
   has none (`PasskeyPrompt`, rule `shouldOfferPasskey`). Prod rpID is `vacationtimeline.com` (before the move `memories.patrickrobel.dk`; never the bare
@@ -48,10 +49,32 @@ multi-tenancy work.
   `onlyUserIds: tripAudienceUserIds(id)`.
 - **Families**: a family is a named group of People (`families`,
   `family_people`; a person can be in several). Only super admins create
-  families, name them and assign people, on `/family` (tabs `#families` and
+  families and assign people across them, on `/admin` (tabs `#families` and
   `#people`, which also hold invites, logins, roles and person colours;
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
-  For a member `/family` is read-only and shows their own families.
+  `/settings/my-family/<id>` ("My family", `familyPage` in `src/lib/nav.ts`) is
+  the one page of a family, without tabs: its name with a pencil for who may rename
+  it, a dashboard for everyone, then the people. The dashboard (`FamilyDashboard`)
+  shows the plan with its storage bar, people and vacations against the plan's
+  limits, and photos, countries, days away and years. What it shows, warns about
+  (from 80%) and offers to whom is pure in `src/lib/family-dashboard.ts`; the reads
+  are in `family-dashboard-queries.ts`, where only the plain number of vacations
+  covers those the viewer may not open. "Upgrade" (`UpgradeLink`, one place) sits on
+  the card that is running out, only for who manages the family, never on the largest
+  plan or Founder and never in the iPhone app. The people are read-only for a member;
+  for who manages them they are drawn by `FamilyManage` for a
+  super admin (removing someone takes them out of the family, never out of the
+  app) and by `OwnFamilyAdmin` in a family that runs itself. Both sit in
+  `FamilyMembers` ("Invite" opens the form in place; the old `?tab=invite` arrives
+  with it open, `?tab=people` and `?tab=logins` are just the page) and list people
+  with `MemberRow`: name, role, login state and email, "Send again" for an unused
+  invitation, everything that changes something
+  behind the pencil (`loginRights` in `src/lib/members.ts`; nobody demotes or
+  removes their own login). `LoginsList` is only on `/admin`. `canSeeFamily` and
+  `canManageFamily` decide; anyone else gets a 404. Without an id it leads to the
+  active family (`familyAddress` in `src/lib/family-admin.ts`, which also places
+  old `?invite=` and `?family=` links); the old addresses (`/family`, `/people`,
+  `/members`, `/settings/family`) redirect there in `next.config.ts`.
   `canSeePerson` decides who exists for a viewer: a super admin sees
   everyone, a member sees themselves and people sharing a family with them.
   Every people list comes from `getVisiblePeople(viewer)` and
@@ -60,39 +83,95 @@ multi-tenancy work.
   member sees outside their families: people on a vacation they can open
   (tagged, uploader, commenter).
 - **Tagging and sharing**: a member tags only people they can see
-  (`refusedTags`); whoever may edit a vacation may remove any tag. "Share
-  with people" lets the creator, a tagged person or a super admin show a
-  vacation to people in their own families without tagging them
-  (`setTripShares`: `findVisibleTrip`, then `canShareTrip`, then
-  `planShareChange`; decisions in `src/lib/share-rules.ts`). A share from
-  another family is never listed, counted or removed. Someone a vacation
+  (`refusedTags`); whoever may edit a vacation may remove any tag. A tag
+  ("Who was there") makes it their own vacation: stamps, XP and visited countries
+  count tags only. A share ("Who can see it", `trip_shares`) only shows it. The
+  creator, a tagged person or a super admin may share, and only with the people of
+  the vacation's home family, which they must be in or manage (`shareFamily`; the
+  active family while a vacation has none). `setTripShares`: `findVisibleTrip`,
+  then `canShareTrip`, then `planShareChange`; decisions in
+  `src/lib/share-rules.ts`. A share with someone outside that family is listed
+  apart and can only be taken off; one with a person the viewer may not see is
+  never listed, counted or removed. `createTrip` shares a new vacation with
+  everyone in its home family unless `shareWith` names fewer
+  (`decideNewShares`), tagged people included, so untagging does not hide it.
+  Someone who joins the family later does not see older vacations until they are
+  shared: "Everyone" on the vacation. Whoever leaves a family loses, in the same
+  transaction, the shares on its home vacations (`dropSharesOnLeaving`; every
+  delete from `family_people` calls it), keeps their tags and what they added, and
+  gets nothing back by returning. Moving a vacation to another home family changes
+  no share. Photos follow their vacation. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
-  admins, on `/family`. Every vacation has at least one tagged person:
+  admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms
   cannot save with nobody ticked. Deleting a person (`deletePerson`) also
   deletes, in the same transaction, every vacation on which they were the
   only tagged person, with its photos; the stored image files go after the
   commit (best effort).
-- **Public pages and sign-up**: `/` (signed out), `/subscriptions` and
-  `/signup` are public; Log in opens as a dialog from `PublicHeader`. `/login`
+- **Public pages and sign-up**: `/` (signed out), `/subscriptions`, `/signup`,
+  `/welcome` and `/demo` are public; Log in opens as a dialog from `PublicHeader`. `/login`
   is a page only for the iPhone app and home-screen installs
   (`isAppUserAgent`), any other browser is sent to `/?login=1`. The app's
-  "Click here to sign up" opens `/signup` in Safari. Sign-up works only with
+  "Create account" opens `/signup` in Safari. Sign-up works only with
   `SIGNUP_OPEN=1`: the form stores a `signup_requests` row and mails a sign-in
   link, and `/signup/complete` then makes the person, the login and the family
-  (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`).
+  (`src/lib/signup.ts` pure, `src/lib/signup-server.ts`) and leads once to
+  `/signup/plan` (cookie `vt.plan`), where only Free can be picked while nothing
+  is for sale. Inside the iPhone app nothing is priced or sold: `/signup/plan`
+  and `/subscriptions` lead away (`isAppUserAgent`).
+- **Invitations**: the mail's button opens `/app/link?invite=`; looking changes
+  nothing, "Join" posts to `/api/auth/invite/accept` (`src/lib/invite-plugin.ts`)
+  and signs the person in, once, within `INVITE_TTL_DAYS`. A used or expired link
+  offers the normal login with the address filled in, a newer mail kills the older
+  link, and someone else's session is never replaced without asking. Rules in
+  `src/lib/invite.ts` (tested with a fake store), database in
+  `src/lib/invite-server.ts`; only a hash is kept, in Better Auth's
+  `verification` table. Families run by a super admin and those that run
+  themselves send the same mail (`sendInvite`).
+- **Walkthrough**: "How it works" (`src/components/walkthrough/`, seven steps,
+  loaded on demand from the question mark in every header) ends in "Demo tour",
+  "Create account" or logging in. `/welcome` is the same as a page; the iPhone app
+  shows it once per device before `/login` (`appEntry`). Its photos are the
+  example family's; a test compares every id and text with the example's data.
+- **The example** (`/demo`): the app's real screens with the invented Holm
+  family, prerendered, no session and no database. Data in `src/lib/demo/`, ids
+  start with `demo-`, photos are files in `public/demo-photos` written with
+  `photos.json` by `scripts/build-demo-photos.mjs` (never by hand; credits on
+  `/demo/credits`, pictures of the family are AI-made). Shared components ask
+  `useDemo()`: links stay under `/demo`, whatever would write opens "Account
+  needed". Nothing there may call `/api` or a server action, also not for someone
+  signed in: `import-guard.test.ts` walks the imports. A new shared component that
+  writes needs its proof there.
 - **Families that run themselves** (`families.self_run`, made by sign-up, on the
   Free plan): their admins (`family_people.role`) add, invite, promote and
-  remove people on `/family` (`src/actions/own-family.ts`, rules in
+  remove people on the family's page (`src/actions/own-family.ts`, rules in
   `src/lib/own-family.ts`; the last admin cannot go). Their people carry
   `people.self_run`. A super admin has no extra rights there: such people,
   vacations, photos and notes are invisible to them unless they share a family
   or are tagged, and only numbers show on `/admin`. Every new query for super
   admins must keep this (`peopleScope`, `visibleTripIds`, `selfRunUserIds`).
-- **Counted limits**: the Free plan holds `maxVacations` with
-  `maxPhotosPerVacation` each (`src/lib/quota.ts`), checked under a lock on
-  create, finalize, and on move and home family change. The refusal texts name
-  no plan or price: they also show in the iPhone app.
+- **Counted limits**: every family plan holds `maxPeople` (everyone in the
+  family, with or without a login) and `maxVacations`, and Free also
+  `maxPhotosPerVacation`; founder has the limits of Max. Checked under a lock on
+  the family's row wherever people or vacations are added or a vacation changes
+  home family (`src/lib/quota.ts`, `familiesOverCap` in `src/lib/home-family.ts`).
+  A family above a limit keeps everything, may shrink and edit, and cannot add. The
+  refusal texts name no plan or price: they also show in the iPhone app. A refusal
+  carries `limit` (`src/lib/action-result.ts`), which opens the upgrade popup.
+- **Personal plans and locks**: `src/lib/features.ts` is the one list of what needs a
+  personal plan. `PERSON_PLANS_ENFORCED` in `src/lib/plans.ts` is the switch, off:
+  everybody may use everything and nothing looks locked (its comment says what must
+  be true first). Who may do what always comes from `effectivePersonAccess`; the
+  server asks `mayUse` or `refuseFeature` (`src/lib/feature-access.ts`), a job for
+  many people `usersWhoMayUse`. What is bought plugs in at `src/lib/payments.ts`
+  and nowhere else. A locked thing stays where it is with `PlanLock` and opens the
+  popup through `useUpgrade` (`src/components/upgrade`), which also opens it for a
+  family's limits (`refused(res)`, `FamilyUpgradeButton`); never hide or disable it.
+  The words and prices are built on the server (`src/lib/upgrade.ts`), without price,
+  button or link in the iPhone app. Data stays when access ends, and countries keep
+  filling in. The example has no `UpgradeProvider`, so nothing there is locked. To
+  look at it under `pnpm dev`: `/dev/plan?as=basic`, `explorer` or `globetrotter`,
+  and `?as=off` (`src/lib/plan-preview.ts`, dead in production).
 - **Slideshow**: `/slideshow` has two kinds. The photo slideshow shows one
   photo at a time (projector or plain fade). The vacation slideshow walks
   through the vacations with screens of at most four photos and the note
@@ -100,47 +179,112 @@ multi-tenancy work.
   every photo, four per screen). Both run on `SlideshowPlayer` over a list
   of slide ids; screen building and settings are pure in
   `src/lib/slideshow.ts`, data comes viewer-scoped from
-  `src/lib/slideshow-queries.ts` (`visibleTripsWhere`).
+  `src/lib/slideshow-queries.ts` (`visibleTripsWhere`). It starts shuffled, photos
+  only, `OPEN_SETTINGS` seconds each; anything else needs a plan
+  (`playableSettings`, and `castShow` for the TV).
 - **Search**: the timeline header filters vacations on the client (title,
   place, note, tagged people, year; `searchYears` in `src/lib/trip-search.ts`,
   which also folds case, accents and the Danish letters), kept in the URL as
   `q`. The upload page finds the vacation with the same matcher.
 - **App shell**: signed-in pages live in the `src/app/(app)` route group; its
   layout renders `AppNav` (top bar on desktop, bottom tab bar on phones), so
-  pages never render their own site header. `/timeline` is home (`/`
+  pages never render their own site header. Both bars list the same main pages,
+  `NAV_TABS` in `src/lib/nav.ts`; the phone bar (`BottomBar`) can scroll
+  sideways, and on `/settings` it
+  is the settings menu, with "Back" to the page the person came from. The avatar
+  menu (`AccountMenu`, a popover behind a round avatar, never a name) is the
+  same everywhere: My family with a separate button that changes the active
+  family, new vacation, upload, slideshow, cast, Admin (super admins), settings,
+  sign out. Its look and shared rows are in `AvatarMenu`, which the example's
+  `DemoAccountMenu` uses too. `/timeline` is home (`/`
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. `/account` and `/notifications` redirect there. The Subscription tab
-  shows no prices and no link to them in the iPhone app.
-- **Active family**: a viewer looks at one family at a time, chosen under
-  Settings, My family (`/settings/family`) or in the avatar menu, kept in the
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones, where
+  "Settings" is a heading for screen readers only and the page's own one is seen. `/account` redirects there. Profile is
+  where a person sets their own name, initials (`person_initials`, default from the
+  name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
+  Subscription tab keeps two things apart: the person's own subscription and the
+  family's, a tab each (`?tab=family`, `AddressTabs`), and both tabs always carry a badge with what is active
+  (`src/lib/subscription-tabs.ts`, tested). "Active" belongs to one card in one billing period (`markCards`), and the
+  cards open on that period: a founder family is on the Max card, and what nobody
+  is billed for counts as yearly (`UNBILLED_PERIOD` in `person-access.ts`). A plan
+  that costs nothing is active in both periods, nobody "has" a personal plan while
+  nothing is sold, and "Recommended" sits only above the active plan. Only an admin of the family sees the family's plans. In the iPhone app it
+  shows no price, no plan to buy and no link to them (`WebOnly`, and the server
+  asks `isAppUserAgent`).
+- **Passport** (`/passport`, tabs `?tab=ranks` and `?tab=family`,
+  `?person=<id>` for someone else's): a booklet with a stamp per country and
+  vacation, XP, ten ranks and the family race. All of it is worked out on read;
+  only `xp_events` is stored. Rules are pure in `src/lib/passport/` (`stamps.ts`,
+  `xp.ts` with every value and cap in `XP_RULES`, `ranks.ts`, `challenges.ts`);
+  `queries.ts` loads and `view.ts` redacts. A person's XP is the same for every
+  viewer, so `queries.ts` reads vacations the viewer may not open: only numbers and
+  the redacted view may leave it. Days, weeks and months are Copenhagen ones.
+  Design: `docs/superpowers/specs/2026-12-24-passport-xp-design.md`.
+- **XP events**: using the app is reported by `reportXp` or `useXpEvent`
+  (`src/lib/passport/report.ts`) to `/api/xp`, which accepts known kinds and
+  visible vacations only and counts a repeat once. It is best effort and says
+  nothing on `/demo`. A missing table counts as empty (`isMissingTable`).
+- **Stamps**: `stamp-catalog.json` and `stamp-shapes.json` hold a look and a
+  silhouette per country, written by `scripts/gen-stamp-catalog.mjs` (a rerun
+  keeps every existing look; only a `motif` may be set by hand). Server only: the
+  browser gets the designs of one passport. Drawn by
+  `src/components/passport/stamps/StampArt.tsx`.
+- **Active family**: a viewer looks at one family at a time, chosen in
+  the avatar menu (`ChangeFamily`, nowhere else), or by
+  opening a family's page, which makes that family active (`ActivateFamily`), kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
   `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It
   narrows the lists and the forms and is never a permission: a link to any
   visible vacation works, and one that fits none of the viewer's families shows
-  in all of them. No page draws a family picker of its own; `/family` and
-  `/admin` manage families and still list them. A new vacation's home family is
+  in all of them. No page draws a family picker of its own; `/admin` manages
+  families and still lists them. A new vacation's home family is
   the active one.
 - **Filter**: one filter on `/timeline`, `/map`, `/vacations`, `/slideshow`
   and `/countries`: repeated `person` query params and `match=all`, resolved by
   `resolveFilter` in `src/lib/person-filter.ts` (pure, tested) and drawn by
   `src/components/filter/PeopleFilter.tsx`: chips from `md` up, one button that
-  opens a list (`PickSheet`, also used for the globe) on phones. Several people
+  opens a list on phones. Every "choose from a list" control in the app is
+  `src/components/filter/PickSheet.tsx` (no native `<select>`), square like the
+  buttons and inputs: a bottom sheet on a phone, a small popup under the button
+  for one choice with a mouse. Several people
   means vacations with any of them, or with `match=all` only those with all of
   them. Pages use `resolved.selection` and `resolved.effective`, never the raw
   params: an id the viewer may not see behaves as absent. On `/countries` the
   bare URL is the viewer's own map, `pick=none` means nothing picked, and there
   is no any or all.
 - **Person colours**: `people.color` holds a key of the fixed palette in
-  `src/lib/person-colors.ts` (unique per person, set by a super admin on
-  `/family`); `resolvePersonColors` gives a stable fallback for a null.
+  `src/lib/person-colors.ts`, chosen by the person under Settings or by a super
+  admin. People who share a family have different ones, strangers may have the
+  same: the code checks it with the families locked (`colorTaken` in
+  `src/lib/color-queries.ts`), the database does not. `resolvePersonColors` gives a
+  stable fallback for a null and for the second of two equal ones in a list.
   "Shared" is one fixed colour. Map colours are hex: MapLibre cannot parse
   oklch.
 - **3D**: `three` is only ever loaded lazily (`next/dynamic` with
   `ssr: false` or `import()`), never in a page's first-load bundle. The
   slideshow projector falls back to the plain fade without WebGL or with
   reduced motion.
+- **The flight** (globe, "Open"): one shot of `flightSeconds` (5 to 10, by
+  distance) from the globe as it stands on the page, down to an airliner, along
+  the true great circle and into haze that ends in the page's own paper colour.
+  `src/lib/flight-plan.ts` is pure and tested and decides everything: length,
+  route, heights, camera keys, sun and clock, progress numbers, quality steps.
+  `src/components/globe/flight/`: `film.ts` draws the moment it is asked for
+  (no clock of its own, so any frame can be looked at alone), `glsl.ts` holds
+  the shaders (earth and air by ray per pixel, clouds in a smaller pass),
+  `airliner.ts` the plane (own geometry, no logo). `FlightShell` is the rest:
+  clock, progress line, Skip, the drawn route for reduced motion, no WebGL,
+  little memory or a film that is not ready in time, and the cover photo that
+  settles on its tile (`data-photo-tile`). It has a React root of its own on
+  `<body>`, because the vacation's page is opened under the running flight; the
+  plane circles while that page is not there. `warm.ts` fetches the files when
+  the page is idle and builds the stage when a vacation is picked. The world is
+  drawn taller than it is (heights in earth radii): do not "correct" one height
+  alone. Pictures in `public/flight` come from
+  `scripts/build-flight-earth.mjs` (NASA Blue Marble, public domain) and are
+  cached for good: a changed picture gets a new number in its name.
 - **Photos**: R2 private bucket (creds in env, `src/lib/r2.ts`). Upload =
   presigned PUT from the browser, then `/api/upload/finalize` (sharp 400/1200
   WebP + blurhash + BigDataCloud reverse geocode, idempotent via unique
@@ -222,7 +366,7 @@ multi-tenancy work.
 - **typedRoutes**: after adding a route, run `pnpm build` (or dev) once to
   regenerate route types, else `pnpm check-types` fails on Link hrefs.
 - **Installable PWA**: one static manifest `public/manifest.webmanifest`
-  (scope `/`, short_name "Vacations") linked via `metadata.manifest` in
+  (scope `/`, short_name "Vacation Timeline") linked via `metadata.manifest` in
   `src/app/layout.tsx`, plus `appleWebApp` metadata and `src/app/apple-icon.png`.
   Icons regenerate from `src/app/icon.svg` via `node scripts/gen-app-icons.mjs`
   (sharp; also writes the monochrome `public/icons/badge-96.png`).
@@ -257,11 +401,19 @@ multi-tenancy work.
   them). Senders: Google's web SDK in Chromium, the plugin in the iPhone app.
   Slideshows run on the TV, so the phone may lock; browsing never replaces a
   running show, and only a deliberate tap takes the TV from someone else.
+  While photos are up the TV page plays `public/cast/awake.mp4` (black, silent,
+  underneath the photos) as Cast media: without media a Google TV starts its
+  screensaver after about 10 minutes. The phone says so when the TV shows
+  something else, goes quiet or disconnects by itself (`away` and `lost` in
+  `src/lib/cast/remote-core.ts`).
   Every signed-in
-  viewer may cast; "Cast to TV" is in the avatar menu and the More sheet, and
+  viewer may cast; "Cast to TV" is in the avatar menu, and
   says what to use where a browser cannot. The receiver (`946FD569`) is
   published at `https://cast.google.com/publish`. Design:
   `docs/superpowers/specs/2026-12-22-chromecast-design.md`.
+- **Corners and text size**: the signed-in app is square (`--radius` is 0 under
+  `[data-app]` in `globals.css`), the public pages are not. Button and label
+  text is `--control-text`, larger on touch screens. `dark:` classes never apply.
 - **Touch and focus**: the app-wide rules (press feedback, 44px controls on
   touch, no text selection on controls, no page bounce, the focus ring) live in
   `globals.css` and `src/components/ui`. A dark surface sets `--focus` to white.
@@ -278,35 +430,54 @@ multi-tenancy work.
 - **Web Push**: push-only worker `public/sw.js` (NO fetch handler, NO caching,
   path is permanent, served `no-cache` via `next.config.ts`; skipWaiting +
   clients.claim). Code in `src/lib/push/` (type registry in `registry.ts`),
-  routes under `/api/push/*`, UI at `/settings/notifications`. Types: `photos_added`
-  (client fires once per upload batch), `trip_created`, `on_this_day`
+  routes under `/api/push/*`, UI at `/settings/notifications`. Types are the
+  keys of the registry: `photos_added` (client fires once per upload batch),
+  `trip_created` and `on_this_day` are pushed where they happen, the others by
+  `src/lib/notifications/announce.ts`. On this day is a daily job
   (`POST /api/cron/on-this-day`, `CRON_SECRET` bearer, idempotent per
   Copenhagen day). Sends only when `PUSH_SEND=1` (prod only; dev shares the
   prod DB) and VAPID keys exist. One prod VAPID keypair via
   `node scripts/gen-vapid-keys.mjs`; never rotate (kills all subscriptions).
+- **Notifications** (the bell in the header, `/notifications`, table
+  `notifications`, code in `src/lib/notifications/`): one row per person and
+  event, for everyone it concerns except the person who did it, whether push is
+  on or not; switching a type off stops only the push. A row holds ids, never a
+  text: `buildItems` writes the words on read from facts loaded through the
+  viewer's own access, so what they may not see any more is neither listed nor
+  counted. `eventKey` names the event: it is the row's key, the id in the
+  browser and the `push` mark on the push about it, so opening both counts once
+  for XP. Photos or notes by one person on one vacation on one Copenhagen day are
+  one row that moves up. To add a type: the registry, a payload in
+  `push/copy.ts`, a case in `items.ts`, an icon in `NotificationRow`, and one
+  `announce...` call where it happens. Stamps and ranks are the app's own news
+  and also reach whoever caused them; the first look at an older login's rank is
+  only remembered (`rankStep`). The daily job adds the memories, checks ranks and
+  cleans up, also without `PUSH_SEND`. Without the table everything else works.
+  `BellView` only draws: the example feeds it made-up ones and must never reach
+  `notifications/client.ts`.
 - **Version gate**: the Dockerfile stamps the commit (`scripts/build-info.mjs`
   reads `.git`, so `.git` must stay out of `.dockerignore`) into
   `NEXT_PUBLIC_COMMIT_SHA`; `/version.json` serves it. Signed-in pages poll it
   (`src/lib/use-app-version-gate.ts`) and show "A new version is ready"
   (`UpdateBanner`), or reload by themselves while hidden and idle. Anything
   holding work a reload would lose sets `data-unsaved-work` on its root.
-- **The family is the customer**: a family pays for storage, not for seats
-  or (so far) features. Every vacation has one home family
+- **The family is the customer**: a family pays once for its room (people,
+  vacations, storage), not per person and not for features. Every vacation has one home family
   (`trips.family_id`), the active family on create; the edit form
   can move it to the active family;
   it decides whose storage holds the photos and never who sees the vacation.
   Rules in `src/lib/home-family.ts` (pure, tested): a member picks only a
   family they are in, a super admin any; a member in no family cannot create
-  a vacation. A family holds at most `MAX_FAMILY_PEOPLE` people
-  (`familiesOverCap`; one above the cap may only shrink). `deleteFamily`
+  a vacation. `deleteFamily`
   refuses while the family is home to a vacation. A null `family_id` means
   "not placed yet" and exists only for vacations older than this rule;
   `pnpm backfill:home-family` places the clear ones (dry run; writes only
   with `BACKFILL_HOME_FAMILY_APPLY=1`), the rest are placed on `/admin`.
 - **Plans and the storage limit**: every number (plan sizes, prices, the
-  people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
+  counts of people and vacations, the R2 rate) lives in `src/lib/plans.ts`; never type one
   into copy. `families.plan` holds a plan id; the existing families are on
-  `founder` (no limit). `PLANS_VERIFIED` is true: `/subscriptions` (family and
+  `founder` (the limits of Max, not for sale, and full personal access for
+  everyone in one: `effectivePersonAccess` in `src/lib/person-access.ts`). `PLANS_VERIFIED` is true: `/subscriptions` (family and
   personal plans; payment does not exist yet) is public. While false it is a 404 for everyone
   but a super admin. `photos.bytes` is the stored size (original plus both
   resized copies, set at finalize; `pnpm backfill:photo-bytes` fills old
@@ -321,13 +492,20 @@ multi-tenancy work.
   of its photos, except photos moved out meanwhile
   (`src/lib/trip-delete.ts`).
 - **Admin** (`/admin`): super admins only (anyone else gets a 404), built
-  for a desktop. Usage and storage per family, plan select, vacations
-  without a home family, unmeasured and unsorted photos, weekly activity in
-  Copenhagen time. Reads in `src/lib/admin-queries.ts` (the one place that
+  for a desktop, in the avatar menu. Three tabs (`AdminTabs`): Families and
+  People manage everyone, Overview is the dashboard (`AdminOverview`): warnings from
+  80%, storage against R2's free gigabytes, growth with an estimate, cost, families
+  by fullness with plan select, database size, use of the app, and what to tidy up.
+  Its arithmetic is pure in `src/lib/capacity.ts`; the prices and limits of R2 and
+  Neon, with the day they were checked, are in `src/lib/plans.ts`. The same warnings
+  are mailed to `SUPER_ADMIN_EMAILS` by the daily cron route, at most weekly each
+  (`capacity-mail.ts`, keys `capacity:...` in `push_dispatch_log`, only with `PUSH_SEND=1`). Reads in `src/lib/admin-queries.ts` (the one place that
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
-  storage, on `/family` (`src/lib/family-storage.ts`).
+  storage, on the family's page and under Subscription (`src/lib/family-storage.ts`;
+  the bar is `FamilyStorage`, which warns from `WARN_FROM` in
+  `src/lib/usage-bar.ts`; a plan that counts vacations shows those instead).
   `pnpm storage:audit` compares the bucket with the database and deletes
   nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal
@@ -350,3 +528,4 @@ multi-tenancy work.
 - Patrick-run commands are ALWAYS committed scripts under `scripts/` (.ps1 +
   .sh), never inline one-liners.
 - Single warm light theme; no dark mode in v1.
+- Never put panels side by side that can differ in height: stack them, or make them equal by construction.

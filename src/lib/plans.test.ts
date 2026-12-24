@@ -2,11 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   GB,
-  MAX_FAMILY_PEOPLE,
   PERSON_PLANS,
   PLANS,
   PLANS_FOR_SALE,
-  R2_USD_PER_GB_MONTH,
+  R2_RATES,
   USD_TO_DKK,
   formatBytes,
   isPlanId,
@@ -14,25 +13,29 @@ import {
 } from "./plans";
 
 describe("PLANS", () => {
-  it("free is 10 vacations with 5 photos each, and never above 2 GB", () => {
-    expect(PLANS.free.maxVacations).toBe(10);
+  it("free is 2 people and 5 vacations with 5 photos each, and never above 2 GB", () => {
+    expect(PLANS.free.maxPeople).toBe(2);
+    expect(PLANS.free.maxVacations).toBe(5);
     expect(PLANS.free.maxPhotosPerVacation).toBe(5);
     expect(PLANS.free.storageBytes).toBe(2 * GB);
   });
 
-  it("plus is 50 GB and 29 a month", () => {
-    expect(PLANS.plus.storageBytes).toBe(50 * GB);
+  it("plus is 5 people, 50 vacations, 20 GB and 29 a month", () => {
+    expect(PLANS.plus.maxPeople).toBe(5);
+    expect(PLANS.plus.maxVacations).toBe(50);
+    expect(PLANS.plus.storageBytes).toBe(20 * GB);
     expect(PLANS.plus.monthlyDkk).toBe(29);
   });
 
-  it("max is 200 GB and 59 a month", () => {
-    expect(PLANS.max.storageBytes).toBe(200 * GB);
+  it("max is 10 people, 250 vacations, 80 GB and 59 a month", () => {
+    expect(PLANS.max.maxPeople).toBe(10);
+    expect(PLANS.max.maxVacations).toBe(250);
+    expect(PLANS.max.storageBytes).toBe(80 * GB);
     expect(PLANS.max.monthlyDkk).toBe(59);
   });
 
-  it("limits a paid plan by storage only", () => {
+  it("counts photos per vacation on the free plan only", () => {
     for (const p of [PLANS.plus, PLANS.max, PLANS.founder]) {
-      expect(p.maxVacations).toBeNull();
       expect(p.maxPhotosPerVacation).toBeNull();
     }
   });
@@ -42,13 +45,16 @@ describe("PLANS", () => {
     for (const p of [PLANS.plus, PLANS.max]) {
       const price = p.monthlyDkk ?? 0;
       const income = price / 1.25 - (price * 0.022 + 1.8);
-      const storage = ((p.storageBytes ?? 0) / GB) * R2_USD_PER_GB_MONTH * USD_TO_DKK;
+      const storage = ((p.storageBytes ?? 0) / GB) * Math.max(...R2_RATES.map((r) => r.usdPerGbMonth)) * USD_TO_DKK;
       expect(income).toBeGreaterThan(storage);
     }
   });
 
-  it("founder is unlimited and not for sale", () => {
-    expect(PLANS.founder.storageBytes).toBeNull();
+  it("founder has every limit of max, no price, and is not for sale", () => {
+    for (const limit of ["storageBytes", "maxPeople", "maxVacations", "maxPhotosPerVacation"] as const) {
+      expect(PLANS.founder[limit], limit).toBe(PLANS.max[limit]);
+    }
+    expect(PLANS.founder.monthlyDkk).toBeNull();
     expect(PLANS.founder.forSale).toBe(false);
   });
 
@@ -67,15 +73,12 @@ describe("PLANS", () => {
   it("lists free, plus, max for sale in that order", () => {
     expect(PLANS_FOR_SALE.map((p) => p.id)).toEqual(["free", "plus", "max"]);
   });
-
-  it("caps a family at 8 people", () => {
-    expect(MAX_FAMILY_PEOPLE).toBe(8);
-  });
 });
 
 describe("cost constants", () => {
-  it("pins the R2 rate and the exchange rate", () => {
-    expect(R2_USD_PER_GB_MONTH).toBe(0.015);
+  it("pins the R2 rates, newest first, and the exchange rate", () => {
+    expect(R2_RATES.map((r) => r.usdPerGbMonth)).toEqual([0.0185, 0.015]);
+    expect(R2_RATES[0].from > R2_RATES[1].from).toBe(true);
     expect(USD_TO_DKK).toBe(7);
   });
 });

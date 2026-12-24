@@ -6,7 +6,6 @@ import { getViewer } from "@/lib/access";
 import { getFamilyScope } from "@/lib/active-family-queries";
 import { getTimelineData } from "@/lib/queries";
 import {
-  filterQuery,
   type FilterParams,
   parseFilterParams,
   resolveFilter,
@@ -47,7 +46,6 @@ export default async function TimelinePage({
             years={years}
             totalTrips={totalTrips}
             resolved={resolved}
-            slideshowQuery={filterQuery(resolved.selection)}
           />
         </main>
       </FlightProvider>

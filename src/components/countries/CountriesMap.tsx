@@ -35,7 +35,8 @@ export type CountriesMapProps = {
   // Omitted means read-only: no pointer cursor and taps do nothing.
   onPick?: (countryKey: string) => void;
   projection: MapProjection;
-  onProjectionChange: (p: MapProjection) => void;
+  // False when this browser cannot draw both views.
+  onSwitchableChange?: (switchable: boolean) => void;
   mapRef?: React.Ref<MapCapture | null>;
   // State is never shown by colour alone: each fill in use gets a named swatch.
   legend?: MapLegendEntry[];
