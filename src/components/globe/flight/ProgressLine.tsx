@@ -37,8 +37,8 @@ export function ProgressLine({
       };
       const togo = circling ? `Circling over ${to}` : `${number.format(kmLeft)} km to go`;
       write(left.current, togo);
-      write(height.current, `${number.format(metres)} m up`);
-      write(clock.current, `${time} there`);
+      write(height.current, circling ? "" : `${number.format(metres)} m high`);
+      write(clock.current, `${time} local`);
       if (flown.current) flown.current.style.transform = `scaleX(${share.toFixed(4)})`;
       if (plane.current) plane.current.style.transform = `translateX(${(share * 100).toFixed(2)}%)`;
       // In steps of ten, or a screen reader would never stop.
@@ -53,8 +53,9 @@ export function ProgressLine({
   return (
     <div className="pointer-events-none w-full max-w-xl bg-card px-4 pt-2.5 pb-3 text-foreground shadow-[0_6px_24px_oklch(0.2_0.03_55/0.28)] sm:px-6">
       <div className="flex items-baseline justify-between gap-4 font-hand text-[1.6rem]/8 font-bold">
-        <span className="min-w-0 truncate">{from}</span>
-        <span className="min-w-0 truncate text-right">{to}</span>
+        {/* Room for the ends of the handwriting, which reach out of their boxes. */}
+        <span className="-mx-1 min-w-0 truncate px-1">{from}</span>
+        <span className="-mx-1 min-w-0 truncate px-1 text-right">{to}</span>
       </div>
       <div
         ref={bar}
@@ -86,10 +87,10 @@ export function ProgressLine({
         )}
       </div>
       {!still && (
-        <div className="mt-1 grid grid-cols-[1fr_auto_1fr] items-baseline gap-3 text-sm font-semibold tabular-nums" aria-hidden>
-          <span ref={left} className="truncate" />
-          <span ref={height} className="text-muted-foreground max-[359px]:invisible" />
-          <span ref={clock} className="text-right text-muted-foreground" />
+        <div className="mt-1 flex items-baseline justify-between gap-3 text-sm font-semibold tabular-nums" aria-hidden>
+          <span ref={left} className="min-w-0 truncate" />
+          <span ref={height} className="shrink-0 text-muted-foreground max-[359px]:hidden" />
+          <span ref={clock} className="shrink-0 text-muted-foreground" />
         </div>
       )}
     </div>

@@ -46,7 +46,7 @@ vec3 sunAt(vec3 p){
 vec3 skyLight(float mu){
   float day=smoothstep(-.16,.4,mu);
   float dusk=exp(-pow((mu-.02)/.16,2.));
-  return vec3(.34,.50,.80)*day+vec3(.25,.145,.165)*dusk+vec3(.0060,.0135,.040);
+  return vec3(.34,.50,.80)*day+vec3(.300,.175,.115)*dusk+vec3(.0060,.0135,.040);
 }
 float hg(float c,float g){float g2=g*g;return (1.-g2)/pow(1.+g2-2.*g*c,1.5);}
 
@@ -514,7 +514,7 @@ void main(){
     float side=abs(ang);
     base=mix(base,vec3(.50,.52,.55),smoothstep(.655,.66+px*20.,side));
     float sweep=q.z+.335+q.y*1.15;
-    base=mix(base,vec3(.335,.082,.034),1.-smoothstep(-px,px,sweep));
+    base=mix(base,vec3(.450,.120,.050),1.-smoothstep(-px,px,sweep));
     base=mix(base,vec3(.80,.63,.38),smoothstep(-px,px,sweep)*(1.-smoothstep(-px,px,sweep-.011)));
     // Cabin windows in one row, doors, and the panes of the cockpit.
     float row=1.-smoothstep(.0034,.0034+px,abs(q.y-.0125));
@@ -551,9 +551,9 @@ void main(){
     cut=max(cut,1.-smoothstep(.0015,.0015+dy,abs(vUv.y-.62)));
     cut=max(cut,1.-smoothstep(.0015,.0015+dy,abs(vUv.y-.80)));
     base*=1.-.38*max(line*step(vUv.y,.80)*step(.10,vUv.y),cut*step(.70,vUv.x));
-    base=mix(base,vec3(.335,.082,.034),smoothstep(.925,.925+dy,vUv.y));
+    base=mix(base,vec3(.450,.120,.050),smoothstep(.925,.925+dy,vUv.y));
   }else if(part==2){
-    base=vec3(.335,.082,.034);
+    base=vec3(.450,.120,.050);
     base=mix(vec3(.66,.67,.70),base,smoothstep(.05,.05+fwidth(vUv.x),vUv.x));
     base*=1.-.28*(1.-smoothstep(.003,.003+fwidth(vUv.x),abs(vUv.x-.70)));
   }else if(part==3){base=vec3(.74,.74,.75);gloss=.2;metal=1.;}
@@ -563,7 +563,8 @@ void main(){
   float s=nl>0.?lit(n):0.;
   float up=dot(n,uUpHere);
   vec3 sky=skyLight(vMu);
-  vec3 around=mix(uBounce,sky,smoothstep(-.7,.8,up));
+  // White paint in the shade: the blue of the sky, but no more than the eye keeps.
+  vec3 around=mix(uBounce,mix(sky,vec3(dot(sky,vec3(.33))),.45)*1.15,smoothstep(-.7,.8,up));
   vec3 col=base*(1.-metal)*(vSun*max(nl,0.)*s*.32+around*.80);
   vec3 r=reflect(-v,n);
   float nv=max(dot(n,v),1e-3);
@@ -575,6 +576,8 @@ void main(){
   float k=a*.5+.03;
   float vis=1./(4.*mix(max(nl,0.),1.,k)*mix(nv,1.,k));
   col+=vSun*s*max(nl,0.)*min(a2/(PI*d*d)*vis,30.)*fr*.9;
+  // A little moon, or the plane would be lost in the night.
+  col+=base*(1.-metal*.5)*vec3(.030,.040,.062)*(.6+.4*up)*(1.-smoothstep(-.12,.04,vMu));
   col+=vec3(1.,.72,.40)*glow*.55;
   if(uNear>0.){
     vec4 c=texture(tFront,gl_FragCoord.xy/uSize)*uNear;

@@ -43,7 +43,7 @@ const TAP_SKIP_AFTER_MS = 500;
 // Longest wait for a page that does not come, circling or in the haze.
 const GIVE_UP_S = 10;
 const DRAWN_S = 3.4;
-const QUIET_S = 1.3;
+const QUIET_S = 1.1;
 
 type Box = { left: number; top: number; width: number; height: number };
 
@@ -123,7 +123,7 @@ export function FlightShell({ target, stage, view, quiet, open, arrived, onDone 
       photo.src = imgUrl(target.coverPhotoId, 1200);
       photo.decode().then(
         () => {
-          showsPhoto = landing < 0.2;
+          showsPhoto = landing < 0.2 && !quiet;
         },
         () => {},
       );

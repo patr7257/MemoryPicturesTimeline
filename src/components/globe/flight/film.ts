@@ -352,7 +352,7 @@ export function createFilm(opts: {
     // The hand that holds it is never quite still.
     eye.addScaledVector(up, 0.012 * Math.sin(t * 2.3)).addScaledVector(left, 0.012 * Math.sin(t * 1.6 + 2));
     const offset = eye.clone().multiplyScalar(away);
-    look.copy(ahead).multiplyScalar(rig.ahead * L).sub(offset);
+    look.copy(ahead).multiplyScalar(rig.ahead * (narrow ? 0.15 : 1) * L).sub(offset);
     // The plane a little under the middle on a phone, where the line is below.
     look.addScaledVector(up, (narrow ? 0.02 : 0.0) * L);
     m.lookAt(new THREE.Vector3(), look, up);
@@ -418,7 +418,7 @@ export function createFilm(opts: {
     const dip = Math.sqrt(2 * eyeHeight);
     const glare = smooth(-dip - 0.08, -dip + 0.06, high) * smooth(0.1, 0.75, u.uSun.value.dot(u.uAhead.value));
     const dark = (1 - smooth(-0.14, 0.1, high)) * (1 - 0.85 * glare);
-    u.uExposure.value = lerp(lerp(0.62, 0.9, 1 - smooth(0.1, 0.5, high)), 2.0, dark);
+    u.uExposure.value = lerp(lerp(0.62, 0.9, 1 - smooth(0.1, 0.5, high)), 2.4, dark);
     // Thin air round the whole globe, thicker near the plane, as the clouds are.
     // It rises with the plane as well: a sky, never black space.
     const thick = clamp(tall * 0.34, 0.013, 0.03);
