@@ -83,7 +83,7 @@ async function familyParts(viewer: Viewer, family: FamilyWithMembers, inviteOpen
     return {
       rename: renameFamily.bind(null, family.id),
       body: (
-        <FamilyManage {...one} colors={resolvePersonColors(data.people)} viewerEmail={viewer.email} inviteOpen={inviteOpen} />
+        <FamilyManage {...one} colors={resolvePersonColors(one.people)} viewerEmail={viewer.email} inviteOpen={inviteOpen} />
       ),
     };
   }
@@ -110,7 +110,7 @@ async function familyParts(viewer: Viewer, family: FamilyWithMembers, inviteOpen
         familyId={family.id}
         familyName={family.name}
         people={mine.people}
-        colors={resolvePersonColors(people)}
+        colors={resolvePersonColors(people.filter((p) => family.memberIds.includes(p.id)))}
         inviteOpen={inviteOpen}
       />
     ),
