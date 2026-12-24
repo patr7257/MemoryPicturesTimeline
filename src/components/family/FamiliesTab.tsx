@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { FAMILY_NAME_MAX, peopleWithoutFamily } from "@/lib/family-admin";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
+import { familyPage } from "@/lib/nav";
 
 const btn = "h-11 pointer-fine:h-8";
 const iconBtn = "size-11 pointer-fine:size-7";
@@ -108,7 +109,7 @@ function FamilyCard({
       ) : (
         <div className="flex items-center gap-2">
           <h3 className="font-hand min-w-0 flex-1 truncate text-xl">
-            <Link href={`/family/${family.id}` as Route} className="underline-offset-4 hover:underline">
+            <Link href={familyPage(family.id) as Route} className="underline-offset-4 hover:underline">
               {family.name}
             </Link>
           </h3>
@@ -135,6 +136,7 @@ function FamilyCard({
         legend={`People in ${family.name}`}
         options={people}
         selected={picked}
+        saved={family.memberIds}
         disabled={pending}
         onChange={setPicked}
       />

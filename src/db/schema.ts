@@ -5,6 +5,7 @@ import {
   date,
   doublePrecision,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -246,6 +247,43 @@ export const notificationPrefs = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.type] })],
 );
+
+// What the bell lists (src/lib/notifications). A row holds ids and never a text:
+// title and body are built on read, for a viewer who may still see the thing. The
+// key (src/lib/notifications/key.ts) names the event, so telling it twice is one row.
+export const notifications = pgTable(
+  "notifications",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull(),
+    // A key of NOTIFICATION_TYPES (src/lib/push/registry.ts).
+    type: text("type").notNull(),
+    tripId: uuid("trip_id").references(() => trips.id, { onDelete: "cascade" }),
+    familyId: uuid("family_id").references(() => families.id, { onDelete: "cascade" }),
+    // Who did it, where the text names them.
+    actorId: text("actor_id").references(() => user.id, { onDelete: "set null" }),
+    data: jsonb("data").$type<NotificationData>().notNull().default({}),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    readAt: timestamp("read_at"),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.key] })],
+);
+
+export type NotificationData = {
+  // The Copenhagen day it is about: photos and notes of one day are one message.
+  day?: string;
+  // The person was tagged, not only shown the vacation.
+  tagged?: boolean;
+  // Who joined the family.
+  personIds?: string[];
+  // A new stamp.
+  countryKey?: string;
+  // A rank reached. silent: only remembered, never listed.
+  level?: number;
+  silent?: boolean;
+};
 
 // Idempotency ledger for scheduled pushes. key = "<type>:<yyyy-mm-dd>"
 // (Copenhagen day); the primary key makes a second run the same day a no-op.

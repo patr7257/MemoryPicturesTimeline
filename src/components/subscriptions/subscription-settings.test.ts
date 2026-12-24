@@ -3,16 +3,28 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const shell = vi.hoisted(() => ({ inApp: false }));
+const address = vi.hoisted(() => ({ tab: "personal" }));
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams({ tab: address.tab }),
+  useRouter: () => ({ replace: () => {} }),
+}));
 // The path alias is not set up in the tests.
 vi.mock("@/lib/utils", () => vi.importActual("../../lib/utils"));
 vi.mock("@/lib/plans", () => vi.importActual("../../lib/plans"));
 vi.mock("@/lib/pricing-copy", () => vi.importActual("../../lib/pricing-copy"));
 vi.mock("@/lib/scrapbook", () => vi.importActual("../../lib/scrapbook"));
 vi.mock("@/lib/format-bytes", () => vi.importActual("../../lib/format-bytes"));
+vi.mock("@/lib/usage-bar", () => vi.importActual("../../lib/usage-bar"));
+vi.mock("@/lib/person-access", () => vi.importActual("../../lib/person-access"));
+vi.mock("@/lib/subscription-tabs", () => vi.importActual("../../lib/subscription-tabs"));
+vi.mock("@/lib/subscription-hash", () => vi.importActual("../../lib/subscription-hash"));
+vi.mock("@/components/ui/tabs", () => vi.importActual("../ui/tabs"));
+vi.mock("@/components/ui/address-tabs", () => vi.importActual("../ui/address-tabs"));
 vi.mock("@/components/settings/parts", () => vi.importActual("../settings/parts"));
 vi.mock("@/components/family/FamilyStorage", () => vi.importActual("../family/FamilyStorage"));
 vi.mock("@/components/demo/AccountNeededSheet", () => ({ useInAppShell: () => shell.inApp }));
 
+import type { PersonAccess } from "../../lib/person-access";
 import { PERSON_PLANS, PLANS_FOR_SALE } from "../../lib/plans";
 import { SubscriptionSettings, type FamilySubscription } from "./SubscriptionSettings";
 
@@ -20,14 +32,28 @@ const family: FamilySubscription = {
   name: "The Holm family",
   plan: "plus",
   counts: undefined,
-  storage: { usedBytes: 16 * 1024 ** 2, limitBytes: 50 * 1024 ** 3, fraction: 0, overLimit: false, full: false },
+  storage: { usedBytes: 16 * 1024 ** 2, limitBytes: 20 * 1024 ** 3, fraction: 0, overLimit: false, full: false },
   isAdmin: true,
   admins: ["Alex", "Bo"],
 };
-const render = (showPlans: boolean, over: Partial<FamilySubscription> | null = {}) =>
-  renderToStaticMarkup(
-    createElement(SubscriptionSettings, { showPlans, family: over && { ...family, ...over }, severalFamilies: false }),
+const open: PersonAccess = { planId: "globetrotter", reason: "not-sold-yet" };
+const founder: PersonAccess = { planId: "globetrotter", reason: "founder-family" };
+const render = (
+  tab: "personal" | "family",
+  showPlans: boolean,
+  over: Partial<FamilySubscription> | null = {},
+  access = open,
+) => {
+  address.tab = tab;
+  return renderToStaticMarkup(
+    createElement(SubscriptionSettings, { showPlans, access, family: over && { ...family, ...over }, severalFamilies: false }),
   );
+};
+// The text of the two tabs themselves.
+const tabsOf = (html: string) =>
+  [...html.matchAll(/<button[^>]*role="tab"[^>]*>(.*?)<\/button>/g)].map((m) => m[1].replace(/<[^>]*>/g, ""));
+// The markup of one card.
+const card = (html: string, id: string) => html.split("<article").find((part) => part.includes(`id="pick-${id}"`)) ?? "";
 const cardsOf = (html: string) => [...html.matchAll(/id="pick-(\w+)"/g)].map((m) => m[1]);
 
 const PERSON = PERSON_PLANS.map((p) => p.id);
@@ -37,44 +63,88 @@ beforeEach(() => {
   shell.inApp = false;
 });
 
-describe("SubscriptionSettings on the web", () => {
-  it("shows an admin the plans of both subscriptions, the person's first", () => {
-    expect(cardsOf(render(true))).toEqual([...PERSON, ...FAMILY]);
+describe("the tabs", () => {
+  it("carry what is active, also the one that is not open", () => {
+    for (const tab of ["personal", "family"] as const) {
+      expect(tabsOf(render(tab, true, { plan: "founder" }, founder))).toEqual([
+        "Personal features, active now: Globetrotter",
+        "Family storage, active now: Founder",
+      ]);
+    }
+    expect(tabsOf(render("personal", true))).toEqual(["Personal features, active now: All open", "Family storage, active now: Plus"]);
+    expect(tabsOf(render("personal", true, null))[1]).toBe("Family storage, active now: No family");
   });
 
-  it("shows a member their own plans, and whom to ask about the family's", () => {
-    const html = render(true, { isAdmin: false });
-    expect(cardsOf(html)).toEqual(PERSON);
+  it("show only their own content", () => {
+    expect(cardsOf(render("personal", true))).toEqual(PERSON);
+    expect(cardsOf(render("family", true))).toEqual(FAMILY);
+    expect(render("personal", true)).not.toContain("Managed by");
+  });
+});
+
+describe("Personal features on the web", () => {
+  it("tells someone in a founder family why they have everything, and marks that card", () => {
+    const html = render("personal", true, { plan: "free" }, founder);
+    expect(html).toContain("because you are in a founder family");
+    expect(card(html, "globetrotter")).toContain("Active");
+    expect(card(html, "basic") + card(html, "explorer")).not.toContain("Active");
+    expect(html).not.toContain("Recommended");
+  });
+
+  it("claims no plan while nothing is sold", () => {
+    const html = render("personal", true);
+    expect(html).toContain("You have bought nothing");
+    for (const id of PERSON) expect(card(html, id)).not.toContain("Active");
+  });
+});
+
+describe("Family storage on the web", () => {
+  it("marks the family's plan, and recommends only what is above it", () => {
+    const plus = render("family", true);
+    expect(card(plus, "plus")).toContain("Active");
+    expect(plus).not.toContain("Recommended");
+    const free = render("family", true, { plan: "free" });
+    expect(card(free, "free")).toContain("Active");
+    expect(card(free, "plus")).toContain("Recommended");
+  });
+
+  it("says that founder is not for sale, and marks no card", () => {
+    const html = render("family", true, { plan: "founder" }, founder);
+    expect(html).toContain("Founder is not for sale and has as much room as Max");
+    for (const id of FAMILY) expect(card(html, id)).not.toContain("Active");
+    expect(html).not.toContain("Recommended");
+  });
+
+  it("shows a member no plans, and whom to ask", () => {
+    const html = render("family", true, { isAdmin: false });
+    expect(cardsOf(html)).toEqual([]);
     expect(html).toContain("Alex and Bo. Ask them");
   });
 
-  it("marks what they have now", () => {
-    const html = render(true);
-    expect(html.match(/Your plan</g)).toHaveLength(1);
-    expect(html.match(/Family&#x27;s plan</g)).toHaveLength(1);
-  });
-
   it("has no live button for a paid plan", () => {
-    const buttons = render(true).match(/<button[^>]*>/g) ?? [];
-    // Two paid personal plans and Max: the family already has Plus.
-    expect(buttons).toHaveLength(3);
+    const buttons = render("family", true, { plan: "free" }).match(/<button(?![^>]*role="tab")[^>]*>/g) ?? [];
+    expect(buttons).toHaveLength(2);
     for (const b of buttons) expect(b).toContain("disabled");
   });
 
-  it("says on every card what can be done with it", () => {
-    const html = render(true, { plan: "founder" });
-    expect(html.match(/Nothing to pay</g)).toHaveLength(1);
-    expect(render(true, { plan: "free" })).not.toContain("Nothing to pay<");
+  it("shows how full the family's plan is", () => {
+    const GB = 1024 ** 3;
+    const used = (usedBytes: number) =>
+      render("family", true, { storage: { usedBytes, limitBytes: 20 * GB, fraction: null, overLimit: false, full: false } });
+    expect(used(5 * GB)).toContain("5 of 20 GB, 25%");
+    expect(used(5 * GB)).not.toMatch(/Almost full|Storage is full/);
+    expect(used(16 * GB)).toContain("Almost full");
+    expect(used(20 * GB)).toContain("Storage is full");
   });
 
-  it("offers nothing bigger to a family without a limit, and marks no card", () => {
-    const html = render(true, { plan: "founder" });
-    expect(html).toContain("Founder has no limit");
-    expect(html).not.toContain("Family&#x27;s plan<");
+  it("counts vacations on a plan that does", () => {
+    const html = render("family", true, { plan: "free", counts: { used: 3, max: 10, photosPerVacation: 5 } });
+    expect(html).toContain("3 of 10 vacations, 30%");
+    expect(html).toContain("Up to 5 photos in each");
   });
 
   it("works without a family", () => {
-    expect(cardsOf(render(true, null))).toEqual(PERSON);
+    expect(render("family", true, null)).toContain("not in a family yet");
   });
 });
 
@@ -82,17 +152,23 @@ describe("SubscriptionSettings in the iPhone app", () => {
   // App Store guideline 3.1.3(f).
   const expectNothingForSale = (html: string) => {
     expect(cardsOf(html)).toEqual([]);
-    expect(html).not.toMatch(/\d kr\b|<button|\/subscriptions|[Pp]aid|[Pp]ay\b|bought|Opens soon|Recommended/);
-    expect(html).toContain("Everything is open");
-    expect(html).toContain("The Holm family");
+    expect(html).not.toMatch(/\d kr\b|\/subscriptions|[Pp]aid|[Pp]ay\b|bought|for sale|Opens soon|Recommended/);
+    expect(html.match(/<button/g)).toHaveLength(2);
+    expect(tabsOf(html)).toHaveLength(2);
+    expect(html).toContain("Active<");
   };
 
   it("shows no price, no plan to buy and no link when the server knows the app", () => {
-    for (const plan of ["free", "plus", "founder"]) expectNothingForSale(render(false, { plan }));
+    for (const tab of ["personal", "family"] as const) {
+      for (const plan of ["free", "plus", "founder"]) {
+        for (const access of [open, founder]) expectNothingForSale(render(tab, false, { plan }, access));
+      }
+    }
+    expect(render("family", false)).toContain("progressbar");
   });
 
   it("shows none either when only the browser side knows it", () => {
     shell.inApp = true;
-    expectNothingForSale(render(true));
+    for (const tab of ["personal", "family"] as const) expectNothingForSale(render(tab, true, { plan: "founder" }, founder));
   });
 });

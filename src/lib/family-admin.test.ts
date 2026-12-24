@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import nextConfig from "../../next.config";
+
 import {
   adminTabFor,
   cleanFamilyName,
@@ -8,6 +10,7 @@ import {
   familyAddress,
   invitePersonId,
   onlyFamily,
+  parseFamilyTab,
   peopleWithoutFamily,
   NO_FAMILY,
   defaultFilter,
@@ -19,6 +22,7 @@ import {
   resolveFilter,
   submitLabel,
 } from "./family-admin";
+import { familyPage, MY_FAMILY } from "./nav";
 
 const P1 = "11111111-1111-4111-8111-111111111111";
 const P2 = "22222222-2222-4222-8222-222222222222";
@@ -51,8 +55,8 @@ describe("familyAddress", () => {
   const base = { superAdmin: false, activeId: "fa", familyIds: ["fa", "fb"] };
 
   it("is the active family's page", () => {
-    expect(familyAddress(base)).toBe("/family/fa");
-    expect(familyAddress({ ...base, superAdmin: true })).toBe("/family/fa");
+    expect(familyAddress(base)).toBe("/settings/my-family/fa");
+    expect(familyAddress({ ...base, superAdmin: true })).toBe("/settings/my-family/fa");
   });
 
   it("is null for someone in no family", () => {
@@ -60,16 +64,41 @@ describe("familyAddress", () => {
   });
 
   it("follows an old link to one family, only when the viewer sees it", () => {
-    expect(familyAddress({ ...base, family: "fb" })).toBe("/family/fb");
-    expect(familyAddress({ ...base, family: ["fb", "fa"] })).toBe("/family/fb");
-    expect(familyAddress({ ...base, family: "other" })).toBe("/family/fa");
+    expect(familyAddress({ ...base, family: "fb" })).toBe("/settings/my-family/fb");
+    expect(familyAddress({ ...base, family: ["fb", "fa"] })).toBe("/settings/my-family/fb");
+    expect(familyAddress({ ...base, family: "other" })).toBe("/settings/my-family/fa");
   });
 
   it("sends a super admin's old links about people to Admin, and nobody else's", () => {
     expect(familyAddress({ ...base, superAdmin: true, invite: P1 })).toBe(`/admin?invite=${P1}#people`);
     expect(familyAddress({ ...base, superAdmin: true, family: "none" })).toBe("/admin?family=none#people");
-    expect(familyAddress({ ...base, superAdmin: true, invite: "nope" })).toBe("/family/fa");
-    expect(familyAddress({ ...base, invite: P1, family: "none" })).toBe("/family/fa");
+    expect(familyAddress({ ...base, superAdmin: true, invite: "nope" })).toBe("/settings/my-family/fa");
+    expect(familyAddress({ ...base, invite: P1, family: "none" })).toBe("/settings/my-family/fa");
+  });
+});
+
+describe("the tab of a family's page", () => {
+  const base = { superAdmin: false, activeId: "fa", familyIds: ["fa", "fb"] };
+
+  it("is People unless the address names another", () => {
+    expect(parseFamilyTab("logins")).toBe("logins");
+    expect(parseFamilyTab("invite")).toBe("invite");
+    for (const raw of [null, undefined, "", "people", "nope"]) expect(parseFamilyTab(raw)).toBe("people");
+  });
+
+  it("is kept on the way to the family", () => {
+    expect(familyAddress({ ...base, tab: "logins" })).toBe("/settings/my-family/fa?tab=logins");
+    expect(familyAddress({ ...base, family: "fb", tab: ["invite", "logins"] })).toBe("/settings/my-family/fb?tab=invite");
+    expect(familyAddress({ ...base, tab: "nope" })).toBe("/settings/my-family/fa");
+  });
+});
+
+describe("the old addresses of the family's page", () => {
+  it("lead to the new one, keeping the id", async () => {
+    const all = (await nextConfig.redirects?.()) ?? [];
+    const to = (source: string) => all.find((r) => r.source === source)?.destination;
+    for (const old of ["/family", "/people", "/members", "/settings/family"]) expect(to(old)).toBe(MY_FAMILY);
+    expect(to("/family/:id")).toBe(familyPage(":id"));
   });
 });
 

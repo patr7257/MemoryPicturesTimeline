@@ -23,12 +23,22 @@ const nextConfig: NextConfig = {
   // iPhone association file and the push worker of old installs. Temporary (307)
   // so no browser remembers it for good; make it permanent once it has settled.
   async redirects() {
-    return ["memories.patrickrobel.dk", "www.vacationtimeline.com"].map((host) => ({
+    const oldHosts = ["memories.patrickrobel.dk", "www.vacationtimeline.com"].map((host) => ({
       source: "/:path((?!api/|\\.well-known/|sw\\.js$|_next/).*)",
       has: [{ type: "host" as const, value: host }],
       destination: "https://vacationtimeline.com/:path",
       permanent: false,
     }));
+    // Where the family's page used to be. The query and the hash come along.
+    const oldFamilyPages = [
+      { source: "/family/:id", destination: "/settings/my-family/:id", permanent: false },
+      ...["/family", "/people", "/members", "/settings/family"].map((source) => ({
+        source,
+        destination: "/settings/my-family",
+        permanent: false,
+      })),
+    ];
+    return [...oldHosts, ...oldFamilyPages];
   },
   // The TV page is plain files in public/cast, served at /cast (the address
   // registered for the Cast receiver).

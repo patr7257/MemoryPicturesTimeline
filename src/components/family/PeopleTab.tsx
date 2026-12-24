@@ -8,13 +8,16 @@ import {
   assignMissingColors,
   deletePerson,
   renamePerson,
+  resendInvite,
   setPersonColor,
   setPersonFamilies,
 } from "@/actions/family";
 import { AddOrInviteForm } from "@/components/family/AddOrInviteForm";
 import { ColorSwatches } from "@/components/family/ColorSwatches";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
+import { FAMILY_PANEL } from "@/components/family/FamilyTabs";
 import { LoginsList } from "@/components/family/LoginsList";
+import { OpenInvitations } from "@/components/family/OpenInvitations";
 import { PersonDot } from "@/components/family/PersonDot";
 import {
   AlertDialog,
@@ -29,6 +32,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TabsContent } from "@/components/ui/tabs";
 import {
   NO_FAMILY,
   defaultFilter,
@@ -43,7 +47,7 @@ import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
 import type { LoginEntry } from "@/lib/members";
 import { isPaletteKey, takenColorsOf } from "@/lib/person-colors";
-import { soleTripsNote } from "@/lib/share-rules";
+import { LEAVING_NOTE, soleTripsNote } from "@/lib/share-rules";
 
 const FILTER_PARAM = "family";
 const btn = "h-11 pointer-fine:h-8";
@@ -206,6 +210,7 @@ function PersonCard({
           legend={`Families of ${person.name}`}
           options={families}
           selected={picked}
+          saved={person.familyIds}
           disabled={pending}
           onChange={setPicked}
         />
@@ -234,10 +239,12 @@ function PersonCard({
 }
 
 // Everyone a super admin manages, one family at a time: the People tab of
-// /admin. With `only` it is the page of that one family: no other family is
-// named, and removing someone takes them out of the family, not out of the app.
+// /admin. With `only` it is the page of that one family, as the panels of
+// FamilyTabs: no other family is named, and removing someone takes them out of
+// the family, not out of the app.
 export function PeopleTab({
   only = null,
+  openInvite,
   families,
   people,
   logins,
@@ -247,6 +254,8 @@ export function PeopleTab({
   takenColors,
 }: {
   only?: FamilyWithMembers | null;
+  // With `only`: opens the tab that holds the form.
+  openInvite?: () => void;
   families: FamilyWithMembers[];
   people: AdminPerson[];
   logins: LoginEntry[];
@@ -304,6 +313,7 @@ export function PeopleTab({
     const person = personId ? people.find((p) => p.id === personId) : undefined;
     if (person) setFilter(filterForPerson(person, activeFilter));
     setForm((f) => ({ key: f.key + 1, personId, email, sendEmail }));
+    openInvite?.();
     formRef.current?.scrollIntoView({ block: "start" });
   }
 
@@ -344,115 +354,145 @@ export function PeopleTab({
     </div>
   );
 
+  const peopleList = (
+    <section aria-labelledby="people-heading" className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 id="people-heading" className={only ? "sr-only" : "font-hand flex-1 text-2xl"}>
+          People{activeName && !only ? `: ${activeName}` : ""}
+        </h2>
+        {!only && missingColors > 0 && (
+          <Button variant="outline" className={btn} disabled={pending} onClick={giveColors}>
+            <Palette data-icon="inline-start" />
+            Give everyone a colour
+          </Button>
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <p className="rounded-lg border border-dashed p-4 text-muted-foreground">
+          Nobody in {activeName || "this view"} yet. Add the first person {only ? "in the Invite tab" : "above"}.
+        </p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {shown.map((p) => (
+            <PersonCard
+              key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
+              person={p}
+              families={only ? null : families}
+              takenKeys={new Set(taken[p.id])}
+              hex={colors[p.id]}
+              removeLabel={only ? `Remove ${p.name} from the family` : `Delete ${p.name}`}
+              onRemove={setDeleting}
+              onInvite={(id) => startInvite(id, "", true)}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+  const loginsList = (
+    <LoginsList
+      logins={shownLogins}
+      people={personOptions}
+      viewerEmail={viewerEmail}
+      onLinkConfigLogin={(email) => startInvite(null, email, false)}
+      oneFamily={only !== null}
+    />
+  );
+  const removeDialog = (
+    <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Remove {deleting?.name}
+            {only ? ` from ${only.name}` : ""}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {only ? (
+              `${LEAVING_NOTE} Their photos and login stay, and you can put them back under Admin, People.`
+            ) : (
+              <>
+                Their vacation tags and country marks disappear too.
+                {deleting && deleting.soleTrips > 0
+                  ? ` ${soleTripsNote(deleting.name, deleting.soleTrips, deleting.soleTripPhotos)}`
+                  : ""}
+                {deleting && deleting.logins.length > 0
+                  ? " They still have a login: remove it in the Logins list first."
+                  : ""}
+              </>
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className={btn}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            className={btn}
+            disabled={pending}
+            onClick={confirmDelete}
+          >
+            {only ? "Remove from the family" : "Remove person"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  if (only) {
+    return (
+      <>
+        <TabsContent value="people" className={FAMILY_PANEL}>
+          {peopleList}
+        </TabsContent>
+        <TabsContent value="logins" className={FAMILY_PANEL}>
+          {loginsList}
+        </TabsContent>
+        <TabsContent value="invite" className={FAMILY_PANEL}>
+          {addForm}
+          <OpenInvitations
+            list={shownLogins.flatMap((l) =>
+              l.kind === "member" && l.status === "invited" ? [{ id: l.id, name: l.personName, email: l.email }] : [],
+            )}
+            send={resendInvite}
+          />
+        </TabsContent>
+        {removeDialog}
+      </>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-8 text-sm">
-      {!only && (
-        <div role="group" aria-label="Show one family" className="flex flex-wrap gap-2">
-          {[...families.map((f) => ({ id: f.id, name: f.name })), { id: NO_FAMILY, name: "No family" }].map(
-            (c) => {
-              const on = c.id === activeFilter;
-              return (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={on}
-                  onClick={() => chooseFilter(c.id)}
-                  className={cn(
-                    "inline-flex min-h-11 shrink-0 items-center border px-4 text-sm transition-colors pointer-fine:min-h-8 sm:px-3",
-                    on
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-card text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {c.name}
-                </button>
-              );
-            },
-          )}
-        </div>
-      )}
-
-      {!only && addForm}
-
-      <section id={only ? "people" : undefined} aria-labelledby="people-heading" className="flex scroll-mt-24 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 id="people-heading" className="font-hand flex-1 text-2xl">
-            People{activeName && !only ? `: ${activeName}` : ""}
-          </h2>
-          {!only && missingColors > 0 && (
-            <Button variant="outline" className={btn} disabled={pending} onClick={giveColors}>
-              <Palette data-icon="inline-start" />
-              Give everyone a colour
-            </Button>
-          )}
-        </div>
-        {shown.length === 0 ? (
-          <p className="rounded-lg border border-dashed p-4 text-muted-foreground">
-            Nobody in {activeName || "this view"} yet. Add the first person {only ? "below" : "above"}.
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-3">
-            {shown.map((p) => (
-              <PersonCard
-                key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
-                person={p}
-                families={only ? null : families}
-                takenKeys={new Set(taken[p.id])}
-                hex={colors[p.id]}
-                removeLabel={only ? `Remove ${p.name} from the family` : `Delete ${p.name}`}
-                onRemove={setDeleting}
-                onInvite={(id) => startInvite(id, "", true)}
-              />
-            ))}
-          </ul>
+      <div role="group" aria-label="Show one family" className="flex flex-wrap gap-2">
+        {[...families.map((f) => ({ id: f.id, name: f.name })), { id: NO_FAMILY, name: "No family" }].map(
+          (c) => {
+            const on = c.id === activeFilter;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => chooseFilter(c.id)}
+                className={cn(
+                  "inline-flex min-h-11 shrink-0 items-center border px-4 text-sm transition-colors pointer-fine:min-h-8 sm:px-3",
+                  on
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {c.name}
+              </button>
+            );
+          },
         )}
-      </section>
+      </div>
 
-      {only && addForm}
+      {addForm}
 
-      <LoginsList
-        logins={shownLogins}
-        people={personOptions}
-        viewerEmail={viewerEmail}
-        onLinkConfigLogin={(email) => startInvite(null, email, false)}
-      />
+      {peopleList}
 
-      <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Remove {deleting?.name}
-              {only ? ` from ${only.name}` : ""}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {only ? (
-                "Their vacations, photos and login stay. You can put them back under Admin, People."
-              ) : (
-                <>
-                  Their vacation tags and country marks disappear too.
-                  {deleting && deleting.soleTrips > 0
-                    ? ` ${soleTripsNote(deleting.name, deleting.soleTrips, deleting.soleTripPhotos)}`
-                    : ""}
-                  {deleting && deleting.logins.length > 0
-                    ? " They still have a login: remove it in the Logins list first."
-                    : ""}
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className={btn}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              className={btn}
-              disabled={pending}
-              onClick={confirmDelete}
-            >
-              {only ? "Remove from the family" : "Remove person"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {loginsList}
+
+      {removeDialog}
     </div>
   );
 }

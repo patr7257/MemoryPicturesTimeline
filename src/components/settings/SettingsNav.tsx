@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { SETTINGS_TABS } from "@/lib/nav";
+import { onSettingsTab, SETTINGS_TABS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 // The settings pages: a list beside the page on a computer. On a phone the
@@ -14,7 +14,7 @@ export function SettingsNav() {
     <nav aria-label="Settings" className="hidden md:block">
       <ul className="grid list-none grid-cols-1 gap-1.5 p-0">
         {SETTINGS_TABS.map((tab) => {
-          const active = path === tab.href;
+          const active = onSettingsTab(tab.href, path);
           return (
             <li key={tab.href}>
               <Link

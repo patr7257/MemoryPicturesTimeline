@@ -1,15 +1,20 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { after } from "next/server";
+
 import { getDb } from "@/db";
 import { pushDispatchLog, trips } from "@/db/schema";
+import { dailyUpkeep, recordOnThisDay } from "@/lib/notifications/announce";
 import { onThisDayPayload } from "@/lib/push/copy";
 import { tripAudienceUserIds } from "@/lib/access";
+import { mailCapacityWarnings } from "@/lib/capacity-mail-server";
 import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "@/lib/push/on-this-day";
 import { broadcastPush, pushEnabled } from "@/lib/push/send";
 
 // Daily trigger, called by an external scheduler:
 //   curl -X POST -H "Authorization: Bearer $CRON_SECRET" https://vacationtimeline.com/api/cron/on-this-day
-// Idempotent per Copenhagen calendar day via push_dispatch_log.
+// Idempotent per Copenhagen calendar day via push_dispatch_log. The bell gets its
+// rows here too (one per person and vacation, also idempotent), and is tidied up.
 
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET;
@@ -27,10 +32,6 @@ export async function POST(req: Request): Promise<Response> {
   }
   if (!authorized(req)) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Dev shares the prod database: with sending off, do nothing and, above all,
-  // do not burn today's idempotency slot.
-  if (!pushEnabled()) return Response.json({ skipped: "push disabled" });
-
   const today = copenhagenDay(new Date());
   const key = dayKey(today);
   const db = getDb();
@@ -39,6 +40,16 @@ export async function POST(req: Request): Promise<Response> {
     await db.select({ id: trips.id, title: trips.title, startDate: trips.startDate }).from(trips),
     today,
   );
+  // A member is only reminded of trips they may see.
+  const audienceByTrip = new Map<string, string[]>();
+  for (const m of matches) audienceByTrip.set(m.id, await tripAudienceUserIds(m.id));
+  await recordOnThisDay(key, audienceByTrip);
+  after(dailyUpkeep);
+
+  // Dev shares the prod database: with sending off, send nothing and, above all,
+  // do not burn today's idempotency slot.
+  if (!pushEnabled()) return Response.json({ skipped: "push disabled" });
+  await mailCapacityWarnings();
   if (matches.length === 0) return Response.json({ day: key, trips: 0, sent: 0 });
 
   // Claim the day first: the primary key makes a concurrent or repeated call a no-op.
@@ -49,9 +60,6 @@ export async function POST(req: Request): Promise<Response> {
     .returning({ key: pushDispatchLog.key });
   if (claimed.length === 0) return Response.json({ day: key, skipped: "already sent" });
 
-  // A member is only reminded of trips they may see.
-  const audienceByTrip = new Map<string, string[]>();
-  for (const m of matches) audienceByTrip.set(m.id, await tripAudienceUserIds(m.id));
   let sent = 0;
   for (const group of groupByVisibleMatches(matches, audienceByTrip)) {
     const payload = onThisDayPayload(group.items, key);

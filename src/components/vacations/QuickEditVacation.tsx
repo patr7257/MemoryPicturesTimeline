@@ -47,7 +47,7 @@ export function QuickEditVacation({
         if (!open) onClose();
       }}
       title="Quick edit"
-      description="Change the details and who can see this vacation."
+      description="Change the details and who was there."
     >
       {/* keyed so a different vacation always starts from its own values */}
       {trip && <EditBody key={trip.id} trip={trip} people={people} families={families} onClose={onClose} />}

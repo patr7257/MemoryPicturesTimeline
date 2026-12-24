@@ -1,6 +1,7 @@
 // Pure helpers for the family page and the Families and People tabs of /admin:
 // name validation, where old addresses lead, which tab opens, the invite deep
 // link and the list of people in no family. No I/O.
+import { familyPage } from "./nav";
 import { takenColorsOf } from "./person-colors";
 
 export const FAMILY_NAME_MAX = 60;
@@ -27,9 +28,22 @@ export function adminTabFor(hash: string, aboutPeople: boolean): AdminTab {
   return aboutPeople ? "people" : "overview";
 }
 
-// Where /family leads: the page of the active family, or null for someone in no
-// family. Super admins once managed everyone there, so their old links with
-// ?invite= or ?family= still arrive.
+export const FAMILY_TABS = [
+  { id: "people", label: "People" },
+  { id: "logins", label: "Logins" },
+  { id: "invite", label: "Invite" },
+] as const;
+export type FamilyTab = (typeof FAMILY_TABS)[number]["id"];
+
+// The tab of a family's page, from ?tab=.
+export function parseFamilyTab(raw: string | null | undefined): FamilyTab {
+  return FAMILY_TABS.find((t) => t.id === raw)?.id ?? "people";
+}
+
+// Where /settings/my-family leads: the page of the active family, or null for
+// someone in no family. The old /family, /people and /members lead there too, so
+// their links with ?invite= or ?family= still arrive; super admins once managed
+// everyone there.
 export function familyAddress(input: {
   superAdmin: boolean;
   activeId: string | null;
@@ -37,6 +51,7 @@ export function familyAddress(input: {
   familyIds: readonly string[];
   invite?: string | string[];
   family?: string | string[];
+  tab?: string | string[];
 }): string | null {
   const first = (raw: string | string[] | undefined) => (Array.isArray(raw) ? raw[0] : raw);
   const invite = first(input.invite);
@@ -44,7 +59,9 @@ export function familyAddress(input: {
   if (input.superAdmin && isUuid(invite)) return `/admin?invite=${invite}#people`;
   if (input.superAdmin && family === NO_FAMILY) return `/admin?family=${NO_FAMILY}#people`;
   const id = family !== undefined && input.familyIds.includes(family) ? family : input.activeId;
-  return id === null ? null : `/family/${id}`;
+  if (id === null) return null;
+  const tab = parseFamilyTab(first(input.tab));
+  return tab === "people" ? familyPage(id) : `${familyPage(id)}?tab=${tab}`;
 }
 
 // One family out of everything a super admin manages: its people and their

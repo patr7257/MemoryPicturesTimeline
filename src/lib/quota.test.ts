@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GB } from "./plans";
+import { GB, PLANS } from "./plans";
 import {
   finalizeLimitStep,
   isFull,
@@ -19,8 +19,10 @@ describe("uploadAllowed", () => {
   it("allows when there are no facts (unplaced vacation or sort later)", () => {
     expect(uploadAllowed(null, 10 * GB)).toBe(true);
   });
-  it("allows a plan without a limit whatever the usage", () => {
-    expect(uploadAllowed({ planId: "founder", usedBytes: 9999 * GB }, 10 * GB)).toBe(true);
+  it("holds a founder family to the size of max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(uploadAllowed({ planId: "founder", usedBytes: max - 5 }, 5)).toBe(true);
+    expect(uploadAllowed({ planId: "founder", usedBytes: max - 5 }, 6)).toBe(false);
   });
   it("refuses free at the limit minus 1 byte plus 2 bytes", () => {
     expect(uploadAllowed({ planId: "free", usedBytes: 2 * GB - 1 }, 2)).toBe(false);
@@ -38,8 +40,10 @@ describe("isOverLimit", () => {
     expect(isOverLimit("free", 2 * GB + 1)).toBe(true);
     expect(isOverLimit("free", 2 * GB)).toBe(false);
   });
-  it("is never true without a limit", () => {
-    expect(isOverLimit("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  it("treats founder like max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(isOverLimit("founder", max)).toBe(false);
+    expect(isOverLimit("founder", max + 1)).toBe(true);
   });
 });
 
@@ -49,8 +53,10 @@ describe("isFull", () => {
     expect(isFull("free", 2 * GB)).toBe(true);
     expect(isFull("free", 2 * GB + 1)).toBe(true);
   });
-  it("is never true for a plan without a limit", () => {
-    expect(isFull("founder", Number.MAX_SAFE_INTEGER)).toBe(false);
+  it("treats founder like max", () => {
+    const max = PLANS.max.storageBytes as number;
+    expect(isFull("founder", max - 1)).toBe(false);
+    expect(isFull("founder", max)).toBe(true);
   });
 });
 

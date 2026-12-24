@@ -133,7 +133,7 @@ export function AddOrInviteForm({
             }
             if (res.mailSent === false) {
               toast.warning(
-                "Invited, but the mail could not be sent. Use Resend invite to try again.",
+                "Invited, but the mail could not be sent. Try sending it again.",
                 { duration: 7000 },
               );
             } else {
@@ -223,6 +223,7 @@ export function AddOrInviteForm({
           legend={who === "new" ? "Families" : `Families of ${knownPerson?.name ?? "this person"}`}
           options={families}
           selected={familyIds}
+          saved={who === "new" ? [] : currentFamilyIds}
           disabled={pending}
           onChange={who === "new" ? setNewFamilies : setExistingFamilies}
         />

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { familyStorageViews, type FamilyStorageFacts } from "./family-storage";
-import { GB } from "./plans";
+import { GB, PLANS } from "./plans";
 
 const facts = (id: string, plan: string, usedBytes: number): FamilyStorageFacts => ({
   id,
@@ -18,7 +18,13 @@ describe("familyStorageViews", () => {
     expect(load).toHaveBeenCalledTimes(1);
     expect(load).toHaveBeenCalledWith(["a", "b"]);
     expect(out.a).toEqual({ usedBytes: GB, limitBytes: 2 * GB, fraction: 0.5, overLimit: false, full: false });
-    expect(out.b).toEqual({ usedBytes: 3 * GB, limitBytes: null, fraction: null, overLimit: false, full: false });
+    expect(out.b).toEqual({
+      usedBytes: 3 * GB,
+      limitBytes: PLANS.max.storageBytes,
+      fraction: (3 * GB) / (PLANS.max.storageBytes as number),
+      overLimit: false,
+      full: false,
+    });
   });
 
   it("returns nothing for an empty list and never calls the loader", async () => {

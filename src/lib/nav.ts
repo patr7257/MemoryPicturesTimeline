@@ -11,7 +11,13 @@ export type NavSection =
   | "countries"
   | "family"
   | "admin"
+  | "notifications"
   | "settings";
+
+// The family's page is /settings/my-family/<id>; without an id it leads to the
+// active family.
+export const MY_FAMILY = "/settings/my-family";
+export const familyPage = (id: string) => `${MY_FAMILY}/${id}` as const;
 
 export type TabKey = "timeline" | "vacations" | "passport" | "map" | "countries";
 
@@ -49,7 +55,8 @@ export function inSettings(pathname: string): boolean {
 export function settingsBackHref(last: string | null): string {
   if (!last || !last.startsWith("/") || last.startsWith("//")) return "/timeline";
   const section = activeSection(last);
-  return section && section !== "settings" ? last : "/timeline";
+  // The old addresses of the family's page lead into settings too.
+  return section && section !== "settings" && section !== "family" ? last : "/timeline";
 }
 
 // "Start slideshow" keeps the people filter of the page it is started from.
@@ -66,11 +73,16 @@ export function slideshowHref(search: string): "/slideshow" | `/slideshow?${stri
 // The pages of /settings, in order.
 export const SETTINGS_TABS = [
   { href: "/settings", label: "Profile" },
-  { href: "/settings/family", label: "Active family" },
+  { href: MY_FAMILY, label: "My family" },
   { href: "/settings/security", label: "Sign-in" },
   { href: "/settings/notifications", label: "Notifications" },
   { href: "/settings/subscription", label: "Subscription" },
 ] as const;
+
+// The page belongs to this tab: its own address, or for My family one below it.
+export function onSettingsTab(href: string, pathname: string): boolean {
+  return pathname === href || (href !== "/settings" && pathname.startsWith(`${href}/`));
+}
 
 const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["timeline", "timeline"],
@@ -87,7 +99,8 @@ const ROOTS: ReadonlyArray<[string, NavSection]> = [
   ["members", "family"],
   ["admin", "admin"],
   ["settings", "settings"],
-  ["notifications", "settings"],
+  // Behind the bell, so neither a tab nor the avatar is highlighted.
+  ["notifications", "notifications"],
   ["account", "settings"],
 ];
 

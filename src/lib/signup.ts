@@ -44,7 +44,7 @@ export function signupStep(facts: { previousAt: Date | null; lastHour: number; n
 // Where a finished sign-up goes. Only a family made just now is asked about its
 // plan, and never inside the iPhone app: nothing may be sold or priced there.
 export const afterSignup = (result: "created" | "exists" | "none", inApp: boolean) =>
-  result !== "created" ? "/timeline" : inApp ? "/family" : "/signup/plan";
+  result !== "created" ? "/timeline" : inApp ? "/settings/my-family" : "/signup/plan";
 
 // Lets /signup/plan show once: set when the family is made, gone after "Continue".
 export const PLAN_COOKIE = { name: "vt.plan", path: "/signup/plan" } as const;

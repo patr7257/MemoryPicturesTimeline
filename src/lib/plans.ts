@@ -22,11 +22,15 @@ export type Plan = {
   recommended: boolean;
 };
 
+const MAX_STORAGE_BYTES = 80 * GB;
+
 export const PLANS: Record<PlanId, Plan> = {
   free: { id: "free", name: "Free", storageBytes: 2 * GB, maxVacations: 10, maxPhotosPerVacation: 5, monthlyDkk: 0, yearlyDkk: null, forSale: true, recommended: false },
-  plus: { id: "plus", name: "Plus", storageBytes: 50 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
-  max: { id: "max", name: "Max", storageBytes: 200 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 59, yearlyDkk: 590, forSale: true, recommended: false },
-  founder: { id: "founder", name: "Founder", storageBytes: null, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: null, yearlyDkk: null, forSale: false, recommended: false },
+  plus: { id: "plus", name: "Plus", storageBytes: 20 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
+  max: { id: "max", name: "Max", storageBytes: MAX_STORAGE_BYTES, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 59, yearlyDkk: 590, forSale: true, recommended: false },
+  // The first families: as much room as Max, never for sale, and full personal
+  // access for everyone in them (person-access.ts).
+  founder: { id: "founder", name: "Founder", storageBytes: MAX_STORAGE_BYTES, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: null, yearlyDkk: null, forSale: false, recommended: false },
 };
 
 export const PLANS_FOR_SALE: readonly Plan[] = [PLANS.free, PLANS.plus, PLANS.max];
@@ -53,7 +57,29 @@ export const PERSON_PLANS: readonly PersonPlan[] = [
 export const PLANS_VERIFIED = true;
 export const PRICING_ISSUE_URL = "https://github.com/patr7257/MemoryPicturesTimeline/issues/18";
 
-export const R2_USD_PER_GB_MONTH = 0.015;
+// What the services cost. Read on `https://developers.cloudflare.com/r2/pricing/`
+// and `https://neon.com/docs/introduction/plans` on this day.
+export const SERVICE_PRICES_CHECKED = "2026-12-24";
+
+// Cloudflare R2, Standard storage, in USD per GB a month. Subscriptions from
+// before 2027 keep the old price until the date below (a new one pays the new
+// price from 2027-01-01). Newest first.
+export const R2_RATES: readonly { from: string; usdPerGbMonth: number }[] = [
+  { from: "2027-03-15", usdPerGbMonth: 0.0185 },
+  { from: "2000-01-01", usdPerGbMonth: 0.015 },
+];
+
+// Free every month. Class A is writing and listing, class B is reading. Whole
+// units are billed: 10.1 GB counts as 11. Cloudflare does not say whether a GB
+// is 1000 or 1024 based; the app counts in 1024, at most 7% too optimistic.
+export const R2_FREE = { storageGb: 10, classA: 1_000_000, classB: 10_000_000 } as const;
+
+// The presigned upload plus the two resized copies finalize stores.
+export const R2_WRITES_PER_PHOTO = 3;
+
+// Neon's Free plan: past this, writes fail. The paid plans have no limit and
+// cost 0.35 USD per GB a month. To be verified: that the project is on Free.
+export const DATABASE_LIMIT_BYTES = 1 * GB;
 
 // A rough exchange rate for the admin cost estimate only, shown as "about".
 export const USD_TO_DKK = 7;

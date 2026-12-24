@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import type { PersonFacts, Viewer } from "./access-policy";
+import { audienceEmails, type PersonFacts, type Viewer } from "./access-policy";
 import {
+  buildTripSharing,
+  decideNewShares,
+  seenBy,
+  sharePeople,
+  shareWithAll,
+  shareWithNobody,
   CANNOT_SHARE,
   SHARE_OUTSIDE,
   TAG_OUTSIDE,
@@ -51,6 +57,9 @@ const member: Viewer = {
 const admin: Viewer = { ...member, userId: "u-admin", role: "super_admin", personId: null, familyIds: [] };
 const loner: Viewer = { ...member, userId: "u-loner", personId: LONER, familyIds: [] };
 
+// The people of the vacation's home family.
+const HOLM = [ME, SIS];
+
 const mine = { createdBy: "u-me", personIds: [] as string[] };
 
 describe("cleanIdList", () => {
@@ -66,7 +75,7 @@ describe("cleanIdList", () => {
 
 describe("decideShares", () => {
   it("an invisible vacation gets the generic refusal before anything else", () => {
-    expect(decideShares(member, { trip: null, current: [], ticked: ["junk"], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip: null, current: [], ticked: ["junk"], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: TRIP_NOT_FOUND,
     });
@@ -74,7 +83,7 @@ describe("decideShares", () => {
 
   it("someone it was only shared with cannot share it on", () => {
     const trip = { createdBy: "u-other", personIds: [COUSIN] };
-    expect(decideShares(member, { trip, current: [ME], ticked: [SIS], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip, current: [ME], ticked: [SIS], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: CANNOT_SHARE,
     });
@@ -82,7 +91,7 @@ describe("decideShares", () => {
 
   it("a tagged person may share with their own family", () => {
     const trip = { createdBy: "u-other", personIds: [ME] };
-    expect(decideShares(member, { trip, current: [], ticked: [SIS], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip, current: [], ticked: [SIS], facts: ALL, family: HOLM })).toEqual({
       ok: true,
       add: [SIS],
       remove: [],
@@ -90,25 +99,25 @@ describe("decideShares", () => {
   });
 
   it("refuses a person in another family, even for the creator", () => {
-    expect(decideShares(member, { trip: mine, current: [], ticked: [SIS, COUSIN], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip: mine, current: [], ticked: [SIS, COUSIN], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: SHARE_OUTSIDE,
     });
   });
 
   it("refuses an unknown id and a malformed id", () => {
-    expect(decideShares(member, { trip: mine, current: [], ticked: [id(77)], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip: mine, current: [], ticked: [id(77)], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: SHARE_OUTSIDE,
     });
-    expect(decideShares(member, { trip: mine, current: [], ticked: ["nope"], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip: mine, current: [], ticked: ["nope"], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: SHARE_OUTSIDE,
     });
   });
 
   it("refuses sharing with the viewer's own person", () => {
-    expect(decideShares(member, { trip: mine, current: [], ticked: [ME], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip: mine, current: [], ticked: [ME], facts: ALL, family: HOLM })).toEqual({
       ok: false,
       error: SHARE_OUTSIDE,
     });
@@ -116,25 +125,142 @@ describe("decideShares", () => {
 
   it("never removes a share another family made, ticked or not", () => {
     const trip = { createdBy: "u-other", personIds: [ME, COUSIN] };
-    expect(decideShares(member, { trip, current: [COUSIN, SIS], ticked: [], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip, current: [COUSIN, SIS], ticked: [], facts: ALL, family: HOLM })).toEqual({
       ok: true,
       add: [],
       remove: [SIS],
     });
-    expect(decideShares(member, { trip, current: [COUSIN], ticked: [COUSIN], facts: ALL })).toEqual({
+    expect(decideShares(member, { trip, current: [COUSIN], ticked: [COUSIN], facts: ALL, family: HOLM })).toEqual({
       ok: true,
       add: [],
       remove: [],
     });
   });
 
-  it("a super admin may share with anyone", () => {
+  it("a super admin too shares only within the vacation's family", () => {
     const trip = { createdBy: "u-x", personIds: [] };
-    expect(decideShares(admin, { trip, current: [], ticked: [COUSIN, LONER], facts: ALL })).toEqual({
-      ok: true,
-      add: [COUSIN, LONER],
-      remove: [],
+    const base = { trip, current: [], facts: ALL, family: HOLM };
+    expect(decideShares(admin, { ...base, ticked: [ME, SIS] })).toEqual({ ok: true, add: [ME, SIS], remove: [] });
+    for (const id of [COUSIN, LONER]) {
+      expect(decideShares(admin, { ...base, ticked: [SIS, id] })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+    }
+  });
+
+  it("someone in two families shares with the people of the vacation's one only", () => {
+    const both: Viewer = { ...member, familyIds: [FAM_A, FAM_B] };
+    const base = { trip: mine, current: [], facts: ALL };
+    expect(decideShares(both, { ...base, ticked: [COUSIN], family: HOLM })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+    expect(decideShares(both, { ...base, ticked: [COUSIN], family: [ME, COUSIN] }).ok).toBe(true);
+    expect(decideShares(both, { ...base, ticked: [SIS], family: [ME, COUSIN] })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+  });
+
+  it("someone outside the vacation's family can add nobody", () => {
+    expect(decideShares(member, { trip: mine, current: [], ticked: [SIS], facts: ALL, family: [] })).toEqual({
+      ok: false,
+      error: SHARE_OUTSIDE,
     });
+  });
+});
+
+describe("decideNewShares", () => {
+  const base = { family: [ME, SIS], facts: ALL };
+
+  it("nothing picked: everyone in the home family but the creator's own person", () => {
+    for (const picked of [undefined, null]) {
+      expect(decideNewShares(member, { ...base, picked })).toEqual({ ok: true, personIds: [SIS] });
+    }
+  });
+  it("keeps what was picked, also nobody", () => {
+    expect(decideNewShares(member, { ...base, picked: [SIS, SIS] })).toEqual({ ok: true, personIds: [SIS] });
+    expect(decideNewShares(member, { ...base, picked: [] })).toEqual({ ok: true, personIds: [] });
+  });
+  it("refuses a tampered id: another family, an unknown person, no uuid, no list", () => {
+    for (const picked of [[COUSIN], [SIS, id(77)], ["nope"], "everyone"]) {
+      expect(decideNewShares(member, { ...base, picked })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+    }
+  });
+  it("refuses people of the creator's other family", () => {
+    const both: Viewer = { ...member, familyIds: [FAM_A, FAM_B] };
+    expect(decideNewShares(both, { ...base, picked: [COUSIN] })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+  });
+  it("a super admin is held to the home family as well", () => {
+    expect(decideNewShares(admin, { ...base, picked: undefined })).toEqual({ ok: true, personIds: [ME, SIS] });
+    expect(decideNewShares(admin, { ...base, picked: [COUSIN] })).toEqual({ ok: false, error: SHARE_OUTSIDE });
+  });
+  it("reaches the people it was shared with, and no super admin of a family that runs itself", () => {
+    const shares = decideNewShares(member, { ...base, picked: undefined });
+    const members = [
+      { email: "me@example.com", role: "member", personId: ME },
+      { email: "sis@example.com", role: "member", personId: SIS },
+      { email: "cousin@example.com", role: "member", personId: COUSIN },
+      { email: "boss@example.com", role: "super_admin", personId: LONER },
+    ];
+    const trip = { personIds: [ME], sharedPersonIds: shares.ok ? shares.personIds : [], selfRun: true };
+    expect(audienceEmails({ trip, members, env: { SUPER_ADMIN_EMAILS: "env@example.com" } })).toEqual(
+      new Set(["me@example.com", "sis@example.com"]),
+    );
+  });
+});
+
+describe("buildTripSharing", () => {
+  const BRO = id(5); // in A
+  const facts5 = facts(...ALL.values(), { id: BRO, familyIds: [FAM_A] });
+  const person = (pid: string, name: string) => ({ id: pid, name });
+  const everyone = [person(ME, "Me"), person(SIS, "Sis"), person(BRO, "Bro"), person(COUSIN, "Cousin")];
+  const holm = { name: "The Holm family", memberIds: [ME, SIS, BRO] };
+  const base = { family: holm, facts: facts5, tagged: [SIS], creatorId: ME, shares: [] as string[] };
+  // What getVisiblePeople gives a member of family A.
+  const visible = everyone.slice(0, 3);
+
+  it("a super admin gets the home family's people, not everyone in the app", () => {
+    const out = buildTripSharing(admin, { ...base, visible: everyone });
+    expect(out.people.map((p) => p.id)).toEqual([ME, SIS, BRO]);
+    expect(out.outside).toEqual([]);
+  });
+  it("says why someone sees it without a share", () => {
+    expect(buildTripSharing(member, { ...base, visible }).people.map((p) => p.sees)).toEqual(["you", "there", null]);
+    expect(buildTripSharing(admin, { ...base, visible: everyone }).people.map((p) => p.sees)).toEqual(["added", "there", null]);
+  });
+  it("lists a share outside the family apart, for someone who may see that person", () => {
+    const out = buildTripSharing(admin, { ...base, visible: everyone, shares: [BRO, COUSIN] });
+    expect(out.outside).toEqual([person(COUSIN, "Cousin")]);
+    expect(out.sharedIds).toEqual([BRO, COUSIN]);
+    expect(out.summary).toBe("Seen by everyone in the Holm family and 1 other");
+  });
+  it("never lists or counts one the viewer may not see", () => {
+    const out = buildTripSharing(member, { ...base, visible, shares: [COUSIN] });
+    expect(out.outside).toEqual([]);
+    expect(out.sharedIds).toEqual([]);
+    expect(out.summary).toBe("Seen by 2 people");
+  });
+  it("offers nobody to someone who has no part in the home family", () => {
+    const out = buildTripSharing(member, { ...base, family: null, visible, creatorId: null, tagged: [ME, COUSIN] });
+    expect(out.people).toEqual([]);
+    expect(out.family).toBeNull();
+    expect(out.summary).toBe("Seen by 2 people");
+  });
+});
+
+describe("seenBy", () => {
+  const holm = { name: "Holm", memberIds: ["a", "b"] };
+  it("names the family only when everyone in it sees it", () => {
+    expect(seenBy(new Set(["a", "b"]), holm)).toBe("Seen by everyone in the Holm family");
+    expect(seenBy(new Set(["a", "b", "x", "y"]), holm)).toBe("Seen by everyone in the Holm family and 2 others");
+    expect(seenBy(new Set(["a", "x"]), holm)).toBe("Seen by 2 people");
+    expect(seenBy(new Set(["a"]), null)).toBe("Seen by 1 person");
+  });
+});
+
+describe("Everyone and Nobody", () => {
+  const rows = sharePeople(
+    [{ id: "me", name: "Me" }, { id: "a", name: "A" }, { id: "b", name: "B" }],
+    { selfId: "me", tagged: ["me", "a"], creatorId: null },
+  );
+  it("Everyone never sends the viewer's own person, which the server refuses", () => {
+    expect(shareWithAll(["x"], rows)).toEqual(["x", "a", "b"]);
+  });
+  it("Nobody leaves shares outside the family alone", () => {
+    expect(shareWithNobody(["x", "a", "b"], rows)).toEqual(["x"]);
   });
 });
 

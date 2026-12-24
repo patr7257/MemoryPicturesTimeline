@@ -6,7 +6,7 @@ import {
   PERSON_PLANS,
   PLANS,
   PLANS_FOR_SALE,
-  R2_USD_PER_GB_MONTH,
+  R2_RATES,
   USD_TO_DKK,
   formatBytes,
   isPlanId,
@@ -20,13 +20,13 @@ describe("PLANS", () => {
     expect(PLANS.free.storageBytes).toBe(2 * GB);
   });
 
-  it("plus is 50 GB and 29 a month", () => {
-    expect(PLANS.plus.storageBytes).toBe(50 * GB);
+  it("plus is 20 GB and 29 a month", () => {
+    expect(PLANS.plus.storageBytes).toBe(20 * GB);
     expect(PLANS.plus.monthlyDkk).toBe(29);
   });
 
-  it("max is 200 GB and 59 a month", () => {
-    expect(PLANS.max.storageBytes).toBe(200 * GB);
+  it("max is 80 GB and 59 a month", () => {
+    expect(PLANS.max.storageBytes).toBe(80 * GB);
     expect(PLANS.max.monthlyDkk).toBe(59);
   });
 
@@ -42,13 +42,14 @@ describe("PLANS", () => {
     for (const p of [PLANS.plus, PLANS.max]) {
       const price = p.monthlyDkk ?? 0;
       const income = price / 1.25 - (price * 0.022 + 1.8);
-      const storage = ((p.storageBytes ?? 0) / GB) * R2_USD_PER_GB_MONTH * USD_TO_DKK;
+      const storage = ((p.storageBytes ?? 0) / GB) * Math.max(...R2_RATES.map((r) => r.usdPerGbMonth)) * USD_TO_DKK;
       expect(income).toBeGreaterThan(storage);
     }
   });
 
-  it("founder is unlimited and not for sale", () => {
-    expect(PLANS.founder.storageBytes).toBeNull();
+  it("founder has the room of max, no price, and is not for sale", () => {
+    expect(PLANS.founder.storageBytes).toBe(PLANS.max.storageBytes);
+    expect(PLANS.founder.monthlyDkk).toBeNull();
     expect(PLANS.founder.forSale).toBe(false);
   });
 
@@ -74,8 +75,9 @@ describe("PLANS", () => {
 });
 
 describe("cost constants", () => {
-  it("pins the R2 rate and the exchange rate", () => {
-    expect(R2_USD_PER_GB_MONTH).toBe(0.015);
+  it("pins the R2 rates, newest first, and the exchange rate", () => {
+    expect(R2_RATES.map((r) => r.usdPerGbMonth)).toEqual([0.0185, 0.015]);
+    expect(R2_RATES[0].from > R2_RATES[1].from).toBe(true);
     expect(USD_TO_DKK).toBe(7);
   });
 });

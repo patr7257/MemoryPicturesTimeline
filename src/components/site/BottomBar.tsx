@@ -25,6 +25,7 @@ import {
   appPath,
   inSettings,
   NAV_TABS,
+  onSettingsTab,
   SETTINGS_TABS,
   settingsBackHref,
   tabSection,
@@ -33,7 +34,7 @@ import { cn } from "@/lib/utils";
 
 const SETTINGS_ICONS: Record<(typeof SETTINGS_TABS)[number]["href"], LucideIcon> = {
   "/settings": User,
-  "/settings/family": Users,
+  "/settings/my-family": Users,
   "/settings/security": KeyRound,
   "/settings/notifications": Bell,
   "/settings/subscription": CreditCard,
@@ -103,7 +104,7 @@ export function BottomBar() {
               items={SETTINGS_TABS.map((tab) => ({
                 ...tab,
                 Icon: SETTINGS_ICONS[tab.href],
-                active: pathname === tab.href,
+                active: onSettingsTab(tab.href, pathname),
               }))}
             />
           </>

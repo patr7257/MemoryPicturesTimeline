@@ -83,9 +83,9 @@ describe("roomLabel and roomNote", () => {
     expect(roomNote(PLANS.free)).toBe("with 5 photos in each");
   });
 
-  it("shows storage on a paid plan and no limit on founder", () => {
-    expect(roomLabel(PLANS.plus)).toBe("50 GB");
-    expect(roomLabel(PLANS.founder)).toBe("No limit");
+  it("shows storage on a paid plan, and that of max on founder", () => {
+    expect(roomLabel(PLANS.plus)).toBe("20 GB");
+    expect(roomLabel(PLANS.founder)).toBe(roomLabel(PLANS.max));
   });
 });
 

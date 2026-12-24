@@ -52,12 +52,15 @@ multi-tenancy work.
   families and assign people across them, on `/admin` (tabs `#families` and
   `#people`, which also hold invites, logins, roles and person colours;
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
-  `/family/<id>` ("My family") shows one family and names no other: read-only
-  for a member, managed there by a super admin (`FamilyManage`; removing someone
-  takes them out of the family, never out of the app). `canSeeFamily` and
-  `canManageFamily` decide; anyone else gets a 404. `/family` leads to the
+  `/settings/my-family/<id>` ("My family", `familyPage` in `src/lib/nav.ts`) is
+  the one page of a family: read-only for a member; for who manages it the tabs
+  People, Logins and Invite (`?tab=`, `FamilyTabs`), drawn by `FamilyManage` for a
+  super admin (removing someone takes them out of the family, never out of the
+  app) and by `OwnFamilyAdmin` in a family that runs itself. `canSeeFamily` and
+  `canManageFamily` decide; anyone else gets a 404. Without an id it leads to the
   active family (`familyAddress` in `src/lib/family-admin.ts`, which also places
-  old `?invite=` and `?family=` links); `/people` and `/members` still lead on.
+  old `?invite=` and `?family=` links); the old addresses (`/family`, `/people`,
+  `/members`, `/settings/family`) redirect there in `next.config.ts`.
   `canSeePerson` decides who exists for a viewer: a super admin sees
   everyone, a member sees themselves and people sharing a family with them.
   Every people list comes from `getVisiblePeople(viewer)` and
@@ -66,12 +69,24 @@ multi-tenancy work.
   member sees outside their families: people on a vacation they can open
   (tagged, uploader, commenter).
 - **Tagging and sharing**: a member tags only people they can see
-  (`refusedTags`); whoever may edit a vacation may remove any tag. "Share
-  with people" lets the creator, a tagged person or a super admin show a
-  vacation to people in their own families without tagging them
-  (`setTripShares`: `findVisibleTrip`, then `canShareTrip`, then
-  `planShareChange`; decisions in `src/lib/share-rules.ts`). A share from
-  another family is never listed, counted or removed. Someone a vacation
+  (`refusedTags`); whoever may edit a vacation may remove any tag. A tag
+  ("Who was there") makes it their own vacation: stamps, XP and visited countries
+  count tags only. A share ("Who can see it", `trip_shares`) only shows it. The
+  creator, a tagged person or a super admin may share, and only with the people of
+  the vacation's home family, which they must be in or manage (`shareFamily`; the
+  active family while a vacation has none). `setTripShares`: `findVisibleTrip`,
+  then `canShareTrip`, then `planShareChange`; decisions in
+  `src/lib/share-rules.ts`. A share with someone outside that family is listed
+  apart and can only be taken off; one with a person the viewer may not see is
+  never listed, counted or removed. `createTrip` shares a new vacation with
+  everyone in its home family unless `shareWith` names fewer
+  (`decideNewShares`), tagged people included, so untagging does not hide it.
+  Someone who joins the family later does not see older vacations until they are
+  shared: "Everyone" on the vacation. Whoever leaves a family loses, in the same
+  transaction, the shares on its home vacations (`dropSharesOnLeaving`; every
+  delete from `family_people` calls it), keeps their tags and what they added, and
+  gets nothing back by returning. Moving a vacation to another home family changes
+  no share. Photos follow their vacation. Someone a vacation
   was only shared with cannot share it on. Creating a person is for super
   admins, on a family's page or `/admin`. Every vacation has at least one tagged person:
   `decideTags` refuses an empty list on create and on edit, and the forms
@@ -151,11 +166,15 @@ multi-tenancy work.
   redirects). UI copy says "vacation"; routes and code say `trip`.
 - **Settings**: one page with tabs that each have an address (`SETTINGS_TABS` in
   `src/lib/nav.ts`, layout in `src/app/(app)/settings/layout.tsx`), behind the
-  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. Profile is
+  avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` redirects there. Profile is
   where a person sets their own name, initials (`person_initials`, default from the
   name) and colour (`src/lib/profile.ts` pure, `src/actions/profile.ts`). The
   Subscription tab keeps two things apart: the person's own subscription and the
-  family's, whose plans only an admin of the family sees. In the iPhone app it
+  family's, a tab each (`?tab=family`, `AddressTabs`, the same component as on the
+  family page), and both tabs always carry a badge with what is active
+  (`src/lib/subscription-tabs.ts`, tested: a founder family has no card, nobody
+  "has" a personal plan while nothing is sold, and "Recommended" sits only above
+  the active plan). Only an admin of the family sees the family's plans. In the iPhone app it
   shows no price, no plan to buy and no link to them (`WebOnly`, and the server
   asks `isAppUserAgent`).
 - **Passport** (`/passport`, tabs `?tab=ranks` and `?tab=family`,
@@ -177,7 +196,8 @@ multi-tenancy work.
   browser gets the designs of one passport. Drawn by
   `src/components/passport/stamps/StampArt.tsx`.
 - **Active family**: a viewer looks at one family at a time, chosen under
-  Settings, Active family (`/settings/family`) or in the avatar menu, kept in the
+  Settings, My family or in the avatar menu (one component, `ChangeFamily`), or by
+  opening a family's page, which makes that family active (`ActivateFamily`), kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
   `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It
   narrows the lists and the forms and is never a permission: a link to any
@@ -355,12 +375,31 @@ multi-tenancy work.
 - **Web Push**: push-only worker `public/sw.js` (NO fetch handler, NO caching,
   path is permanent, served `no-cache` via `next.config.ts`; skipWaiting +
   clients.claim). Code in `src/lib/push/` (type registry in `registry.ts`),
-  routes under `/api/push/*`, UI at `/settings/notifications`. Types: `photos_added`
-  (client fires once per upload batch), `trip_created`, `on_this_day`
+  routes under `/api/push/*`, UI at `/settings/notifications`. Types are the
+  keys of the registry: `photos_added` (client fires once per upload batch),
+  `trip_created` and `on_this_day` are pushed where they happen, the others by
+  `src/lib/notifications/announce.ts`. On this day is a daily job
   (`POST /api/cron/on-this-day`, `CRON_SECRET` bearer, idempotent per
   Copenhagen day). Sends only when `PUSH_SEND=1` (prod only; dev shares the
   prod DB) and VAPID keys exist. One prod VAPID keypair via
   `node scripts/gen-vapid-keys.mjs`; never rotate (kills all subscriptions).
+- **Notifications** (the bell in the header, `/notifications`, table
+  `notifications`, code in `src/lib/notifications/`): one row per person and
+  event, for everyone it concerns except the person who did it, whether push is
+  on or not; switching a type off stops only the push. A row holds ids, never a
+  text: `buildItems` writes the words on read from facts loaded through the
+  viewer's own access, so what they may not see any more is neither listed nor
+  counted. `eventKey` names the event: it is the row's key, the id in the
+  browser and the `push` mark on the push about it, so opening both counts once
+  for XP. Photos or notes by one person on one vacation on one Copenhagen day are
+  one row that moves up. To add a type: the registry, a payload in
+  `push/copy.ts`, a case in `items.ts`, an icon in `NotificationRow`, and one
+  `announce...` call where it happens. Stamps and ranks are the app's own news
+  and also reach whoever caused them; the first look at an older login's rank is
+  only remembered (`rankStep`). The daily job adds the memories, checks ranks and
+  cleans up, also without `PUSH_SEND`. Without the table everything else works.
+  `BellView` only draws: the example feeds it made-up ones and must never reach
+  `notifications/client.ts`.
 - **Version gate**: the Dockerfile stamps the commit (`scripts/build-info.mjs`
   reads `.git`, so `.git` must stay out of `.dockerignore`) into
   `NEXT_PUBLIC_COMMIT_SHA`; `/version.json` serves it. Signed-in pages poll it
@@ -383,7 +422,8 @@ multi-tenancy work.
 - **Plans and the storage limit**: every number (plan sizes, prices, the
   people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
   into copy. `families.plan` holds a plan id; the existing families are on
-  `founder` (no limit). `PLANS_VERIFIED` is true: `/subscriptions` (family and
+  `founder` (the storage of Max, not for sale, and full personal access for
+  everyone in one: `effectivePersonAccess` in `src/lib/person-access.ts`). `PLANS_VERIFIED` is true: `/subscriptions` (family and
   personal plans; payment does not exist yet) is public. While false it is a 404 for everyone
   but a super admin. `photos.bytes` is the stored size (original plus both
   resized copies, set at finalize; `pnpm backfill:photo-bytes` fills old
@@ -399,13 +439,19 @@ multi-tenancy work.
   (`src/lib/trip-delete.ts`).
 - **Admin** (`/admin`): super admins only (anyone else gets a 404), built
   for a desktop, in the avatar menu. Three tabs (`AdminTabs`): Families and
-  People manage everyone, Overview has usage and storage per family, plan select, vacations
-  without a home family, unmeasured and unsorted photos, weekly activity in
-  Copenhagen time. Reads in `src/lib/admin-queries.ts` (the one place that
+  People manage everyone, Overview is the dashboard (`AdminOverview`): warnings from
+  80%, storage against R2's free gigabytes, growth with an estimate, cost, families
+  by fullness with plan select, database size, use of the app, and what to tidy up.
+  Its arithmetic is pure in `src/lib/capacity.ts`; the prices and limits of R2 and
+  Neon, with the day they were checked, are in `src/lib/plans.ts`. The same warnings
+  are mailed to `SUPER_ADMIN_EMAILS` by the daily cron route, at most weekly each
+  (`capacity-mail.ts`, keys `capacity:...` in `push_dispatch_log`, only with `PUSH_SEND=1`). Reads in `src/lib/admin-queries.ts` (the one place that
   reads across all families, behind the admin check), decisions in
   `src/lib/admin-actions-core.ts` (tested with a fake store), thin actions
   in `src/actions/admin.ts`. A member sees only their own families'
-  storage, on the family's page (`src/lib/family-storage.ts`).
+  storage, on the family's page and under Subscription (`src/lib/family-storage.ts`;
+  the bar is `FamilyStorage`, which warns from `WARN_FROM` in
+  `src/lib/usage-bar.ts`; a plan that counts vacations shows those instead).
   `pnpm storage:audit` compares the bucket with the database and deletes
   nothing; run it when no uploads are in progress.
 - **Upload failures** leave a trace: presign and finalize log every refusal

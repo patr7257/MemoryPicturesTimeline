@@ -151,7 +151,7 @@ describe("familyLabel", () => {
     ["Holm", "the Holm family"],
     ["The Holm family", "the Holm family"],
     ["Familien Holm", "Familien Holm"],
-    ["The Holms", "The Holms"],
+    ["The Holms", "the Holms"],
     ["Theodor", "the Theodor family"],
   ])("%s reads as %s", (name, label) => expect(familyLabel(name)).toBe(label));
 });

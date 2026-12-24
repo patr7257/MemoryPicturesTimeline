@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MotionConfig } from "motion/react";
 
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { AccountMenu } from "@/components/site/AccountMenu";
 import { BottomBar } from "@/components/site/BottomBar";
 import { MainTabs } from "@/components/site/MainTabs";
@@ -47,8 +48,9 @@ export function AppNav({
 
           <MainTabs />
 
-          <div className="ml-auto flex shrink-0 items-center gap-2 md:ml-0 md:gap-3">
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-3">
             <HowItWorksButton member />
+            <NotificationBell />
             <AccountMenu
               viewer={viewer}
               families={families}

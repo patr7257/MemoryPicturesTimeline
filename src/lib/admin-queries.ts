@@ -1,11 +1,13 @@
 // Reads for /admin. Server-only. This is the one place that reads across all
-// families, and only behind the super admin check.
+// families, and only behind the super admin check. Nine statements in one round,
+// all counting done in SQL. Of a family that runs itself only numbers leave
+// here: never the name or email of a person, a vacation or a photo.
 import "server-only";
 
-import { and, asc, count, countDistinct, eq, gte, isNull, max, notInArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { session, user } from "@/db/auth-schema";
+import { passkey, session, user, verification } from "@/db/auth-schema";
 import {
   comments,
   families,
@@ -14,13 +16,16 @@ import {
   people,
   photos,
   pushSubscriptions,
+  signupRequests,
   trips,
+  xpEvents,
 } from "@/db/schema";
 import { isSuperAdmin, type Viewer } from "@/lib/access-policy";
-import { lastWeeks, type FamilyRow } from "@/lib/admin-stats";
+import { lastWeeks, type AdminFamilyRow } from "@/lib/admin-stats";
+import type { MonthRow } from "@/lib/capacity";
+import { isMissingTable } from "@/lib/passport/events";
 import { isPlanId } from "@/lib/plans";
 import { selfRunUserIds } from "@/lib/unsorted-queries";
-import { familyUsage } from "@/lib/usage-queries";
 
 export type WeekActivity = {
   week: string;
@@ -30,109 +35,190 @@ export type WeekActivity = {
   signedIn: number;
 };
 
+const COUNTS = [
+  "families",
+  "newFamilies",
+  "newSignups",
+  "people",
+  "logins",
+  "vacations",
+  "newVacations",
+  "photos",
+  "newPhotos",
+  "photosThisMonth",
+  "bytes",
+  "unmeasured",
+  "unplacedPhotos",
+  "unplacedBytes",
+  "notes",
+  "newNotes",
+  "passkeys",
+  "passkeyUsers",
+  "pushSubscriptions",
+  "signupsWaiting",
+  "invitesOpen",
+  "activeDay",
+  "activeWeek",
+  "activeMonth",
+  "databaseBytes",
+] as const;
+export type AdminCounts = Record<(typeof COUNTS)[number], number>;
+
 export type AdminOverview = {
-  totals: {
-    families: number;
-    people: number;
-    logins: number;
-    vacations: number;
-    photos: number;
-    bytes: number;
-  };
-  families: FamilyRow[];
-  attention: {
+  counts: AdminCounts;
+  families: AdminFamilyRow[];
+  // Every month with uploads, oldest first.
+  months: MonthRow[];
+  activity: WeekActivity[];
+  tables: { name: string; bytes: number }[];
+  // Null while the xp_events table does not exist.
+  xpEvents: { total: number; lastMonth: number } | null;
+  tidy: {
     unplacedTrips: { id: string; title: string; startDate: string }[];
-    // Photos and bytes inside vacations without a home family.
-    unplaced: { photos: number; bytes: number };
-    unmeasuredPhotos: number;
     unsorted: { uploaderId: string; name: string; photos: number; bytes: number }[];
     // Members with no session row on record (sessions expire and are removed).
     neverSignedIn: { email: string; person: string }[];
   };
-  activity: WeekActivity[];
-  pushSubscriptions: number;
 };
 
 const WEEKS = 12;
+const TABLES = 6;
 const num = (v: unknown) => Number(v ?? 0);
 
-// The Monday (Copenhagen) of a stored timestamp, as yyyy-mm-dd text. The
-// buckets assume the database session time zone is UTC (Neon's default).
-const weekOf = (col: Parameters<typeof sql>[1]) =>
-  sql<string>`to_char(date_trunc('week', (${col} at time zone 'UTC') at time zone 'Europe/Copenhagen'), 'YYYY-MM-DD')`;
+// Timestamps are stored without a zone, in UTC.
+const ago = (days: number) => sql`(now() at time zone 'UTC' - make_interval(days => ${days}))`;
+const copenhagen = (col: SQL | (typeof photos)["createdAt"]) => sql`((${col} at time zone 'UTC') at time zone 'Europe/Copenhagen')`;
+const epochMs = (col: SQL) => sql`extract(epoch from ${col}) * 1000`;
+
+async function rowsOf(query: SQL): Promise<Record<string, unknown>[]> {
+  return (await getDb().execute(query)).rows as Record<string, unknown>[];
+}
+
+const countsQuery = () => sql`
+  with p as (
+    select count(*) as n,
+           coalesce(sum(${photos.bytes}), 0) as bytes,
+           count(*) filter (where ${photos.bytes} is null) as unmeasured,
+           count(*) filter (where ${photos.createdAt} >= ${ago(30)}) as recent,
+           count(*) filter (where date_trunc('month', ${copenhagen(photos.createdAt)}) = date_trunc('month', now() at time zone 'Europe/Copenhagen')) as this_month,
+           count(*) filter (where ${trips.id} is not null and ${trips.familyId} is null) as unplaced,
+           coalesce(sum(${photos.bytes}) filter (where ${trips.id} is not null and ${trips.familyId} is null), 0) as unplaced_bytes
+    from ${photos} left join ${trips} on ${trips.id} = ${photos.tripId}
+  ), s as (
+    select count(distinct ${session.userId}) filter (where ${session.updatedAt} >= ${ago(1)}) as day,
+           count(distinct ${session.userId}) filter (where ${session.updatedAt} >= ${ago(7)}) as week,
+           count(distinct ${session.userId}) filter (where ${session.updatedAt} >= ${ago(30)}) as month
+    from ${session}
+  ), f as (
+    select count(*) as n,
+           count(*) filter (where ${families.createdAt} >= ${ago(30)}) as recent,
+           count(*) filter (where ${families.createdAt} >= ${ago(30)} and ${families.selfRun}) as signups
+    from ${families}
+  ), t as (
+    select count(*) as n, count(*) filter (where ${trips.createdAt} >= ${ago(30)}) as recent from ${trips}
+  ), c as (
+    select count(*) as n, count(*) filter (where ${comments.createdAt} >= ${ago(30)}) as recent from ${comments}
+  ), k as (
+    select count(*) as n, count(distinct ${passkey.userId}) as users from ${passkey}
+  )
+  select f.n as "families", f.recent as "newFamilies", f.signups as "newSignups",
+         (select count(*) from ${people}) as "people",
+         (select count(*) from ${members}) as "logins",
+         t.n as "vacations", t.recent as "newVacations",
+         p.n as "photos", p.recent as "newPhotos", p.this_month as "photosThisMonth", p.bytes as "bytes",
+         p.unmeasured as "unmeasured", p.unplaced as "unplacedPhotos", p.unplaced_bytes as "unplacedBytes",
+         c.n as "notes", c.recent as "newNotes",
+         k.n as "passkeys", k.users as "passkeyUsers",
+         (select count(*) from ${pushSubscriptions}) as "pushSubscriptions",
+         (select count(*) from ${signupRequests}) as "signupsWaiting",
+         (select count(*) from ${verification} where ${verification.id} like 'invite:%' and ${verification.expiresAt} > ${ago(0)}) as "invitesOpen",
+         s.day as "activeDay", s.week as "activeWeek", s.month as "activeMonth",
+         pg_database_size(current_database()) as "databaseBytes"
+  from p, s, f, t, c, k`;
+
+const familiesQuery = () => sql`
+  with t as (
+    select ${trips.familyId} as family_id, count(*) as n, max(${trips.createdAt}) as last
+    from ${trips} group by 1
+  ), p as (
+    select ${trips.familyId} as family_id, count(*) as n, coalesce(sum(${photos.bytes}), 0) as bytes,
+           count(*) filter (where ${photos.bytes} is null) as unmeasured,
+           coalesce(sum(${photos.bytes}) filter (where ${photos.createdAt} >= ${ago(30)}), 0) as growth,
+           max(${photos.createdAt}) as last
+    from ${photos} join ${trips} on ${trips.id} = ${photos.tripId} group by 1
+  ), c as (
+    select ${trips.familyId} as family_id, max(${comments.createdAt}) as last
+    from ${comments} join ${trips} on ${trips.id} = ${comments.tripId} group by 1
+  ), m as (
+    select ${familyPeople.familyId} as family_id, count(distinct ${familyPeople.personId}) as people, count(distinct ${members.id}) as logins
+    from ${familyPeople} left join ${members} on ${members.personId} = ${familyPeople.personId} group by 1
+  )
+  select ${families.id} as id, ${families.name} as name, ${families.plan} as plan,
+         m.people, m.logins, t.n as vacations, p.n as photos, p.bytes, p.unmeasured, p.growth,
+         ${epochMs(sql`p.last`)} as last_upload, ${epochMs(sql`greatest(p.last, t.last, c.last)`)} as last_activity
+  from ${families}
+  left join t on t.family_id = ${families.id}
+  left join p on p.family_id = ${families.id}
+  left join c on c.family_id = ${families.id}
+  left join m on m.family_id = ${families.id}
+  order by ${families.name}`;
+
+const monthsQuery = () => sql`
+  select to_char(${copenhagen(photos.createdAt)}, 'YYYY-MM') as month, count(*) as photos, coalesce(sum(${photos.bytes}), 0) as bytes
+  from ${photos} group by 1 order by 1`;
+
+// Four counts per week, the Monday as yyyy-mm-dd.
+function weeksQuery(firstWeek: string) {
+  const week = (col: (typeof photos)["createdAt"] | (typeof trips)["createdAt"] | (typeof comments)["createdAt"] | (typeof session)["createdAt"]) =>
+    sql`to_char(date_trunc('week', ${copenhagen(sql`${col}`)}), 'YYYY-MM-DD')`;
+  // One day early covers the offset between UTC and Copenhagen.
+  const since = sql`(${firstWeek}::timestamp - interval '1 day')`;
+  return sql`
+    select 'photos' as kind, ${week(photos.createdAt)} as week, count(*) as n from ${photos} where ${photos.createdAt} >= ${since} group by 2
+    union all select 'vacations', ${week(trips.createdAt)}, count(*) from ${trips} where ${trips.createdAt} >= ${since} group by 2
+    union all select 'notes', ${week(comments.createdAt)}, count(*) from ${comments} where ${comments.createdAt} >= ${since} group by 2
+    union all select 'signedIn', ${week(session.createdAt)}, count(distinct ${session.userId}) from ${session} where ${session.createdAt} >= ${since} group by 2`;
+}
+
+const tablesQuery = () => sql`
+  select c.relname as name, pg_total_relation_size(c.oid) as bytes
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'public' and c.relkind = 'r'
+  order by 2 desc limit ${TABLES}`;
+
+// app_open is one row per person and Copenhagen day, which is exact; a session
+// is only touched about once a day.
+const xpQuery = () => sql`
+  with today as (select (now() at time zone 'Europe/Copenhagen')::date as d)
+  select count(*) as total,
+         count(*) filter (where ${xpEvents.day} > d - 30) as last_month,
+         count(distinct ${xpEvents.userId}) filter (where ${xpEvents.kind} = 'app_open' and ${xpEvents.day} = d) as day,
+         count(distinct ${xpEvents.userId}) filter (where ${xpEvents.kind} = 'app_open' and ${xpEvents.day} > d - 7) as week,
+         count(distinct ${xpEvents.userId}) filter (where ${xpEvents.kind} = 'app_open' and ${xpEvents.day} > d - 30) as month
+  from ${xpEvents}, today`;
 
 export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | null> {
   if (!isSuperAdmin(viewer)) return null;
   const db = getDb();
   const weeks = lastWeeks(new Date(), WEEKS);
-  // One day before the first Monday covers the offset between UTC and Copenhagen.
-  const since = new Date(Date.parse(`${weeks[0]}T00:00:00Z`) - 86_400_000);
 
-  const photoWeek = weekOf(photos.createdAt);
-  const tripWeek = weekOf(trips.createdAt);
-  const noteWeek = weekOf(comments.createdAt);
-  const sessionWeek = weekOf(session.createdAt);
-
-  const [
-    familyRows,
-    peopleByFamily,
-    loginsByFamily,
-    tripsByFamily,
-    lastUploadByFamily,
-    [totalsRow],
-    [peopleTotal],
-    [loginTotal],
-    [tripTotal],
-    unplacedTrips,
-    [unmeasuredRow],
-    [unplacedRow],
-    unsortedRows,
-    neverRows,
-    photoWeeks,
-    tripWeeks,
-    noteWeeks,
-    sessionWeeks,
-    [pushRow],
-  ] = await Promise.all([
-    // Every family with its plan.
-    db.select({ id: families.id, name: families.name, plan: families.plan }).from(families).orderBy(asc(families.name)),
-    // People per family.
-    db.select({ familyId: familyPeople.familyId, n: count() }).from(familyPeople).groupBy(familyPeople.familyId),
-    // Logins per family: members whose person is in the family.
-    db
-      .select({ familyId: familyPeople.familyId, n: countDistinct(members.id) })
-      .from(members)
-      .innerJoin(familyPeople, eq(familyPeople.personId, members.personId))
-      .groupBy(familyPeople.familyId),
-    // Vacations per home family.
-    db.select({ familyId: trips.familyId, n: count() }).from(trips).groupBy(trips.familyId),
-    // Latest upload per home family.
-    db
-      .select({ familyId: trips.familyId, last: max(photos.createdAt) })
-      .from(photos)
-      .innerJoin(trips, eq(trips.id, photos.tripId))
-      .groupBy(trips.familyId),
-    // Photo count and stored bytes over everything, unsorted photos included.
-    db.select({ n: count(), bytes: sql<string>`coalesce(sum(${photos.bytes}), 0)` }).from(photos),
-    db.select({ n: count() }).from(people),
-    db.select({ n: count() }).from(members),
-    db.select({ n: count() }).from(trips),
-    // Vacations with no home family yet.
+  const [[countRow], familyRows, monthRows, weekRows, tableRows, xpRows, unplacedTrips, unsortedRows, neverSignedIn] = await Promise.all([
+    rowsOf(countsQuery()),
+    rowsOf(familiesQuery()),
+    rowsOf(monthsQuery()),
+    rowsOf(weeksQuery(weeks[0])),
+    rowsOf(tablesQuery()),
+    rowsOf(xpQuery()).catch((err: unknown) => {
+      if (isMissingTable(err)) return null;
+      throw err;
+    }),
+    // Vacations with no home family yet. A family that runs itself has none.
     db
       .select({ id: trips.id, title: trips.title, startDate: trips.startDate })
       .from(trips)
       .where(isNull(trips.familyId))
       .orderBy(asc(trips.startDate)),
-    // Photos with no stored size.
-    db.select({ n: count() }).from(photos).where(isNull(photos.bytes)),
-    // Photos and bytes in vacations without a home family.
-    db
-      .select({ n: count(), bytes: sql<string>`coalesce(sum(${photos.bytes}), 0)` })
-      .from(photos)
-      .innerJoin(trips, eq(trips.id, photos.tripId))
-      .where(isNull(trips.familyId)),
-    // Unsorted photos (no vacation) per uploader. Names and emails of people in
-    // families that run themselves are never listed, here or below.
+    // Unsorted photos (no vacation) per uploader.
     db
       .select({
         uploaderId: photos.uploaderId,
@@ -154,79 +240,48 @@ export async function getAdminOverview(viewer: Viewer): Promise<AdminOverview | 
       .leftJoin(session, eq(session.userId, user.id))
       .where(and(isNull(session.id), eq(people.selfRun, false)))
       .orderBy(asc(members.email)),
-    // Weekly activity, four grouped counts.
-    db.select({ week: photoWeek, n: count() }).from(photos).where(gte(photos.createdAt, since)).groupBy(photoWeek),
-    db.select({ week: tripWeek, n: count() }).from(trips).where(gte(trips.createdAt, since)).groupBy(tripWeek),
-    db.select({ week: noteWeek, n: count() }).from(comments).where(gte(comments.createdAt, since)).groupBy(noteWeek),
-    db
-      .select({ week: sessionWeek, n: countDistinct(session.userId) })
-      .from(session)
-      .where(gte(session.createdAt, since))
-      .groupBy(sessionWeek),
-    db.select({ n: count() }).from(pushSubscriptions),
   ]);
 
-  const usage = await familyUsage(familyRows.map((f) => f.id));
-  const byId = <T extends { familyId: string | null; n: unknown }>(rows: T[]) =>
-    new Map(rows.filter((r) => r.familyId !== null).map((r) => [r.familyId as string, num(r.n)]));
-  const peopleMap = byId(peopleByFamily);
-  const loginMap = byId(loginsByFamily);
-  const tripMap = byId(tripsByFamily);
-  const lastMap = new Map(
-    lastUploadByFamily.filter((r) => r.familyId !== null).map((r) => [r.familyId as string, r.last]),
-  );
-
-  const familyList: FamilyRow[] = familyRows.map((f) => {
-    const u = usage.get(f.id);
-    return {
-      id: f.id,
-      name: f.name,
-      planId: isPlanId(f.plan) ? f.plan : "free",
-      people: peopleMap.get(f.id) ?? 0,
-      logins: loginMap.get(f.id) ?? 0,
-      vacations: tripMap.get(f.id) ?? 0,
-      photos: u?.photos ?? 0,
-      usedBytes: u?.usedBytes ?? 0,
-      unmeasured: u?.unmeasured ?? 0,
-      lastUploadAt: lastMap.get(f.id) ?? null,
-    };
-  });
-
-  const weekMap = (rows: { week: string; n: unknown }[]) => new Map(rows.map((r) => [r.week, num(r.n)]));
-  const pw = weekMap(photoWeeks);
-  const tw = weekMap(tripWeeks);
-  const nw = weekMap(noteWeeks);
-  const sw = weekMap(sessionWeeks);
+  const counts = Object.fromEntries(COUNTS.map((k) => [k, num(countRow[k])])) as AdminCounts;
+  const xp = xpRows?.[0] ?? null;
+  if (xp) {
+    counts.activeDay = Math.max(counts.activeDay, num(xp.day));
+    counts.activeWeek = Math.max(counts.activeWeek, num(xp.week));
+    counts.activeMonth = Math.max(counts.activeMonth, num(xp.month));
+  }
+  const inWeek = new Map(weekRows.map((r) => [`${r.kind}:${r.week}`, num(r.n)]));
+  const dateOf = (ms: unknown) => (ms === null ? null : new Date(num(ms)));
 
   return {
-    totals: {
-      families: familyRows.length,
-      people: num(peopleTotal.n),
-      logins: num(loginTotal.n),
-      vacations: num(tripTotal.n),
-      photos: num(totalsRow.n),
-      bytes: num(totalsRow.bytes),
-    },
-    families: familyList,
-    attention: {
-      unplacedTrips,
-      unplaced: { photos: num(unplacedRow.n), bytes: num(unplacedRow.bytes) },
-      unmeasuredPhotos: num(unmeasuredRow.n),
-      unsorted: unsortedRows.map((r) => ({
-        uploaderId: r.uploaderId,
-        name: r.name,
-        photos: num(r.n),
-        bytes: num(r.bytes),
-      })),
-      neverSignedIn: neverRows,
-    },
+    counts,
+    families: familyRows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+      planId: isPlanId(r.plan) ? r.plan : "free",
+      people: num(r.people),
+      logins: num(r.logins),
+      vacations: num(r.vacations),
+      photos: num(r.photos),
+      usedBytes: num(r.bytes),
+      unmeasured: num(r.unmeasured),
+      lastUploadAt: dateOf(r.last_upload),
+      growthBytes: num(r.growth),
+      lastActivityAt: dateOf(r.last_activity),
+    })),
+    months: monthRows.map((r) => ({ month: String(r.month), photos: num(r.photos), bytes: num(r.bytes) })),
     activity: weeks.map((week) => ({
       week,
-      photos: pw.get(week) ?? 0,
-      vacations: tw.get(week) ?? 0,
-      notes: nw.get(week) ?? 0,
-      signedIn: sw.get(week) ?? 0,
+      photos: inWeek.get(`photos:${week}`) ?? 0,
+      vacations: inWeek.get(`vacations:${week}`) ?? 0,
+      notes: inWeek.get(`notes:${week}`) ?? 0,
+      signedIn: inWeek.get(`signedIn:${week}`) ?? 0,
     })),
-    pushSubscriptions: num(pushRow.n),
+    tables: tableRows.map((r) => ({ name: String(r.name), bytes: num(r.bytes) })),
+    xpEvents: xp && { total: num(xp.total), lastMonth: num(xp.last_month) },
+    tidy: {
+      unplacedTrips,
+      unsorted: unsortedRows.map((r) => ({ uploaderId: r.uploaderId, name: r.name, photos: num(r.n), bytes: num(r.bytes) })),
+      neverSignedIn,
+    },
   };
 }
