@@ -6,13 +6,14 @@
 // same vacations with real buttons. Hovering a pin or a chip (or tapping one)
 // shows the vacation's card docked on the right, beside the globe, with a real
 // "Open" link; the hovered pin's chip is highlighted and scrolled into view.
-import { useEffect, useMemo, useRef, useState } from "react";
+// Hovering the row itself never moves it.
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import { Camera, Eye, EyeOff, MapPin } from "lucide-react";
 
 import { PickSheet } from "@/components/filter/PickSheet";
 import { Button } from "@/components/ui/button";
-import { ScrollArrow } from "@/components/timeline/ScrollArrow";
+import { SideArrow } from "@/components/timeline/ScrollArrow";
 import { revealIn, useScrollArea } from "@/components/timeline/use-scroll-area";
 import { formatTripDates } from "@/lib/dates";
 import { imgUrl } from "@/lib/img-url";
@@ -32,8 +33,8 @@ export type GlobeInputTrip = Omit<GlobeTrip, "lat" | "lng"> & {
 
 type Status = "loading" | "ready" | "unavailable";
 
-// Room an arrow and its fade take at either end of the chip row.
-const STRIP_INSET = 64;
+// The row's own padding (px-1), which holds a chip's focus ring.
+const STRIP_INSET = 4;
 
 // `trips` is whatever the page shows (people filter and search already
 // applied); `emptyHint` replaces the "no locations yet" line when the page
@@ -83,14 +84,26 @@ export function GlobeOfMemories({
   // The row unmounts while the globe is hidden: re-attach when it comes back.
   const { edges, page } = useScrollArea(chipsRef, "x", `${pref}|${pinKey}`);
 
-  // Keep the hovered vacation's chip in view, clear of the arrows, scrolling
-  // the strip only (never the page).
-  useEffect(() => {
+  const movable = edges.start || edges.end;
+
+  // Brings the chip of a vacation pointed at on the globe into view, scrolling
+  // the strip only (never the page) and never out of the hand that drags it.
+  function showChip(id: string) {
     const strip = chipsRef.current;
-    if (!strip || !hoveredId) return;
-    const chip = strip.querySelector<HTMLElement>(`[data-trip="${CSS.escape(hoveredId)}"]`);
+    if (!strip || strip.dataset.dragging) return;
+    const chip = strip.querySelector<HTMLElement>(`[data-trip="${CSS.escape(id)}"]`);
     if (chip) revealIn(strip, chip, "x", STRIP_INSET, true);
-  }, [hoveredId]);
+  }
+
+  // The arrow keys walk along the chips, as Tab does.
+  function onChipKey(e: KeyboardEvent<HTMLUListElement>) {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const chips = [...e.currentTarget.querySelectorAll<HTMLElement>("[data-trip]")];
+    const at = chips.findIndex((chip) => chip === e.target);
+    if (at < 0) return;
+    e.preventDefault();
+    chips[at + (e.key === "ArrowRight" ? 1 : -1)]?.focus({ preventScroll: true });
+  }
 
   function toggleHidden() {
     const next = !hidden;
@@ -165,10 +178,15 @@ export function GlobeOfMemories({
                 selectedId={selected?.id ?? null}
                 highlightId={hoveredId}
                 paused={flight?.flying ?? false}
-                onSelect={choose}
+                onSelect={(id, near) => {
+                  choose(id, near);
+                  if (id) showChip(id);
+                }}
                 onHover={(id) => {
                   // Leaving a pin keeps its card, so the mouse can reach "Open".
-                  if (id) setHoveredId(id);
+                  if (!id) return;
+                  setHoveredId(id);
+                  showChip(id);
                 }}
                 onInteract={() => setInteracted(true)}
                 onReady={() => setStatus("ready")}
@@ -235,7 +253,8 @@ export function GlobeOfMemories({
 
           {/* The same vacations as real buttons, for keyboard and screen reader users:
               one list on a phone, a row on wider screens.
-              Always one line: it scrolls sideways, with arrows for mouse users. */}
+              Always one line: it scrolls sideways by the arrows beside it, a
+              drag, a swipe, the wheel and the keyboard. */}
           {pins.length > 0 && (
             <PickSheet
               Icon={MapPin}
@@ -247,16 +266,22 @@ export function GlobeOfMemories({
               className="mt-2 md:hidden"
             />
           )}
-          <div className="relative mt-2 hidden md:block" onMouseLeave={() => setHoveredId(null)}>
+          <div className="mt-2 hidden items-center gap-2 md:flex" onMouseLeave={() => setHoveredId(null)}>
+            <SideArrow direction="left" label="Newer vacations" atEnd={!edges.start} onPress={() => page(-1)} />
             <ul
               ref={chipsRef}
               aria-label="Vacations on the globe"
+              onKeyDown={onChipKey}
               onFocus={(e) => {
-                if (chipsRef.current && e.target instanceof HTMLElement) {
+                // Only for the keyboard: a press must not move the chip away.
+                if (chipsRef.current && e.target instanceof HTMLElement && e.target.matches(":focus-visible")) {
                   revealIn(chipsRef.current, e.target, "x", STRIP_INSET);
                 }
               }}
-              className="flex gap-2 overflow-x-auto overscroll-x-contain py-0.5 [scrollbar-width:none] data-[dragging=true]:cursor-grabbing data-[dragging=true]:select-none [&::-webkit-scrollbar]:hidden"
+              className={cn(
+                "flex min-w-0 flex-1 gap-2 overflow-x-auto overscroll-x-contain px-1 py-0.5 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                movable && "cursor-grab data-[dragging=true]:cursor-grabbing",
+              )}
             >
               {pins.map((t) => {
                 const active = t.id === selected?.id;
@@ -270,6 +295,7 @@ export function GlobeOfMemories({
                       onClick={() => choose(active ? null : t.id)}
                       onMouseEnter={() => setHoveredId(t.id)}
                       className={cn(
+                        movable && "cursor-[inherit]",
                         "inline-flex min-h-11 items-center gap-1.5 border px-4 text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none pointer-fine:min-h-8 pointer-fine:px-3",
                         active
                           ? "border-primary bg-primary text-primary-foreground"
@@ -285,14 +311,7 @@ export function GlobeOfMemories({
                 );
               })}
             </ul>
-            {/* Pinned inside the row's own edges, over a fade. Keyboard users tab
-                through the chips (each scrolls into view), touch swipes. */}
-            {edges.start && (
-              <ScrollArrow direction="left" label="Newer vacations" onPress={() => page(-1)} />
-            )}
-            {edges.end && (
-              <ScrollArrow direction="right" label="Older vacations" onPress={() => page(1)} />
-            )}
+            <SideArrow direction="right" label="Older vacations" atEnd={!edges.end} onPress={() => page(1)} />
           </div>
         </>
       )}

@@ -33,7 +33,7 @@ export function DemoNav({ viewer }: { viewer: DemoViewer }) {
 
           <MainTabs />
 
-          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0 md:gap-2">
             <HowItWorksButton />
             <Button
               variant="outline"

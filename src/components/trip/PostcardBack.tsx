@@ -3,12 +3,13 @@
 // The back of the postcard: everything about one photo in handwriting. Left
 // (or top-to-bottom on a phone): date, place, the caption as the message and
 // the notes. Right: a stamp with a small copy of the photo, a postmark and the
-// address lines. Reading is handwriting; editing swaps in PostcardEditor.
+// address lines. Reading is handwriting; editing swaps in PostcardEditor. A click
+// on the free paper turns the card back to the photo (turnsCard).
 // The component stays mounted while the card is turned, so typed text
 // survives an accidental flip. It reports unsaved text upward through
 // onStateChange so the shell can ask before navigating away.
-import { useEffect, useState, useTransition } from "react";
-import { CalendarDays, FolderInput, MapPin, MessageSquarePlus, Pencil, RotateCw, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type MouseEvent, type PointerEvent } from "react";
+import { CalendarDays, FolderInput, MapPin, MessageSquarePlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { addComment, deleteComment } from "@/actions/comments";
@@ -27,10 +28,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CommentView } from "@/lib/comment-queries";
 import { imgUrl } from "@/lib/img-url";
+import { CARD_CONTROLS, turnsCard, type TouchPoint } from "@/lib/photo-gesture";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import type { TripOption } from "@/lib/queries";
 import type { LatLngPoint } from "@/lib/photo-location";
 import { addressLines, hasUnsavedChanges, stampTilt } from "@/lib/postcard";
+import { cn } from "@/lib/utils";
 import {
   CAPTION_MAX,
   COMMENT_MAX,
@@ -135,6 +138,32 @@ export function PostcardBack({
   }, [dirty, editing, onStateChange]);
   // A photo that goes away takes its unsaved state with it.
   useEffect(() => () => onStateChange({ dirty: false, editing: false }), [onStateChange]);
+
+  const busy = editing || dirty || confirmId !== null;
+  const press = useRef<TouchPoint | null>(null);
+
+  // The dialogs opened from here are children in React, not on the card: their
+  // clicks arrive as well, with a target outside it.
+  function onPressStart(e: PointerEvent<HTMLDivElement>) {
+    const free = !busy && e.isPrimary && e.currentTarget.contains(e.target as Element);
+    press.current = free ? { x: e.clientX, y: e.clientY } : null;
+  }
+
+  function onCardClick(e: MouseEvent<HTMLDivElement>) {
+    const began = press.current;
+    press.current = null;
+    const target = e.target as Element;
+    if (!e.currentTarget.contains(target)) return;
+    const turns = turnsCard({
+      press: began,
+      at: { x: e.clientX, y: e.clientY },
+      onControl: target.closest(CARD_CONTROLS) !== null,
+      busy,
+      selecting: window.getSelection()?.isCollapsed === false,
+      clicks: e.detail,
+    });
+    if (turns) onTurn();
+  }
 
   const when = formatPhotoDateTime(photo.takenAt);
   const place = [photo.city, photo.country].filter(Boolean).join(", ");
@@ -269,8 +298,11 @@ export function PostcardBack({
   }
 
   return (
+    // For the mouse and the finger; the keyboard has "Show photo" below the card.
     <div
-      className="flex h-full min-h-0 flex-col-reverse text-neutral-800 md:flex-row"
+      onPointerDown={onPressStart}
+      onClick={onCardClick}
+      className={cn("flex h-full min-h-0 flex-col-reverse text-neutral-800 md:flex-row", !busy && "cursor-pointer")}
       style={{ backgroundImage: PAPER_GRAIN }}
     >
       {/* Message side. Scrolls inside the card so nothing is ever clipped. */}
@@ -378,11 +410,7 @@ export function PostcardBack({
               />
             ) : (
               <div className="flex items-start gap-1">
-                {/* The text is a mouse shortcut; the pencil is the accessible control. */}
-                <div
-                  className={`min-w-0 flex-1 ${photo.canManage ? "cursor-text" : ""}`}
-                  onClick={startCaptionEdit}
-                >
+                <div className="min-w-0 flex-1">
                   {photo.caption ? (
                     <p className="font-hand text-3xl leading-snug break-words whitespace-pre-wrap text-neutral-900 sm:text-[2rem]">
                       {photo.caption}
@@ -503,18 +531,6 @@ export function PostcardBack({
               </div>
             )}
           </section>
-
-          <div>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11 px-3 font-sans text-neutral-600 hover:bg-black/5"
-              onClick={onTurn}
-            >
-              <RotateCw data-icon="inline-start" />
-              Back to the photo
-            </Button>
-          </div>
         </div>
       </div>
 

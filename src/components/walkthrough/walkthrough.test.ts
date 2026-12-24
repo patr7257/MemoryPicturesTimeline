@@ -7,11 +7,17 @@ vi.mock("../passport/stamps/wear.webp", () => ({ default: { src: "/wear.webp" } 
 vi.mock("../passport/passport.module.css", () => ({ default: {} }));
 // Both use the @/ alias, which vitest does not know.
 vi.mock("../subscriptions/PlanArt", () => ({ Scene: ({ id }: { id: string }) => `[drawing ${id}]` }));
+// Pretends every photo file is built: the example leaves out the notes of the others.
+vi.mock("../../lib/demo/photos.json", () => ({
+  default: new Proxy({}, { has: () => true, get: () => ({ width: 4, height: 3, blurhash: "" }) }),
+}));
 vi.mock("../demo/AccountNeededSheet", () => ({ SignUpButton: () => "[sign up]", useInAppShell: () => false }));
 
+import { DEMO_NOTES, DEMO_PEOPLE, DEMO_PHOTO_ENTRIES, DEMO_TRIPS } from "../../lib/demo/data";
 import { rankProgress } from "../../lib/passport/ranks";
 import { stampDesign } from "../../lib/passport/stamp-catalog";
 import { RankEmblem } from "../passport/RankEmblem";
+import { LAST_PRINTS, ON_THE_GLOBE, POSTCARD, SLIDES, TIMELINE, type WalkPhoto } from "./demo-photo-ids";
 import * as samples from "./stamp-samples";
 import { stepsFor } from "./steps";
 import { Actions, Progress, Walkthrough } from "./Walkthrough";
@@ -31,7 +37,15 @@ describe("steps", () => {
     }
   });
 
-  it("draws every picture without a broken number or a request for a photo that is not there", () => {
+  it("loads ahead exactly the photos a picture shows", () => {
+    for (const { title, Picture, photos } of [...stepsFor(false), ...stepsFor(true)]) {
+      const html = Picture ? renderToStaticMarkup(createElement(Picture)) : "";
+      const shown = [...html.matchAll(/<img[^>]* src="([^"]+)"/g)].map((m) => m[1]);
+      expect(new Set(photos), title).toEqual(new Set(shown));
+    }
+  });
+
+  it("draws every picture without a broken number or a request for a private photo", () => {
     for (const { title, Picture } of [...stepsFor(false), ...stepsFor(true)]) {
       if (!Picture) continue;
       const html = renderToStaticMarkup(createElement(Picture));
@@ -48,6 +62,52 @@ describe("steps", () => {
 
   it("uses the stamps as the passport draws them", () => {
     for (const { stamp, design } of Object.values(samples)) expect(design, stamp.countryName).toEqual(stampDesign(stamp.countryKey));
+  });
+});
+
+describe("the example family in the pictures", () => {
+  const entryOf = ({ id }: WalkPhoto) => {
+    const entry = DEMO_PHOTO_ENTRIES.find((p) => p.id === id);
+    if (!entry) throw new Error(`no photo ${id} in the example`);
+    return entry;
+  };
+  const tripOf = (photo: WalkPhoto) => DEMO_TRIPS.find((t) => t.id === entryOf(photo).tripId)!;
+  const placeOf = (trip: { locationName: string }) => trip.locationName.split(",")[0];
+
+  it("names the place of every photo as its vacation does", () => {
+    const photos = [...TIMELINE, ON_THE_GLOBE, ...SLIDES, { photo: POSTCARD.photo }, { photo: POSTCARD.under }, ...LAST_PRINTS.map((photo) => ({ photo }))];
+    for (const { photo } of photos) {
+      const trip = tripOf(photo);
+      expect(placeOf(trip) === photo.place || trip.title.includes(photo.place), `${photo.id} at ${photo.place}`).toBe(true);
+    }
+  });
+
+  it("puts the photos under their year, newest first", () => {
+    for (const { photo, year } of [...TIMELINE, ON_THE_GLOBE]) expect(tripOf(photo).startDate.slice(0, 4), photo.id).toBe(year);
+    const dates = TIMELINE.map(({ photo }) => tripOf(photo).startDate);
+    expect(dates).toEqual([...dates].sort().reverse());
+    // The two years drawn: the first photo's, and one for the other two.
+    expect(TIMELINE[1].year).toBe(TIMELINE[2].year);
+  });
+
+  it("writes on the postcard what was written on that photo", () => {
+    const entry = entryOf(POSTCARD.photo);
+    const note = DEMO_NOTES.find((n) => n.photoId === entry.id && n.body === POSTCARD.note);
+    expect(DEMO_PEOPLE.find((p) => p.id === note?.authorId)?.name).toBe(POSTCARD.writer);
+    const day = entry.takenAt.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+    expect(POSTCARD.address).toEqual([entry.city, entry.country, day]);
+    expect(entryOf(POSTCARD.under).tripId).toBe(entry.tripId);
+  });
+
+  it("shows the slides with their own captions", () => {
+    for (const { photo, caption } of SLIDES) expect(entryOf(photo).caption, photo.id).toBe(caption);
+  });
+
+  it("stamps the passport with vacations the family made", () => {
+    for (const { stamp } of Object.values(samples)) {
+      const trip = DEMO_TRIPS.find((t) => t.countryKey === stamp.countryKey && placeOf(t) === stamp.place);
+      expect(stamp.date, stamp.countryName).toEqual({ kind: "day", date: trip?.startDate });
+    }
   });
 });
 

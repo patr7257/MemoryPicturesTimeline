@@ -13,8 +13,8 @@ import { rankProgress, RANKS } from "../../lib/passport/ranks";
 import { cn } from "../../lib/utils";
 import { RankEmblem } from "../passport/RankEmblem";
 import { StampArt } from "../passport/stamps/StampArt";
-import { Scene, type SceneId } from "../subscriptions/PlanArt";
-import { DEMO_PHOTO_IDS } from "./demo-photo-ids";
+import { Scene } from "../subscriptions/PlanArt";
+import { LAST_PRINTS, ON_THE_GLOBE, POSTCARD, SLIDES, TIMELINE, type WalkPhoto } from "./demo-photo-ids";
 import { GLOBE, GLOBE_LAND } from "./globe-land";
 import { DENMARK, ITALY, JAPAN, NORWAY } from "./stamp-samples";
 
@@ -44,20 +44,21 @@ export function Stage({ children }: { children: ReactNode }) {
   );
 }
 
-function Photo({ id }: { id: SceneId }) {
+// The sizes used here are the ones steps.ts loads ahead.
+function Photo({ photo, size = 400, className }: { photo: WalkPhoto; size?: 400 | 1200; className?: string }) {
   const [failed, setFailed] = useState(false);
-  const photo = DEMO_PHOTO_IDS[id];
   return (
     <div className="relative size-full overflow-hidden bg-muted">
-      <Scene id={id} />
-      {photo && !failed && (
+      {failed ? (
+        <Scene id={photo.drawing} />
+      ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={imgUrl(photo, 400)}
+          src={imgUrl(photo.id, size)}
           alt=""
           draggable={false}
           onError={() => setFailed(true)}
-          className="absolute inset-0 size-full object-cover"
+          className={cn("absolute inset-0 size-full object-cover", className)}
         />
       )}
     </div>
@@ -66,7 +67,7 @@ function Photo({ id }: { id: SceneId }) {
 
 function Print({
   photo,
-  caption,
+  caption = photo.place,
   left,
   top,
   width,
@@ -74,8 +75,8 @@ function Print({
   delay,
   tape = true,
 }: {
-  photo: SceneId;
-  caption: string;
+  photo: WalkPhoto;
+  caption?: string;
   left: number;
   top: number;
   width: number;
@@ -98,7 +99,7 @@ function Print({
         />
       )}
       <div className="aspect-[5/4]">
-        <Photo id={photo} />
+        <Photo photo={photo} />
       </div>
       <p className="truncate text-center font-hand leading-none" style={{ fontSize: u(18), paddingTop: u(6), paddingBottom: u(1) }}>
         {caption}
@@ -126,6 +127,7 @@ const Dot = ({ top }: { top: number }) => (
 );
 
 export function TimelinePicture() {
+  const [first, second, third] = TIMELINE;
   return (
     <>
       <span className="absolute bg-border" style={box(159, 0, 2, 280)} />
@@ -136,14 +138,14 @@ export function TimelinePicture() {
         animate={{ scaleY: 0.86 }}
         transition={{ duration: 1.5, ease: EASE }}
       />
-      <Dot top={82} />
-      <Dot top={136} />
+      <Dot top={62} />
+      <Dot top={142} />
       <Dot top={214} />
-      <Year year="2024" top={8} delay={0.1} />
-      <Print photo="beach" caption="Skagen" left={12} top={32} width={126} turn={-4} delay={0.2} />
-      <Print photo="mountains" caption="Lofoten" left={184} top={80} width={126} turn={4} delay={0.45} />
-      <Print photo="islands" caption="Croatia" left={24} top={166} width={112} turn={-2} delay={0.7} />
-      <Year year="2016" top={238} delay={0.9} />
+      <Print photo={first.photo} left={12} top={14} width={120} turn={-4} delay={0.2} />
+      <Print photo={second.photo} left={190} top={92} width={120} turn={4} delay={0.6} />
+      <Print photo={third.photo} left={14} top={160} width={116} turn={-2} delay={0.8} />
+      <Year year={first.year} top={8} delay={0.1} />
+      <Year year={second.year} top={88} delay={0.45} />
     </>
   );
 }
@@ -209,7 +211,7 @@ export function GlobePicture() {
           transition={{ delay: 1 }}
         />
       </svg>
-      <Print photo="islands" caption="Crete, 2022" left={192} top={156} width={122} turn={4} delay={1} tape={false} />
+      <Print photo={ON_THE_GLOBE.photo} caption={`${ON_THE_GLOBE.photo.place}, ${ON_THE_GLOBE.year}`} left={192} top={156} width={122} turn={4} delay={1} tape={false} />
     </>
   );
 }
@@ -218,7 +220,7 @@ export function PostcardPicture() {
   const face = "absolute inset-0 flex text-neutral-800 shadow-[0_8px_26px_var(--paper-shadow)] backface-hidden";
   return (
     <>
-      <Print photo="beach" caption="Low tide" left={14} top={8} width={150} turn={-7} delay={0} />
+      <Print photo={POSTCARD.under} left={14} top={8} width={150} turn={-7} delay={0} />
       {/* It arrives as a photo and turns over once. The fade stays out here: it
           would flatten the two sides of the card. */}
       <motion.div
@@ -236,25 +238,25 @@ export function PostcardPicture() {
         >
           <div className={cn(face, "flex-col bg-white")} style={{ padding: u(8) }}>
             <div className="min-h-0 flex-1">
-              <Photo id="mountains" />
+              <Photo photo={POSTCARD.photo} />
             </div>
           </div>
           <div className={cn(face, "rotate-y-180 bg-[oklch(0.965_0.03_85)]")} style={{ padding: u(14), gap: u(12) }}>
             <div className="flex min-w-0 flex-[1.35] flex-col justify-between">
               <p className="font-hand leading-[1.15]" style={{ fontSize: u(21) }}>
-                The sun never went down, so nobody went to bed.
+                {POSTCARD.note}
               </p>
               <p className="font-hand leading-none text-primary" style={{ fontSize: u(20) }}>
-                Freja
+                {POSTCARD.writer}
               </p>
             </div>
             <span className="w-px bg-neutral-400/60" />
             <div className="flex min-w-0 flex-1 flex-col justify-between">
               <div className="self-end border-2 border-dashed border-primary/60 bg-white" style={{ width: u(50), height: u(56), padding: u(4) }}>
-                <Photo id="mountains" />
+                <Photo photo={POSTCARD.photo} />
               </div>
               <p className="font-hand leading-none" style={{ fontSize: u(18) }}>
-                {["Lofoten", "Norway", "19 June 2021"].map((line) => (
+                {POSTCARD.address.map((line) => (
                   <span key={line} className="block border-b border-neutral-400/60" style={{ paddingBlock: u(4) }}>
                     {line}
                   </span>
@@ -378,25 +380,39 @@ export function RankPicture() {
   );
 }
 
+// One photo on the TV with its caption. With a delay it fades in over the one before.
+function Slide({ slide, delay }: { slide: (typeof SLIDES)[number]; delay?: number }) {
+  const later = delay !== undefined;
+  return (
+    <motion.div
+      className="absolute inset-0 flex flex-col bg-black"
+      initial={later && { opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 1.1, delay }}
+    >
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <motion.div className="size-full" initial={later && { scale: 1.08 }} animate={{ scale: 1 }} transition={{ duration: 5, ease: "easeOut", delay }}>
+          {/* The wide screen cuts the photo: more off the ground than off the heads. */}
+          <Photo photo={slide.photo} size={1200} className="object-[50%_25%]" />
+        </motion.div>
+      </div>
+      <p className="text-center font-hand leading-none text-white" style={{ fontSize: u(20), paddingTop: u(7), paddingBottom: u(3) }}>
+        {slide.caption}
+      </p>
+    </motion.div>
+  );
+}
+
 export function SlideshowPicture() {
+  const [first, second] = SLIDES;
   return (
     <>
       <span className="absolute rounded-full bg-accent/25 blur-2xl" style={box(30, 30, 260, 170)} />
-      <div className="absolute flex flex-col bg-black shadow-[0_16px_40px_rgb(0_0_0/0.45)]" style={{ ...box(10, 20, 300, 192), padding: u(7), borderRadius: u(5) }}>
-        <div className="relative min-h-0 flex-1 overflow-hidden">
-          <Photo id="mountains" />
-          <motion.div
-            className="absolute inset-0"
-            initial={{ opacity: 0, scale: 1.08 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ opacity: { duration: 1.1, delay: 0.9 }, scale: { duration: 5, ease: "easeOut", delay: 0.9 } }}
-          >
-            <Photo id="islands" />
-          </motion.div>
+      <div className="absolute bg-black shadow-[0_16px_40px_rgb(0_0_0/0.45)]" style={{ ...box(10, 20, 300, 192), padding: u(7), borderRadius: u(5) }}>
+        <div className="relative size-full">
+          <Slide slide={first} />
+          <Slide slide={second} delay={0.9} />
         </div>
-        <p className="text-center font-hand leading-none text-white" style={{ fontSize: u(20), paddingTop: u(7), paddingBottom: u(3) }}>
-          The day we rented the boat
-        </p>
       </div>
       <span className="absolute bg-black" style={box(146, 212, 28, 14)} />
       <span className="absolute bg-black" style={{ ...box(100, 225, 120, 6), borderRadius: u(3) }} />
@@ -410,7 +426,7 @@ export function SlideshowPicture() {
       >
         <Cast className="text-primary" style={{ width: u(20), height: u(20) }} />
         <span className="w-full" style={{ height: u(30) }}>
-          <Photo id="islands" />
+          <Photo photo={second.photo} />
         </span>
         <Pause fill="currentColor" strokeWidth={0} style={{ width: u(20), height: u(20) }} />
       </motion.div>
@@ -419,11 +435,12 @@ export function SlideshowPicture() {
 }
 
 export function EndPicture() {
+  const [first, second, third] = LAST_PRINTS;
   return (
     <>
-      <Print photo="mountains" caption="Lofoten" left={14} top={18} width={146} turn={-6} delay={0.05} />
-      <Print photo="islands" caption="Croatia" left={160} top={34} width={146} turn={5} delay={0.2} />
-      <Print photo="beach" caption="Where to next?" left={76} top={126} width={164} turn={-2} delay={0.35} />
+      <Print photo={first} left={14} top={18} width={146} turn={-6} delay={0.05} />
+      <Print photo={second} left={160} top={34} width={146} turn={5} delay={0.2} />
+      <Print photo={third} left={76} top={126} width={164} turn={-2} delay={0.35} />
     </>
   );
 }
