@@ -169,6 +169,8 @@ export async function sendNoticeEmail(to: string, subject: string, text: string)
         subject,
         textbody: text,
       }),
+      // The daily job waits for this mail before it sends the reminders.
+      signal: AbortSignal.timeout(15_000),
     });
     if (!res.ok) console.error("email: ZeptoMail notice send failed:", res.status);
     return res.ok;
