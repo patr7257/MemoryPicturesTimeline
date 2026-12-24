@@ -11,10 +11,10 @@ import { families, familyPeople, members, people, pushSubscriptions } from "@/db
 import { getViewerOrNull } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
 import { fail, type ActionResult } from "@/lib/action-result";
-import { sendInviteEmail } from "@/lib/email";
 import { cleanFamilyName, isUuid } from "@/lib/family-admin";
 import { FAMILY_FULL, familyChangeAllowed } from "@/lib/home-family";
-import { buildLoginUrl, isValidEmail, normalizeEmail } from "@/lib/members";
+import { sendInvite } from "@/lib/invite-server";
+import { isValidEmail, normalizeEmail } from "@/lib/members";
 import { decideRemove, decideRole, NOT_FAMILY_ADMIN, PERSON_GONE, type FamilyMemberFacts, type FamilyRole } from "@/lib/own-family";
 import { PERSON_NAME_MAX } from "@/lib/signup";
 
@@ -57,11 +57,6 @@ async function asAdmin<T extends object>(
   }
 }
 
-async function mailInvite(email: string, inviter: string): Promise<boolean> {
-  const url = buildLoginUrl(process.env.BETTER_AUTH_URL);
-  return url ? sendInviteEmail(email, inviter, url) : false;
-}
-
 export async function renameOwnFamily(familyId: string, name: string): Promise<ActionResult> {
   const clean = cleanFamilyName(name);
   if (!clean.ok) return fail(clean.error);
@@ -82,7 +77,7 @@ export async function addToOwnFamily(input: {
   if (name.length > PERSON_NAME_MAX) return fail(`Keep the name to ${PERSON_NAME_MAX} characters or fewer`);
   const email = normalizeEmail(input.email);
   if (email && !isValidEmail(email)) return fail("Enter a valid email address");
-  const added = await asAdmin<{ inviter: string }>(input.familyId, async (tx, viewer, list) => {
+  const added = await asAdmin<{ memberId: string | null; inviter: string }>(input.familyId, async (tx, viewer, list) => {
     const ids = Array.from(new Set(list.map((m) => m.personId)));
     if (!familyChangeAllowed(ids, [...ids, "new-person"])) return fail(FAMILY_FULL);
     if (email) {
@@ -91,26 +86,32 @@ export async function addToOwnFamily(input: {
     }
     const [person] = await tx.insert(people).values({ name, selfRun: true }).returning({ id: people.id });
     await tx.insert(familyPeople).values({ familyId: input.familyId, personId: person.id });
-    if (email) await tx.insert(members).values({ email, personId: person.id, invitedBy: viewer.userId });
-    return { ok: true, inviter: viewer.name };
+    if (!email) return { ok: true, memberId: null, inviter: viewer.name };
+    const [login] = await tx
+      .insert(members)
+      .values({ email, personId: person.id, invitedBy: viewer.userId })
+      .returning({ id: members.id });
+    return { ok: true, memberId: login.id, inviter: viewer.name };
   });
   if (!added.ok) return added;
-  return { ok: true, mailSent: email ? await mailInvite(email, added.inviter) : null };
+  if (!added.memberId) return { ok: true, mailSent: null };
+  const sent = await sendInvite({ memberId: added.memberId, by: added.inviter, familyId: input.familyId });
+  return { ok: true, mailSent: sent.ok };
 }
 
 // Invites someone already in the family who has no login yet, or sends the
-// mail again when they have one.
+// invitation again (email may then be empty) while they have not logged in.
 export async function inviteInOwnFamily(input: {
   familyId: string;
   personId: string;
   email: string;
 }): Promise<ActionResult> {
   const email = normalizeEmail(input?.email);
-  const done = await asAdmin<{ to: string; inviter: string }>(input.familyId, async (tx, viewer, list) => {
+  const done = await asAdmin<{ memberId: string; inviter: string; again: boolean }>(input.familyId, async (tx, viewer, list) => {
     const target = list.find((m) => m.personId === input.personId);
     if (!target) return fail(PERSON_GONE);
-    const [login] = await tx.select({ email: members.email }).from(members).where(eq(members.personId, target.personId));
-    if (login) return { ok: true, to: login.email, inviter: viewer.name };
+    const [login] = await tx.select({ id: members.id }).from(members).where(eq(members.personId, target.personId));
+    if (login) return { ok: true, memberId: login.id, inviter: viewer.name, again: true };
     if (!isValidEmail(email)) return fail("Enter a valid email address");
     const inserted = await tx
       .insert(members)
@@ -118,10 +119,12 @@ export async function inviteInOwnFamily(input: {
       .onConflictDoNothing({ target: members.email })
       .returning({ id: members.id });
     if (inserted.length === 0) return fail(EMAIL_TAKEN);
-    return { ok: true, to: email, inviter: viewer.name };
+    return { ok: true, memberId: inserted[0].id, inviter: viewer.name, again: false };
   });
   if (!done.ok) return done;
-  return (await mailInvite(done.to, done.inviter)) ? { ok: true } : fail("They can sign in, but the mail could not be sent");
+  const sent = await sendInvite({ memberId: done.memberId, by: done.inviter, familyId: input.familyId, again: done.again });
+  if (sent.ok || done.again) return sent;
+  return fail(`They can log in, but no invitation went out. ${sent.error}`);
 }
 
 export async function setOwnFamilyRole(familyId: string, personId: string, role: FamilyRole): Promise<ActionResult> {

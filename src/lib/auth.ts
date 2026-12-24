@@ -8,6 +8,8 @@ import { members } from "@/db/schema";
 import { loginAllowed } from "@/lib/access-policy";
 import { isSignupLink, mailedLinkFromVerifyUrl } from "@/lib/app-shell";
 import { sendMagicLinkEmail } from "@/lib/email";
+import { inviteLink } from "@/lib/invite-plugin";
+import { findInvite } from "@/lib/invite-server";
 import { signupOpen } from "@/lib/signup";
 import { hasPendingSignup } from "@/lib/signup-server";
 
@@ -70,6 +72,8 @@ export const auth = betterAuth({
       storeOTP: "hashed",
       sendVerificationOTP: async () => {},
     }),
+    // The button behind an invitation mail (src/lib/invite.ts).
+    inviteLink(findInvite),
     passkey({
       rpID: process.env.PASSKEY_RP_ID ?? "localhost",
       rpName: "Vacation Timeline",

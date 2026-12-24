@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanSignup, MAX_REQUESTS_PER_HOUR, RESEND_AFTER_MS, SIGNUP_TTL_MS, signupExpired, signupOpen, signupStep } from "./signup";
+import { afterSignup, cleanSignup, MAX_REQUESTS_PER_HOUR, RESEND_AFTER_MS, SIGNUP_TTL_MS, signupExpired, signupOpen, signupStep } from "./signup";
 
 const NOW = new Date(Date.UTC(2027, 0, 5, 12, 0, 0));
 const ago = (ms: number) => new Date(NOW.getTime() - ms);
@@ -9,6 +9,17 @@ describe("signupOpen", () => {
   it("opens only on exactly 1", () => {
     expect(signupOpen({ SIGNUP_OPEN: "1" })).toBe(true);
     for (const v of [undefined, "", "0", "true", "1 "]) expect(signupOpen({ SIGNUP_OPEN: v })).toBe(false);
+  });
+});
+
+describe("afterSignup", () => {
+  it("shows the plans once, to a family made just now on the web", () => {
+    expect(afterSignup("created", false)).toBe("/signup/plan");
+    expect(afterSignup("exists", false)).toBe("/timeline");
+    expect(afterSignup("none", false)).toBe("/timeline");
+  });
+  it("never shows prices in the iPhone app", () => {
+    for (const result of ["created", "exists", "none"] as const) expect(afterSignup(result, true)).not.toBe("/signup/plan");
   });
 });
 

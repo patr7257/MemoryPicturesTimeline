@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 
 import { AppLinkChoices } from "@/components/auth/AppLinkChoices";
+import { InviteCard } from "@/components/invite/InviteCard";
 import { buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -11,9 +12,9 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { appLinkTarget } from "@/lib/app-shell";
+import { appLinkTarget, INVITE_PARAM } from "@/lib/app-shell";
 
-// Where the sign-in mail lands. No session needed, and loading it does not use
+// Where the sign-in mail and the invitation mail land. No session needed, and loading it does not use
 // up the token (only the verify URL does). The token is in the query, so the
 // page never sends a referrer.
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ export default async function AppLinkPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const sp = await searchParams;
+  const invite = first(sp[INVITE_PARAM]);
+  if (invite) return <InviteCard token={invite} />;
   let target: ReturnType<typeof appLinkTarget> = null;
   try {
     target = appLinkTarget(first(sp.token), first(sp.callbackURL), await requestOrigin());
