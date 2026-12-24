@@ -139,6 +139,7 @@
         requestId: effect.requestId,
         status: result.status,
         slides: result.body && result.body.slides,
+        settings: result.body && result.body.settings,
       });
     });
   }

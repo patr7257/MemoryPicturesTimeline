@@ -9,7 +9,7 @@ import type { Billing } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
 
 import { Scene, Stamp } from "./PlanArt";
-import { BillingSwitch, FreeState, PaidButton } from "./plan-parts";
+import { BillingSwitch, FreeState, PaidButton, PlanCounts } from "./plan-parts";
 import { Tape, type FamilyCard, type PersonCard } from "./PlanShelves";
 
 export type PickerText = {
@@ -95,8 +95,7 @@ export function PlanPicker({
                   </>
                 ) : (
                   <>
-                    <p className="mt-3 text-xl font-bold tabular-nums">{plan.room}</p>
-                    <p className="text-sm text-pretty">{plan.roomNote}</p>
+                    <PlanCounts counts={plan.counts} className="mt-3" />
                     <p className="mt-2 text-sm text-pretty text-muted-foreground">{plan.line}</p>
                   </>
                 )}

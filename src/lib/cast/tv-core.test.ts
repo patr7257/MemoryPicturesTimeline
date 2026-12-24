@@ -355,6 +355,17 @@ describe("the slideshow list", () => {
     msg("a", { type: "play", show });
   });
 
+  it("lets the server's seconds and notes win over the phone's", () => {
+    const { requestId } = of("fetchSlides")[0];
+    dispatch({ type: "slides", requestId, status: 200, slides: slides(2), settings: { showInfo: false, seconds: 7 } });
+    expect(screen().showInfo).toBe(false);
+    ready();
+    wait(6_000);
+    expect(screen().index).toBe(0);
+    wait(1_500);
+    expect(screen().index).toBe(1);
+  });
+
   it("is asked for again after a network failure", () => {
     dispatch({ type: "slides", requestId: of("fetchSlides")[0].requestId, status: 0 });
     expect(sent()).toContainEqual({ to: "a", message: { v: 1, type: "error", code: "load_failed" } });

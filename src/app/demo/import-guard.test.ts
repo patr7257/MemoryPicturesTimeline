@@ -90,6 +90,10 @@ const SHUT: Record<string, { file: string; proof: RegExp }[]> = {
   "src/components/vacations/VacationsOverview.tsx": [
     { file: "src/components/vacations/VacationsOverview.tsx", proof: /demo\s*\? \{ onQuickEdit: demo\.ask, onDelete: demo\.ask \}/ },
   ],
+  // Outside the app's layout there is no provider, and the hook stops there.
+  "src/components/upgrade/useUpgrade.tsx": [
+    { file: "src/components/upgrade/useUpgrade.tsx", proof: /if \(!locked\) return false;[\s\S]*void loadFamilyOffer\(limit\)/ },
+  ],
   // These three are never mounted here.
   "src/components/vacations/VacationForm.tsx": [
     { file: "src/components/vacations/VacationsOverview.tsx", proof: /creating && !demo && \(\s*<VacationForm/ },
@@ -124,6 +128,7 @@ const TALKS: Record<string, string> = {
   "src/components/demo/signup-state.ts": "asks /signup/state whether sign-up is open",
   "src/lib/use-app-version-gate.ts": "asks /version.json which build is live",
   "src/lib/app-shell.ts": "only holds the address of a sign-in link, requests nothing",
+  "src/components/globe/flight/assets.ts": "reads the flight's picture files, the fixed list in flight-files.ts",
   "src/components/cast/CastProvider.tsx": "the provider that asks is never mounted here (checked below)",
 };
 
@@ -159,6 +164,10 @@ describe("what the example can reach", () => {
     expect(talks.filter((f) => !(f in TALKS))).toEqual([]);
     expect(source("src/lib/passport/report.ts")).toMatch(/if \(\/\^\\\/demo[^\n]*test\(window\.location\.pathname\)\) return;/);
     expect(source("src/components/trip/SavePhotoButton.tsx")).toMatch(/if \(inDemo\) return null;/);
+  });
+
+  it("has nothing locked", () => {
+    expect(ENTRIES.filter((f) => /<UpgradeProvider/.test(source(f)))).toEqual([]);
   });
 
   it("does not mount casting", () => {

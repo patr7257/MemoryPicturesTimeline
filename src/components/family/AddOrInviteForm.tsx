@@ -7,6 +7,7 @@ import { addPerson, inviteMember, setPersonFamilies } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
 import { PickSheet } from "@/components/filter/PickSheet";
 import { Button } from "@/components/ui/button";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { Input } from "@/components/ui/input";
 import { NO_FAMILY, peopleForFilter, planSubmit, submitLabel } from "@/lib/family-admin";
 import type { AdminPerson } from "@/lib/member-queries";
@@ -55,6 +56,7 @@ export function AddOrInviteForm({
   const [role, setRole] = useState("member");
   const [sendEmail, setSendEmail] = useState(defaultSendEmail);
   const [error, setError] = useState<string | null>(null);
+  const { refused, popup } = useUpgrade();
   // A person created by this form whose invite was refused: they exist even
   // while the page data has not caught up yet.
   const [created, setCreated] = useState<{ id: string; name: string; familyIds: string[] } | null>(
@@ -103,7 +105,7 @@ export function AddOrInviteForm({
           if (step === "addPerson") {
             const res = await addPerson({ name, familyIds });
             if (!res.ok) {
-              setError(res.error);
+              if (!refused(res)) setError(res.error);
               return;
             }
             id = res.id;
@@ -118,7 +120,7 @@ export function AddOrInviteForm({
           } else if (step === "setPersonFamilies") {
             const res = await setPersonFamilies(id, familyIds);
             if (!res.ok) {
-              setError(res.error);
+              if (!refused(res)) setError(res.error);
               return;
             }
           } else {
@@ -288,6 +290,7 @@ export function AddOrInviteForm({
       <Button type="submit" disabled={!plan.ok || pending} className="h-11 pointer-fine:h-8 sm:self-start">
         {inviteOnly ? "Invite" : submitLabel(input)}
       </Button>
+      {popup}
     </form>
   );
 }

@@ -13,11 +13,12 @@ Stripe on the web. Patrick's home address must not become public on the way.
 
 - The first App Store version is free and sells nothing. Anyone can start a
   family.
-- Free family: 10 vacations with 5 photos in each. No video.
+- Free family: 5 vacations with 5 photos in each, 2 people. No video. (First 10
+  vacations; changed 2026-12-24, when every plan got a number of people and vacations.)
 - Name: "Vacation Timeline", with "Vacations" under the phone icon.
 - Product domain: `vacationtimeline.com`. Moves before open sign-up, because
   passkeys are tied to the domain.
-- Existing families keep the founder plan for good: the storage of Max, and
+- Existing families keep the founder plan for good: the limits of Max, and
   every personal extra for the people in them.
 - The owner of the app sees only numbers for families they are not in.
 - A vacation is seen by its creator, the people tagged on it and those it is

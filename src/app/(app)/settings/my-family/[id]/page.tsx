@@ -54,6 +54,7 @@ export default async function OneFamilyPage({
       <div className="mt-4 space-y-8">
         {plan && (
           <FamilyDashboard
+            familyId={family.id}
             view={familyDashboard({
               planId: plan.plan,
               storage: plan.storage,

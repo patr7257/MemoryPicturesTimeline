@@ -10,6 +10,8 @@ import { Loader2, Share2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { Button } from "@/components/ui/button";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import type { CountryStats } from "@/lib/countries";
 import type { MapFills } from "@/lib/country-map-style";
 import { reportXp } from "@/lib/passport/report";
@@ -54,6 +56,9 @@ export function ShareMapButton({
 }) {
   const [busy, setBusy] = useState(false);
   const [slow, setSlow] = useState(false);
+  // Only on the example a locked page shows.
+  const { isLocked, ask, popup } = useUpgrade();
+  const locked = isLocked("countries");
 
   useEffect(() => {
     if (!busy) return;
@@ -65,6 +70,7 @@ export function ShareMapButton({
   }, [busy]);
 
   async function share() {
+    if (locked) return void ask("countries");
     if (busy || !ready) return;
     setBusy(true);
     try {
@@ -96,19 +102,23 @@ export function ShareMapButton({
   }
 
   return (
+    <>
     <Button
       type="button"
       variant="outline"
       onClick={share}
-      disabled={busy || !ready}
+      disabled={!locked && (busy || !ready)}
       aria-busy={busy}
-      aria-label="Share map"
+      aria-label={locked ? undefined : "Share map"}
       className="h-11 shrink-0 bg-card px-2.5 text-sm md:pointer-fine:h-8 md:pointer-fine:text-xs"
     >
       {slow ? <Loader2 aria-hidden className="animate-spin" /> : <Share2 aria-hidden />}
       <span>
         Share<span className="max-sm:hidden"> map</span>
       </span>
+      <PlanLock feature="countries" iconOnly />
     </Button>
+    {popup}
+    </>
   );
 }

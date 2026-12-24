@@ -34,6 +34,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import {
   NO_FAMILY,
   defaultFilter,
@@ -86,6 +87,7 @@ function PersonCard({
   const [picked, setPicked] = useState<string[]>(person.familyIds);
   const dirty = !sameSet(picked, person.familyIds);
   const hasLogin = person.logins.length > 0;
+  const { refused, popup } = useUpgrade();
 
   function saveName(e: React.FormEvent) {
     e.preventDefault();
@@ -112,7 +114,7 @@ function PersonCard({
     startTransition(async () => {
       const res = await setPersonFamilies(person.id, picked);
       if (res.ok) toast.success("Saved");
-      else toast.error(res.error);
+      else if (!refused(res)) toast.error(res.error);
     });
   }
 
@@ -286,6 +288,7 @@ function PersonCard({
           </Button>
         </div>
       )}
+      {popup}
     </li>
   );
 }

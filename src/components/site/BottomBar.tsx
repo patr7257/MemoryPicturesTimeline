@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 
 import { useAppHref } from "@/components/demo/DemoProvider";
-import { TAB_ICONS } from "@/components/site/MainTabs";
+import { TAB_FEATURES, TAB_ICONS } from "@/components/site/MainTabs";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import type { FeatureId } from "@/lib/features";
 import {
   activeSection,
   appPath,
@@ -66,7 +68,7 @@ function useLastPage(pathname: string): string | null {
   );
 }
 
-type Item = { href: Route; label: string; Icon: LucideIcon; active: boolean };
+type Item = { href: Route; label: string; Icon: LucideIcon; active: boolean; feature?: FeatureId };
 
 const ITEM = "relative flex min-h-11 flex-col items-center justify-center gap-0.5 text-[11px] font-medium whitespace-nowrap";
 
@@ -118,6 +120,7 @@ export function BottomBar() {
               label: tab.label,
               Icon: TAB_ICONS[tab.key],
               active: section === tab.key,
+              feature: TAB_FEATURES[tab.key],
             }))}
           />
         )}
@@ -176,7 +179,7 @@ function ScrollTabs({ items, itemClassName, indicator }: { items: Item[]; itemCl
         onScroll={measure}
         className="relative flex h-full snap-x snap-proximity overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {items.map(({ href, label, Icon, active: on }) => (
+        {items.map(({ href, label, Icon, active: on, feature }) => (
           // The padding leaves room for the focus ring inside the scrolling row.
           <li key={href} className={cn("flex shrink-0 grow snap-start p-1", itemClassName)}>
             <Link
@@ -193,6 +196,8 @@ function ScrollTabs({ items, itemClassName, indicator }: { items: Item[]; itemCl
               )}
               <Icon aria-hidden className="size-5" />
               {label}
+              {/* In the corner, so the tabs stay level. */}
+              {feature && <PlanLock feature={feature} iconOnly className="absolute top-1.5 right-1.5" />}
             </Link>
           </li>
         ))}

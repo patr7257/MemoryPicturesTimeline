@@ -54,14 +54,28 @@ export type SlideshowSettings = {
 export const MIN_SECONDS = 2;
 export const MAX_SECONDS = 30;
 export const DEFAULT_SETTINGS: SlideshowSettings = {
-  order: "time",
-  showInfo: true,
-  seconds: 5,
+  order: "shuffle",
+  showInfo: false,
+  seconds: 7,
   style: "projector",
   kind: "photo",
   vacationShow: "selected",
-  screenSeconds: 6,
+  screenSeconds: 7,
 };
+
+// What plays for everyone; anything else needs a plan (slideshow_own_way in features.ts).
+export const OPEN_SETTINGS = {
+  order: DEFAULT_SETTINGS.order,
+  showInfo: DEFAULT_SETTINGS.showInfo,
+  seconds: DEFAULT_SETTINGS.seconds,
+  screenSeconds: DEFAULT_SETTINGS.screenSeconds,
+} as const;
+
+// The saved choice as this person may play it. What is locked falls back and stays
+// saved, so it is there again with the plan.
+export function playableSettings(saved: SlideshowSettings, may: { ownWay: boolean; projector: boolean }): SlideshowSettings {
+  return { ...saved, ...(may.ownWay ? {} : OPEN_SETTINGS), style: may.projector ? saved.style : "simple" };
+}
 export const SETTINGS_STORAGE_KEY = "memories.slideshow.settings.v1";
 
 export function clampSeconds(value: number, fallback: number = DEFAULT_SETTINGS.seconds): number {

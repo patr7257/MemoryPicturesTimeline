@@ -7,6 +7,7 @@ import { pushDispatchLog, trips } from "@/db/schema";
 import { dailyUpkeep, recordOnThisDay } from "@/lib/notifications/announce";
 import { onThisDayPayload } from "@/lib/push/copy";
 import { tripAudienceUserIds } from "@/lib/access";
+import { usersWhoMayUse } from "@/lib/feature-access";
 import { mailCapacityWarnings } from "@/lib/capacity-mail-server";
 import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "@/lib/push/on-this-day";
 import { broadcastPush, pushEnabled } from "@/lib/push/send";
@@ -40,9 +41,10 @@ export async function POST(req: Request): Promise<Response> {
     await db.select({ id: trips.id, title: trips.title, startDate: trips.startDate }).from(trips),
     today,
   );
-  // A member is only reminded of trips they may see.
+  // A member is only reminded of trips they may see, and with a plan that holds the
+  // reminders.
   const audienceByTrip = new Map<string, string[]>();
-  for (const m of matches) audienceByTrip.set(m.id, await tripAudienceUserIds(m.id));
+  for (const m of matches) audienceByTrip.set(m.id, await usersWhoMayUse(await tripAudienceUserIds(m.id), "on_this_day"));
   await recordOnThisDay(key, audienceByTrip);
   after(dailyUpkeep);
 

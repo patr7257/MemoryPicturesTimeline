@@ -21,7 +21,8 @@ what the plans are.
   table is the account.
 - Anyone in a family may be the one who pays; someone has to. A person in two
   families is never charged twice for one family.
-- The price buys storage, not seats. A family holds at most 8 people.
+- The price is per family, not per person. (Since 2026-12-24 each plan has its own
+  number of people and vacations, `src/lib/plans.ts`.)
 - Every vacation has one home family. All its photos use that family's
   storage, whoever uploads them.
 - Plans are built with placeholder numbers (below), not verified. Issue #18
@@ -111,10 +112,10 @@ Pure decisions in `src/lib/access-policy.ts` or a new
   people, shared people, the creator and super admins. People from other
   families can still be tagged, shared in and upload.
 - `deleteFamily` refuses while the family is home to any vacation.
-- A family holds at most 8 people (`MAX_FAMILY_PEOPLE` in
+- A family holds as many people as its plan (`maxPeople` in
   `src/lib/plans.ts`). `setFamilyPeople`, `setPersonFamilies` and
   `addPerson` refuse an addition that would exceed it. A family already
-  above 8 keeps its people and can only shrink.
+  above that keeps its people and can only shrink.
 
 ### Placing existing vacations
 
@@ -217,7 +218,7 @@ Week      Photos added   Vacations created   Notes   People who signed in
   until payments exist this is how a plan is set.
 - Needs attention: unplaced vacations with a family picker per row, photos
   without a size, unsorted photos per uploader, families above their limit
-  or above 8 people, invited members who never signed in.
+  or with more people than it holds, invited members who never signed in.
 - Activity: per week for 12 weeks, photos added, vacations created, notes
   written, distinct people with a session. Plus the number of push
   subscriptions.
@@ -237,8 +238,8 @@ Members see their own family's storage on `/family` as one line with a bar
 Route `src/app/pricing/page.tsx`, outside the `(app)` group. While
 `PLANS_VERIFIED` is false it is `notFound()` for everyone but a
 signed-in super admin. Content, all from `plans.ts`: the three plans side
-by side with storage and price, what every plan includes (the whole app, up
-to 8 people, one person pays for the family), and answers to: who pays, what
+by side with storage and price, what every plan includes (the whole app,
+one person pays for the family), and answers to: who pays, what
 happens when storage is full, what happens to photos if a family stops
 paying (read-only, nothing deleted without long notice). No buy button and
 no link to any payment: purchases will happen in the iPhone app.

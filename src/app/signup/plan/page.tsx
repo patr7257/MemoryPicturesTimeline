@@ -3,11 +3,12 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { continueOnFree } from "@/app/signup/plan/actions";
+import { PlanCounts } from "@/components/subscriptions/plan-parts";
 import { SIDE_SAFE } from "@/components/public/side-safe";
 import { getViewer } from "@/lib/access";
 import { isAppUserAgent } from "@/lib/app-shell";
 import { PLANS_FOR_SALE } from "@/lib/plans";
-import { priceView, roomLabel, roomNote } from "@/lib/pricing-copy";
+import { planCounts, priceView } from "@/lib/pricing-copy";
 import { PLAN_COOKIE } from "@/lib/signup";
 import { cn } from "@/lib/utils";
 
@@ -44,8 +45,7 @@ export default async function PlanPage() {
                     <span className="font-hand text-4xl leading-none">{plan.name}</span>
                     <input type="radio" name="plan" value={plan.id} defaultChecked={free} disabled={!free} className="size-5 accent-foreground" />
                   </span>
-                  <span className="mt-4 text-2xl font-bold tabular-nums">{roomLabel(plan)}</span>
-                  <span>{roomNote(plan)}</span>
+                  <PlanCounts counts={planCounts(plan)} className="mt-4 text-xl" />
                   <span className="mt-4 font-semibold tabular-nums">
                     {price.amount} {price.per}
                   </span>

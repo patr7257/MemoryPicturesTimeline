@@ -5,7 +5,7 @@ import { SIDE_SAFE } from "@/components/public/side-safe";
 import { cn } from "@/lib/utils";
 
 import { PRICING_ISSUE_URL } from "@/lib/plans";
-import { PAGE_TEXT, PRICING_FAQ, familySizeLine } from "@/lib/pricing-copy";
+import { PAGE_TEXT, PRICING_FAQ } from "@/lib/pricing-copy";
 
 import { BILLING_TEXT, PAID_TEXT, familyCards, personCards } from "./plan-cards";
 import { PlanShelves } from "./PlanShelves";
@@ -37,7 +37,7 @@ export function SubscriptionsView({ signedIn, showPlaceholderNotice }: { signedI
           ...PAID_TEXT,
           recommended: PAGE_TEXT.recommended,
           familyHeading: PAGE_TEXT.familyHeading,
-          familyIntro: `${PAGE_TEXT.familyIntro} ${familySizeLine()}.`,
+          familyIntro: PAGE_TEXT.familyIntro,
           personHeading: PAGE_TEXT.personHeading,
           personIntro: PAGE_TEXT.personIntro,
           freeAction: signedIn ? PAGE_TEXT.freeActionSignedIn : PAGE_TEXT.freeAction,

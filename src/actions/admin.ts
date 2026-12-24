@@ -8,7 +8,8 @@ import { families, trips } from "@/db/schema";
 import { getViewerOrNull } from "@/lib/access";
 import { type AdminStore, setFamilyPlanCore, setTripHomeFamilyCore } from "@/lib/admin-actions-core";
 import { fail, type ActionResult } from "@/lib/action-result";
-import { familyUsage } from "@/lib/usage-queries";
+import { vacationFits } from "@/lib/quota";
+import { familyUsage, peopleIn, vacationsIn } from "@/lib/usage-queries";
 
 const GENERIC = "Something went wrong. Try again.";
 
@@ -16,8 +17,9 @@ const store: AdminStore = {
   async findFamilyForPlan(familyId) {
     const [family] = await getDb().select({ plan: families.plan }).from(families).where(eq(families.id, familyId));
     if (!family) return null;
-    const usage = (await familyUsage([familyId])).get(familyId);
-    return { plan: family.plan, usedBytes: usage?.usedBytes ?? 0, unmeasured: usage?.unmeasured ?? 0 };
+    const [usages, people, vacations] = await Promise.all([familyUsage([familyId]), peopleIn(familyId), vacationsIn(familyId)]);
+    const usage = usages.get(familyId);
+    return { plan: family.plan, usedBytes: usage?.usedBytes ?? 0, unmeasured: usage?.unmeasured ?? 0, people, vacations };
   },
   async updatePlan(familyId, planId) {
     await getDb().update(families).set({ plan: planId }).where(eq(families.id, familyId));
@@ -27,12 +29,16 @@ const store: AdminStore = {
     return rows.length > 0;
   },
   async placeTrip(tripId, familyId) {
-    const rows = await getDb()
-      .update(trips)
-      .set({ familyId })
-      .where(and(eq(trips.id, tripId), isNull(trips.familyId)))
-      .returning({ id: trips.id });
-    return rows.length;
+    return getDb().transaction(async (tx) => {
+      const [family] = await tx.select({ plan: families.plan }).from(families).where(eq(families.id, familyId)).for("update");
+      if (!vacationFits(family?.plan ?? "free", await vacationsIn(familyId, tx))) return "full" as const;
+      const rows = await tx
+        .update(trips)
+        .set({ familyId })
+        .where(and(eq(trips.id, tripId), isNull(trips.familyId)))
+        .returning({ id: trips.id });
+      return rows.length;
+    });
   },
 };
 

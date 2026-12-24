@@ -11,7 +11,7 @@ import { subscriptionAddress } from "@/lib/subscription-tabs";
 import { Bar } from "./FamilyStorage";
 import { UpgradeLink } from "./UpgradeLink";
 
-export function FamilyDashboard({ view }: { view: Dashboard }) {
+export function FamilyDashboard({ familyId, view }: { familyId: string; view: Dashboard }) {
   const { storage } = view;
   return (
     <section aria-labelledby="family-plan" className="flex flex-col gap-3">
@@ -40,7 +40,7 @@ export function FamilyDashboard({ view }: { view: Dashboard }) {
               </span>
               {storage.bar && <span className="text-sm text-muted-foreground">{storage.bar.percentText}</span>}
             </p>
-            <Limit card={storage} thick />
+            <Limit familyId={familyId} card={storage} thick />
           </>
         )}
         {view.managedBy && <p className="text-sm text-pretty text-muted-foreground">{view.managedBy}</p>}
@@ -49,7 +49,7 @@ export function FamilyDashboard({ view }: { view: Dashboard }) {
       <Tiles className="lg:grid-cols-2">
         {view.limits.map((c) => (
           <Tile key={c.kind} label={c.label} value={c.text}>
-            <Limit card={c} />
+            <Limit familyId={familyId} card={c} />
           </Tile>
         ))}
       </Tiles>
@@ -64,7 +64,15 @@ export function FamilyDashboard({ view }: { view: Dashboard }) {
 }
 
 // The bar of one limit, what it means, and the way to more.
-function Limit({ card: { kind, label, text, bar, note, upgrade }, thick = false }: { card: LimitCard; thick?: boolean }) {
+function Limit({
+  familyId,
+  card: { kind, label, text, bar, note, upgrade },
+  thick = false,
+}: {
+  familyId: string;
+  card: LimitCard;
+  thick?: boolean;
+}) {
   return (
     <>
       {bar && (
@@ -82,7 +90,7 @@ function Limit({ card: { kind, label, text, bar, note, upgrade }, thick = false 
       )}
       {upgrade && (
         <WebOnly>
-          <UpgradeLink kind={kind} />
+          <UpgradeLink kind={kind} familyId={familyId} />
         </WebOnly>
       )}
     </>

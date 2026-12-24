@@ -7,10 +7,10 @@ import { FamilyStorage } from "@/components/family/FamilyStorage";
 import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
 import { AddressTabs } from "@/components/ui/address-tabs";
 import { TabsContent } from "@/components/ui/tabs";
-import type { StorageInfo, VacationCount } from "@/lib/family-storage";
+import type { FamilyLimits, StorageInfo, VacationCount } from "@/lib/family-storage";
 import type { PersonAccess } from "@/lib/person-access";
 import { planOf } from "@/lib/plans";
-import { PAGE_TEXT } from "@/lib/pricing-copy";
+import { PAGE_TEXT, PERSON_PLAN_COPY } from "@/lib/pricing-copy";
 import { activeFamilyPlan, activePersonPlan, markCards, SUBSCRIPTION_TABS, type SubscriptionTab } from "@/lib/subscription-tabs";
 
 import { BILLING_TEXT, PAID_TEXT, familyCards, personCards } from "./plan-cards";
@@ -21,8 +21,10 @@ import { WebOnly } from "./WebOnly";
 export type FamilySubscription = {
   name: string;
   plan: string | null;
-  // For a plan that counts vacations; the storage is shown otherwise.
+  // For a plan that counts photos too; the storage is shown otherwise.
   counts: VacationCount | undefined;
+  // People and vacations against the plan, on every plan.
+  limits: FamilyLimits;
   storage: StorageInfo | undefined;
   isAdmin: boolean;
   // The admins this viewer may see, by name.
@@ -57,6 +59,8 @@ export function SubscriptionSettings({
             <ActivePlan name={person.badge}>
               {access.reason === "founder-family" ? (
                 <p>Full access for free, because you are in a founder family. It is yours for as long as you are in it.</p>
+              ) : access.reason === "own-plan" ? (
+                <p>{PERSON_PLAN_COPY[access.planId].line}</p>
               ) : (
                 <p>
                   Countries, reminders and all slideshows are available to you.

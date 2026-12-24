@@ -109,7 +109,9 @@ export type CastSlide =
   | { key: string; kind: "photo"; photo: CastPhoto }
   | { key: string; kind: "vacation"; screen: VacationScreen; dates: string };
 // GET /api/cast/slideshow?kind=&order=&vacationShow=&seed=&(tripId=|personIds=a,b&familyId=&match=all)
-export type CastSlideshowResponse = { slides: CastSlide[] };
+// settings: in place of what the phone asked for, for someone whose plan does not
+// hold their own choice.
+export type CastSlideshowResponse = { slides: CastSlide[]; settings?: Pick<CastShow, "showInfo" | "seconds"> };
 // GET /api/cast/img/[id]/[size], size 400 or 1200.
 
 // ---- The iPhone app's own plugin, called through window.Capacitor. ----

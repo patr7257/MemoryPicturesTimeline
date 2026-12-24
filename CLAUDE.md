@@ -150,10 +150,28 @@ multi-tenancy work.
   vacations, photos and notes are invisible to them unless they share a family
   or are tagged, and only numbers show on `/admin`. Every new query for super
   admins must keep this (`peopleScope`, `visibleTripIds`, `selfRunUserIds`).
-- **Counted limits**: the Free plan holds `maxVacations` with
-  `maxPhotosPerVacation` each (`src/lib/quota.ts`), checked under a lock on
-  create, finalize, and on move and home family change. The refusal texts name
-  no plan or price: they also show in the iPhone app.
+- **Counted limits**: every family plan holds `maxPeople` (everyone in the
+  family, with or without a login) and `maxVacations`, and Free also
+  `maxPhotosPerVacation`; founder has the limits of Max. Checked under a lock on
+  the family's row wherever people or vacations are added or a vacation changes
+  home family (`src/lib/quota.ts`, `familiesOverCap` in `src/lib/home-family.ts`).
+  A family above a limit keeps everything, may shrink and edit, and cannot add. The
+  refusal texts name no plan or price: they also show in the iPhone app. A refusal
+  carries `limit` (`src/lib/action-result.ts`), which opens the upgrade popup.
+- **Personal plans and locks**: `src/lib/features.ts` is the one list of what needs a
+  personal plan. `PERSON_PLANS_ENFORCED` in `src/lib/plans.ts` is the switch, off:
+  everybody may use everything and nothing looks locked (its comment says what must
+  be true first). Who may do what always comes from `effectivePersonAccess`; the
+  server asks `mayUse` or `refuseFeature` (`src/lib/feature-access.ts`), a job for
+  many people `usersWhoMayUse`. What is bought plugs in at `src/lib/payments.ts`
+  and nowhere else. A locked thing stays where it is with `PlanLock` and opens the
+  popup through `useUpgrade` (`src/components/upgrade`), which also opens it for a
+  family's limits (`refused(res)`, `FamilyUpgradeButton`); never hide or disable it.
+  The words and prices are built on the server (`src/lib/upgrade.ts`), without price,
+  button or link in the iPhone app. Data stays when access ends, and countries keep
+  filling in. The example has no `UpgradeProvider`, so nothing there is locked. To
+  look at it under `pnpm dev`: `/dev/plan?as=basic`, `explorer` or `globetrotter`,
+  and `?as=off` (`src/lib/plan-preview.ts`, dead in production).
 - **Slideshow**: `/slideshow` has two kinds. The photo slideshow shows one
   photo at a time (projector or plain fade). The vacation slideshow walks
   through the vacations with screens of at most four photos and the note
@@ -161,7 +179,9 @@ multi-tenancy work.
   every photo, four per screen). Both run on `SlideshowPlayer` over a list
   of slide ids; screen building and settings are pure in
   `src/lib/slideshow.ts`, data comes viewer-scoped from
-  `src/lib/slideshow-queries.ts` (`visibleTripsWhere`).
+  `src/lib/slideshow-queries.ts` (`visibleTripsWhere`). It starts shuffled, photos
+  only, `OPEN_SETTINGS` seconds each; anything else needs a plan
+  (`playableSettings`, and `castShow` for the TV).
 - **Search**: the timeline header filters vacations on the client (title,
   place, note, tagged people, year; `searchYears` in `src/lib/trip-search.ts`,
   which also folds case, accents and the Danish letters), kept in the URL as
@@ -441,23 +461,22 @@ multi-tenancy work.
   (`src/lib/use-app-version-gate.ts`) and show "A new version is ready"
   (`UpdateBanner`), or reload by themselves while hidden and idle. Anything
   holding work a reload would lose sets `data-unsaved-work` on its root.
-- **The family is the customer**: a family pays for storage, not for seats
-  or (so far) features. Every vacation has one home family
+- **The family is the customer**: a family pays once for its room (people,
+  vacations, storage), not per person and not for features. Every vacation has one home family
   (`trips.family_id`), the active family on create; the edit form
   can move it to the active family;
   it decides whose storage holds the photos and never who sees the vacation.
   Rules in `src/lib/home-family.ts` (pure, tested): a member picks only a
   family they are in, a super admin any; a member in no family cannot create
-  a vacation. A family holds at most `MAX_FAMILY_PEOPLE` people
-  (`familiesOverCap`; one above the cap may only shrink). `deleteFamily`
+  a vacation. `deleteFamily`
   refuses while the family is home to a vacation. A null `family_id` means
   "not placed yet" and exists only for vacations older than this rule;
   `pnpm backfill:home-family` places the clear ones (dry run; writes only
   with `BACKFILL_HOME_FAMILY_APPLY=1`), the rest are placed on `/admin`.
 - **Plans and the storage limit**: every number (plan sizes, prices, the
-  people cap, the R2 rate) lives in `src/lib/plans.ts`; never type one
+  counts of people and vacations, the R2 rate) lives in `src/lib/plans.ts`; never type one
   into copy. `families.plan` holds a plan id; the existing families are on
-  `founder` (the storage of Max, not for sale, and full personal access for
+  `founder` (the limits of Max, not for sale, and full personal access for
   everyone in one: `effectivePersonAccess` in `src/lib/person-access.ts`). `PLANS_VERIFIED` is true: `/subscriptions` (family and
   personal plans; payment does not exist yet) is public. While false it is a 404 for everyone
   but a super admin. `photos.bytes` is the stored size (original plus both

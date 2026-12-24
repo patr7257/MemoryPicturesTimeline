@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import type { ActionResult } from "@/lib/action-result";
 import { loginRights } from "@/lib/members";
 import type { OwnFamilyPerson } from "@/lib/own-family-queries";
@@ -58,6 +59,7 @@ export function OwnFamilyAdmin({
   // The open row, with the address typed there for someone without a login.
   const [editing, setEditing] = useState<{ id: string; email: string } | null>(null);
   const [removing, setRemoving] = useState<OwnFamilyPerson | null>(null);
+  const { refused, popup } = useUpgrade();
   const [inviting, setInviting] = useState(inviteOpen);
   // A refusal stays on the page as text, in the form or the row it is about.
   const [error, setError] = useState<{ in: "form" | "row"; text: string } | null>(null);
@@ -84,7 +86,7 @@ export function OwnFamilyAdmin({
     start(async () => {
       const res = await addToOwnFamily({ familyId, name, email });
       if (!res.ok) {
-        setError({ in: "form", text: res.error });
+        if (!refused(res)) setError({ in: "form", text: res.error });
         return;
       }
       if (res.mailSent === false) toast.warning(`${name.trim()} is added, but the invitation could not be sent. Try Send again.`);
@@ -125,6 +127,7 @@ export function OwnFamilyAdmin({
             <Button type="submit" className="h-11 self-start px-5 text-sm" disabled={pending}>
               {email.trim() ? "Add and invite" : "Add"}
             </Button>
+            {popup}
           </form>
         }
       >

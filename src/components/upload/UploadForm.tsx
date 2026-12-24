@@ -8,6 +8,7 @@ import { toast } from "@/lib/toast";
 
 import { createTrip } from "@/actions/trips";
 import { NO_FAMILY, NO_FAMILY_ADMIN } from "@/lib/home-family";
+import type { UpgradeReason } from "@/lib/action-result";
 import { parseExif, type ClientExif } from "@/lib/exif-client";
 import type { PersonRef, TripOption } from "@/lib/queries";
 import {
@@ -28,6 +29,7 @@ import { initialTagged, needsSomeone } from "@/lib/share-rules";
 import { draftError, emptyDraft } from "@/lib/vacations-view";
 import { SORT_LATER, TripPicker } from "@/components/upload/TripPicker";
 import { UploadAudience } from "@/components/upload/UploadAudience";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { NewVacationSharing, useNewSharing } from "@/components/vacations/NewVacationSharing";
 import type { PickerFamily } from "@/components/vacations/PeoplePicker";
 import { NoFamilyNote } from "@/components/vacations/NoFamilyNote";
@@ -57,9 +59,9 @@ function useScriptReady(): boolean {
   return useSyncExternalStore(noopSubscribe, () => true, () => false);
 }
 
-async function serverError(res: Response): Promise<string | null> {
-  const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return body?.error ?? null;
+async function serverError(res: Response): Promise<({ error: string } & UpgradeReason) | null> {
+  const body = (await res.json().catch(() => null)) as { error?: string } & UpgradeReason | null;
+  return body?.error ? { ...body, error: body.error } : null;
 }
 
 export function UploadForm({
@@ -91,6 +93,8 @@ export function UploadForm({
   const [created, setCreated] = useState<TripOption | null>(null);
   const [files, setFiles] = useState<FileState[]>([]);
   const [busy, setBusy] = useState(false);
+  // Opens the upgrade popup when the family's plan is full.
+  const { refused, popup } = useUpgrade();
   // The photo picker is open and has not handed photos back yet. On iPhone
   // the picker converts every photo before anything arrives, which can take
   // a while for a big selection.
@@ -161,7 +165,7 @@ export function UploadForm({
       if (!res.ok) {
         // A refusal (say, a tag outside the viewer's families): nothing was
         // written, the form keeps its values and the error stays until dismissed.
-        toast.error(res.error, { duration: Infinity, closeButton: true });
+        if (!refused(res)) toast.error(res.error, { duration: Infinity, closeButton: true });
         return null;
       }
       const id = res.id;
@@ -225,7 +229,9 @@ export function UploadForm({
         );
         status = presignRes.status;
         if (!presignRes.ok) {
-          fromServer = await serverError(presignRes);
+          const refusal = await serverError(presignRes);
+          fromServer = refusal?.error ?? null;
+          if (refusal) refused(refusal);
           throw new Error("presign refused");
         }
         const presign = (await presignRes.json()) as { photoId: string; key: string; url: string };
@@ -276,7 +282,9 @@ export function UploadForm({
       if (!finalizeRes.ok) {
         // Refused for size: the original is kept on purpose, but the retry starts at presign again.
         if (status === 413) patchFile(index, { photoId: undefined, key: undefined });
-        fromServer = await serverError(finalizeRes);
+        const refusal = await serverError(finalizeRes);
+        fromServer = refusal?.error ?? null;
+        if (refusal) refused(refusal);
         throw new Error("finalize refused");
       }
       patchFile(index, { status: "done" });
@@ -503,6 +511,7 @@ export function UploadForm({
           </p>
         )}
       </div>
+      {popup}
     </div>
   );
 }

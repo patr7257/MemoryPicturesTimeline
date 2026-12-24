@@ -3,7 +3,7 @@
 // access-policy.ts, never from the tier name.
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, ne } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import { members, people, personCountries } from "@/db/schema";
@@ -65,6 +65,17 @@ export async function getPersonCountries(
     )
     .orderBy(asc(personCountries.countryKey));
   return { tier, marks: rows as CountryMark[] };
+}
+
+// How many countries a person has on their map, visited or wished for. For someone
+// whose plan does not open the page: the number only, of their own map.
+export async function countOwnCountries(viewer: Viewer): Promise<number> {
+  if (viewer.personId === null) return 0;
+  const [row] = await getDb()
+    .select({ n: count() })
+    .from(personCountries)
+    .where(and(eq(personCountries.personId, viewer.personId), ne(personCountries.status, "dismissed")));
+  return Number(row?.n ?? 0);
 }
 
 // The multi-person read: visited rows only (never wishlist or dismissed, also

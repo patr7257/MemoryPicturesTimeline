@@ -24,6 +24,11 @@ vi.mock("@/lib/usage-bar", () => vi.importActual("../../lib/usage-bar"));
 vi.mock("@/components/admin/parts", () => vi.importActual("../admin/parts"));
 vi.mock("@/components/demo/AccountNeededSheet", () => ({ useInAppShell: () => shell.inApp }));
 vi.mock("@/components/subscriptions/WebOnly", () => vi.importActual("../subscriptions/WebOnly"));
+vi.mock("@/components/upgrade/useUpgrade", () => ({
+  useUpgrade: () => ({ refused: () => false, popup: null }),
+  FamilyUpgradeButton: ({ limit, label }: { limit: object; label: string }) =>
+    createElement("button", { "aria-label": label, "data-limit": JSON.stringify(limit) }, "Upgrade"),
+}));
 vi.mock("@/components/family/AddOrInviteForm", () => ({ AddOrInviteForm: () => "the invite form" }));
 vi.mock("@/components/family/ColorSwatches", () => vi.importActual("./ColorSwatches"));
 vi.mock("@/components/family/FamilyChecks", () => vi.importActual("./FamilyChecks"));
@@ -163,6 +168,7 @@ describe("the dashboard", () => {
   const board = (showPlans: boolean, people = 2) =>
     renderToStaticMarkup(
       createElement(FamilyDashboard, {
+        familyId: "f1",
         view: familyDashboard({
           planId: "plus",
           storage: { usedBytes: 1024 ** 3, limitBytes: 20 * 1024 ** 3, fraction: 0.05, overLimit: false, full: false },
@@ -176,11 +182,11 @@ describe("the dashboard", () => {
     );
   const LINK = "/settings/subscription?tab=family";
 
-  it("leads to the subscriptions, and from the card that is running out when one is", () => {
+  it("leads to the subscriptions, and to the popup from the card that is running out when one is", () => {
     expect(board(true)).toContain("See all subscriptions");
     expect(board(true, 5)).toContain('aria-label="Upgrade for more family members"');
     expect(board(true, 5)).not.toContain("See all subscriptions");
-    expect(board(true, 5).split(LINK)).toHaveLength(2);
+    expect(board(true, 5).replaceAll("&quot;", '"')).toContain(JSON.stringify({ kind: "people", familyId: "f1" }));
   });
 
   it("has no way there in the iPhone app, also when the server did not recognise it", () => {

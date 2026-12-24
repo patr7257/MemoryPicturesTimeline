@@ -8,6 +8,8 @@ import { Globe, Images, MapPin, Plane, Stamp, type LucideIcon } from "lucide-rea
 
 import { useAppHref } from "@/components/demo/DemoProvider";
 import { Button } from "@/components/ui/button";
+import { PlanLock } from "@/components/upgrade/PlanLock";
+import type { FeatureId } from "@/lib/features";
 import { activeSection, appPath, NAV_TABS, tabSection, type TabKey } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +21,10 @@ export const TAB_ICONS: Record<TabKey, LucideIcon> = {
   countries: Globe,
 };
 
+// The tabs that need a personal plan. They open all the same: the page shows what
+// it would be.
+export const TAB_FEATURES: Partial<Record<TabKey, FeatureId>> = { countries: "countries" };
+
 export function MainTabs() {
   const section = tabSection(activeSection(appPath(usePathname())));
   const toHref = useAppHref();
@@ -27,6 +33,7 @@ export function MainTabs() {
       {NAV_TABS.map((tab) => {
         const Icon = TAB_ICONS[tab.key];
         const active = section === tab.key;
+        const feature = TAB_FEATURES[tab.key];
         return (
           <Button
             key={tab.key}
@@ -41,6 +48,7 @@ export function MainTabs() {
           >
             <Icon aria-hidden data-slot="icon" className="hidden lg:block" />
             {tab.label}
+            {feature && <PlanLock feature={feature} iconOnly />}
           </Button>
         );
       })}

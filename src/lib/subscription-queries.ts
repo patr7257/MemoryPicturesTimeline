@@ -11,6 +11,8 @@ import { getVisiblePeople } from "@/lib/family-queries";
 import { familyStorageViews } from "@/lib/family-storage";
 import { loadFamilyStorage } from "@/lib/family-storage-queries";
 import { vacationCounts } from "@/lib/own-family-queries";
+import { planOf } from "@/lib/plans";
+import { peopleIn, vacationsIn } from "@/lib/usage-queries";
 
 // Who manages a family: its own admins when it runs itself, otherwise the super
 // admins, of whom a viewer is only told the ones they may see.
@@ -39,15 +41,19 @@ export async function getFamilySubscription(viewer: Viewer, familyId: string): P
     .from(families)
     .where(eq(families.id, familyId));
   if (!row) return null;
-  const [admins, storage, counts] = await Promise.all([
+  const [admins, storage, counts, people, vacations] = await Promise.all([
     adminsOf(viewer, familyId, row.selfRun),
     familyStorageViews([familyId], loadFamilyStorage),
     vacationCounts([familyId]),
+    peopleIn(familyId),
+    vacationsIn(familyId),
   ]);
+  const plan = planOf(row.plan);
   return {
     name: row.name,
     plan: row.plan,
     counts: counts[familyId],
+    limits: { people: { used: people, max: plan.maxPeople }, vacations: { used: vacations, max: plan.maxVacations } },
     storage: storage[familyId],
     isAdmin: row.selfRun ? admins.some((a) => a.id === viewer.personId) : isSuperAdmin(viewer),
     admins: admins.map((a) => a.name),

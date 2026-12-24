@@ -10,6 +10,7 @@ import { toast } from "@/lib/toast";
 
 import { deletePhoto, movePhotos } from "@/actions/photos";
 import { TripPicker } from "@/components/upload/TripPicker";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -33,6 +34,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [target, setTarget] = useState("");
   const [pending, startPending] = useTransition();
+  const { refused, popup } = useUpgrade();
 
   // Rows the server no longer sends (moved or deleted) drop out of the selection.
   const live = new Set(photos.map((p) => p.id));
@@ -52,7 +54,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
     startPending(async () => {
       const res = await movePhotos(chosen, target);
       if (!res.ok) {
-        toast.error(res.error);
+        if (!refused(res)) toast.error(res.error);
         return;
       }
       toast.success(`Moved ${res.moved} ${res.moved === 1 ? "photo" : "photos"}`);
@@ -177,6 +179,7 @@ export function UnsortedGrid({ photos, trips }: { photos: UnsortedPhoto[]; trips
               {pending ? "Moving..." : "Move"}
             </Button>
           </DialogFooter>
+          {popup}
         </DialogContent>
       </Dialog>
 

@@ -32,7 +32,6 @@ import {
   DATABASE_LIMIT_BYTES,
   formatBytes,
   GB,
-  MAX_FAMILY_PEOPLE,
   PLANS,
   R2_FREE,
   R2_RATES,
@@ -60,12 +59,27 @@ function reachText(reach: Reach): { value: string; note: string } {
   }
 }
 
+// "7 / 10", with the same warning sign as the storage beside it.
+function CountCell({ used, max }: { used: number; max: number }) {
+  return (
+    <td className={used > max ? `${tdNum} text-destructive` : tdNum}>
+      <span className="inline-flex items-center gap-1.5">
+        {used >= max * WARN_FRACTION && <TriangleAlert aria-label="Almost full" role="img" className="size-4 shrink-0 text-destructive" />}
+        {n(used)} / {n(max)}
+      </span>
+    </td>
+  );
+}
+
 export function AdminOverview({ data, now }: { data: Data; now: Date }) {
   const { counts, tidy } = data;
   const thisMonth = monthOf(now);
   const families = byFullness(data.families.map((f) => toFamilyView(f)));
   const warnings = capacityWarnings({ totalBytes: counts.bytes, databaseBytes: counts.databaseBytes, families });
-  const crowded = families.filter((f) => f.overPeople);
+  const crowded = families.flatMap((f) => [
+    ...(f.overPeople ? [{ key: `people:${f.id}`, name: f.name, has: `${f.people} people`, max: f.maxPeople }] : []),
+    ...(f.overVacations ? [{ key: `vacations:${f.id}`, name: f.name, has: `${n(f.vacations)} vacations`, max: f.maxVacations }] : []),
+  ]);
 
   const months = lastMonths(data.months, now, MONTHS);
   const pace = monthlyPace(data.months, now);
@@ -97,9 +111,9 @@ export function AdminOverview({ data, now }: { data: Data; now: Date }) {
             {[
               ...warnings,
               ...crowded.map((f) => ({
-                key: `people:${f.id}`,
-                title: `${f.name} has ${f.people} people`,
-                detail: `A family holds at most ${MAX_FAMILY_PEOPLE}. Nobody can be added until it is smaller.`,
+                key: f.key,
+                title: `${f.name} has ${f.has}`,
+                detail: `Its plan holds at most ${f.max}. Nothing is lost, but no more can be added until there are fewer.`,
               })),
             ].map((w) => (
               <li key={w.key} className="flex gap-3 border-b border-border p-4 last:border-b-0">
@@ -286,11 +300,9 @@ export function AdminOverview({ data, now }: { data: Data; now: Date }) {
                         {f.unmeasured > 0 && <p className="mt-1 text-xs text-muted-foreground">{n(f.unmeasured)} photos not measured</p>}
                       </td>
                       <td className={tdNum}>{f.growthBytes > 0 ? `+${formatBytes(f.growthBytes)}` : "0"}</td>
-                      <td className={f.overPeople ? `${tdNum} text-destructive` : tdNum}>
-                        {f.people} / {MAX_FAMILY_PEOPLE}
-                      </td>
+                      <CountCell used={f.people} max={f.maxPeople} />
                       <td className={tdNum}>{n(f.logins)}</td>
-                      <td className={tdNum}>{n(f.vacations)}</td>
+                      <CountCell used={f.vacations} max={f.maxVacations} />
                       <td className={tdNum}>{n(f.photos)}</td>
                       <td className={`${td} whitespace-nowrap`}>{f.lastActivityAt ? formatDayCopenhagen(f.lastActivityAt) : "None yet"}</td>
                     </tr>

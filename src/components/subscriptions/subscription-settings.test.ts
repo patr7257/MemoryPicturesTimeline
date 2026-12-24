@@ -11,6 +11,7 @@ vi.mock("next/navigation", () => ({
 // The path alias is not set up in the tests.
 vi.mock("@/lib/utils", () => vi.importActual("../../lib/utils"));
 vi.mock("@/lib/plans", () => vi.importActual("../../lib/plans"));
+vi.mock("@/lib/payments", () => vi.importActual("../../lib/payments"));
 vi.mock("@/lib/pricing-copy", () => vi.importActual("../../lib/pricing-copy"));
 vi.mock("@/lib/scrapbook", () => vi.importActual("../../lib/scrapbook"));
 vi.mock("@/lib/format-bytes", () => vi.importActual("../../lib/format-bytes"));
@@ -32,6 +33,7 @@ const family: FamilySubscription = {
   name: "The Holm family",
   plan: "plus",
   counts: undefined,
+  limits: { people: { used: 3, max: 5 }, vacations: { used: 12, max: 50 } },
   storage: { usedBytes: 16 * 1024 ** 2, limitBytes: 20 * 1024 ** 3, fraction: 0, overLimit: false, full: false },
   isAdmin: true,
   admins: ["Alex", "Bo"],
@@ -111,6 +113,14 @@ describe("Personal features on the web", () => {
     expect(html).not.toContain("Recommended");
   });
 
+  it("marks an own plan, also Basic", () => {
+    const own = (planId: PersonAccess["planId"], billing: PersonAccess["billing"]) =>
+      render("personal", true, {}, { planId, reason: "own-plan", billing });
+    expect(card(own("explorer", "monthly"), "explorer")).toContain("Active");
+    expect(card(own("basic", null), "basic")).toContain("Active");
+    expect(own("basic", null)).not.toContain("all slideshows are available");
+  });
+
   it("claims no plan while nothing is sold", () => {
     const html = render("personal", true);
     expect(html).toContain("You have bought nothing");
@@ -138,6 +148,16 @@ describe("Family storage on the web", () => {
     expect(html).not.toContain("Recommended");
   });
 
+  it("shows what each plan holds in the same three lines", () => {
+    const html = render("family", true);
+    const lines = (id: string) => [...card(html, id).matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]);
+    expect(FAMILY.map(lines)).toEqual([
+      ["2 family members", "5 vacations", "5 photos per vacation"],
+      ["5 family members", "50 vacations", "20 GB of photos"],
+      ["10 family members", "250 vacations", "80 GB of photos"],
+    ]);
+  });
+
   it("shows a member no plans, and whom to ask", () => {
     const html = render("family", true, { isAdmin: false });
     expect(cardsOf(html)).toEqual([]);
@@ -161,8 +181,8 @@ describe("Family storage on the web", () => {
   });
 
   it("counts vacations on a plan that does", () => {
-    const html = render("family", true, { plan: "free", counts: { used: 3, max: 10, photosPerVacation: 5 } });
-    expect(html).toContain("3 of 10 vacations, 30%");
+    const html = render("family", true, { plan: "free", counts: { used: 3, max: 5, photosPerVacation: 5 } });
+    expect(html).toContain("3 of 5 vacations, 60%");
     expect(html).toContain("Up to 5 photos in each");
   });
 

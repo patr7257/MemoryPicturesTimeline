@@ -1,23 +1,19 @@
-import type { Route } from "next";
-import Link from "next/link";
-
-import { buttonVariants } from "@/components/ui/button";
+import { FamilyUpgradeButton } from "@/components/upgrade/useUpgrade";
 import type { LimitKind } from "@/lib/family-dashboard";
-import { subscriptionAddress } from "@/lib/subscription-tabs";
 
 const FOR: Record<LimitKind, string> = { storage: "room for photos", people: "family members", vacations: "vacations" };
 
-// The one "Upgrade" of a family's page, on the card that is running out. The
-// upgrade popup takes its place here. Only for who manages the family, never in
-// the iPhone app (family-dashboard.ts decides).
-export function UpgradeLink({ kind }: { kind: LimitKind }) {
+// The one "Upgrade" of a family's page, on the card that is running out: opens the
+// upgrade popup. Only for who manages the family, never in the iPhone app
+// (family-dashboard.ts decides).
+export function UpgradeLink({ kind, familyId }: { kind: LimitKind; familyId: string }) {
   return (
-    <Link
-      href={subscriptionAddress("family") as Route}
-      aria-label={`Upgrade for more ${FOR[kind]}`}
-      className={buttonVariants({ className: "mt-auto h-11 self-start px-5 text-sm pointer-fine:h-9" })}
+    <FamilyUpgradeButton
+      limit={{ kind, familyId }}
+      label={`Upgrade for more ${FOR[kind]}`}
+      className="mt-auto self-start px-5 pointer-fine:h-9"
     >
       Upgrade
-    </Link>
+    </FamilyUpgradeButton>
   );
 }

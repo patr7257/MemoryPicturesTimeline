@@ -24,6 +24,7 @@ import { LocationDialog } from "@/components/trip/LocationDialog";
 import { PhotoDateEditor } from "@/components/trip/PhotoDateEditor";
 import { PostcardEditor } from "@/components/trip/PostcardEditor";
 import { TripPicker } from "@/components/upload/TripPicker";
+import { useUpgrade } from "@/components/upgrade/useUpgrade";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { CommentView } from "@/lib/comment-queries";
@@ -99,6 +100,7 @@ export function PostcardBack({
   const [moveTo, setMoveTo] = useState("");
   const [moveError, setMoveError] = useState<string | null>(null);
   const [movePending, startMove] = useTransition();
+  const { refused, popup } = useUpgrade();
 
   const [locationOpen, setLocationOpen] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
@@ -193,7 +195,7 @@ export function PostcardBack({
     startMove(async () => {
       const res = await movePhotos([photo.id], moveTo);
       if (!res.ok) {
-        setMoveError(res.error);
+        if (!refused(res)) setMoveError(res.error);
         return;
       }
       const title = moveTargets?.find((t) => t.id === moveTo)?.title;
@@ -641,6 +643,7 @@ export function PostcardBack({
                   {movePending && moveTargets ? "Moving..." : "Move photo"}
                 </Button>
               </DialogFooter>
+              {popup}
             </DialogContent>
           </Dialog>
         )}
