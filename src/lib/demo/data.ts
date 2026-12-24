@@ -95,9 +95,11 @@ function v(
   lng: number,
   who: string,
   description: string,
+  // The family picture on the cover.
+  coverRef = "f1",
 ): DemoTrip {
   const id = `demo-trip-${slug}`;
-  const cover = `demo-photo-${slug}-f1`;
+  const cover = `demo-photo-${slug}-${coverRef}`;
   return {
     id,
     title,
@@ -161,9 +163,9 @@ export const DEMO_TRIPS: readonly DemoTrip[] = [
   v("skagen-2024", "Skagen, of course", "2024-08-03", "2024-08-09", "Skagen, Denmark", "208", 57.7209, 10.5839, "MJFEI",
     "Inger turns seventy next year and says she is not done with cold water."),
   v("croatia-2025", "Jumping in Croatia", "2025-07-12", "2025-07-22", "Rovinj, Croatia", "191", 45.0812, 13.6387, "MJFE",
-    "The summer of jumping off rocks. Every single day."),
+    "The summer of jumping off rocks. Every single day.", "f2"),
   v("skagen-2026", "One more week at Skagen", "2026-07-18", "2026-07-25", "Skagen, Denmark", "208", 57.7209, 10.5839, "MJFEI",
-    "Freja is taller than Farmor now. The house is the same."),
+    "Freja is taller than Farmor now. The house is the same.", "f2"),
 ];
 
 const COUNTRY_NAMES: Record<string, string> = {
