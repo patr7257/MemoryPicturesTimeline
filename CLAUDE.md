@@ -264,6 +264,11 @@ multi-tenancy work.
   them). Senders: Google's web SDK in Chromium, the plugin in the iPhone app.
   Slideshows run on the TV, so the phone may lock; browsing never replaces a
   running show, and only a deliberate tap takes the TV from someone else.
+  While photos are up the TV page plays `public/cast/awake.mp4` (black, silent,
+  underneath the photos) as Cast media: without media a Google TV starts its
+  screensaver after about 10 minutes. The phone says so when the TV shows
+  something else, goes quiet or disconnects by itself (`away` and `lost` in
+  `src/lib/cast/remote-core.ts`).
   Every signed-in
   viewer may cast; "Cast to TV" is in the avatar menu, and
   says what to use where a browser cannot. The receiver (`946FD569`) is

@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 
 function showing(snapshot: CastSnapshot): string {
   const { tv } = snapshot;
+  if (snapshot.problem === "away") return "The TV is showing something else";
   if (isStarting(snapshot)) return "Starting the slideshow";
   const show = tv?.show;
   if (show) {

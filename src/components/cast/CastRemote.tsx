@@ -73,6 +73,10 @@ export function CastRemote({
           )}
         </div>
 
+        {show && snapshot.problem === "away" && (
+          <p className="text-center text-sm text-destructive">{PROBLEMS.away}</p>
+        )}
+
         {show && (
           <div className="flex flex-col items-center gap-4">
             <p className="text-sm tabular-nums" aria-live="polite">

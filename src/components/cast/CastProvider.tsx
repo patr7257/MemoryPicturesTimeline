@@ -15,7 +15,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { toast } from "@/lib/toast";
+import { ERROR_TOAST_MS, toast } from "@/lib/toast";
 
 import { CastHelp } from "@/components/cast/CastHelp";
 import { CastRemote } from "@/components/cast/CastRemote";
@@ -74,6 +74,8 @@ export const PROBLEMS: Record<NonNullable<CastSnapshot["problem"]>, string> = {
   load_failed: "The TV could not load that. Check its internet connection.",
   send: "The TV did not get that. Try again.",
   taken_over: "Someone else is using the TV. Choose Take over first.",
+  away: "The TV is no longer showing Vacation Timeline. To start again, press Stop casting and then Cast to TV.",
+  lost: "No longer connected to the TV. Choose Cast to TV to connect again.",
 };
 
 async function fetchPass(): Promise<CastPassResponse> {
@@ -130,7 +132,10 @@ export function CastProvider({ children }: { children: React.ReactNode }) {
       session.setView(currentView());
       const offState = sender.subscribeState(session.setSender);
       const offMessage = sender.subscribeMessage(session.receive);
-      const timer = window.setInterval(session.tick, TICK_MS);
+      const timer = window.setInterval(
+        () => session.tick(document.visibilityState === "visible"),
+        TICK_MS,
+      );
       const visible = () => {
         if (document.visibilityState === "visible") session.refresh();
       };
@@ -168,9 +173,32 @@ export function CastProvider({ children }: { children: React.ReactNode }) {
   if (snapshot?.takenOver && remoteOpen) setRemoteOpen(false);
 
   const problem = snapshot?.problem ?? null;
+  const detail = snapshot?.detail ?? null;
+  const connected = snapshot?.sender.connected ?? false;
+  const saidAway = useRef(false);
   useEffect(() => {
-    if (problem) toast.error(PROBLEMS[problem], { id: "cast" });
-  }, [problem]);
+    // The options are all given each time: a toast with the same id keeps the
+    // ones it had.
+    if (problem) {
+      const away = problem === "away";
+      const lost = problem === "lost";
+      saidAway.current = away;
+      // Lost is no error: the TV also closes by itself after a show.
+      (lost ? toast.warning : toast.error)(PROBLEMS[problem], {
+        id: "cast",
+        // Away stays until a tap: the phone may be lying on the table.
+        duration: away ? Infinity : ERROR_TOAST_MS,
+        description: away || lost ? detail : undefined,
+      });
+    } else if (saidAway.current && connected) {
+      saidAway.current = false;
+      toast.success("Connected to the TV again.", {
+        id: "cast",
+        duration: 4_000,
+        description: undefined,
+      });
+    }
+  }, [problem, detail, connected]);
 
   const api = useMemo<CastApi | null>(() => {
     if (!active || !snapshot) return null;
