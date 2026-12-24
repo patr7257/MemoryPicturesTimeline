@@ -272,3 +272,25 @@ export function toggleId(ids: readonly string[], id: string): string[] {
 export function sameIds(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && [...a].sort().every((id, i) => id === [...b].sort()[i]);
 }
+
+// "/vacations?new=1" opens the "New vacation" dialog; the param is dropped from
+// the URL as soon as it has been read.
+export function wantsNewVacation(params: Pick<URLSearchParams, "get">): boolean {
+  return params.get("new") === "1";
+}
+
+export function withoutNewParam(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete("new");
+  return params.toString();
+}
+
+// A searched picklist: the rows that matched, plus the ones that never hide.
+export function searchKeeping<T extends { id: string }>(
+  rows: readonly T[],
+  matches: readonly { id: string }[],
+  always: readonly string[],
+): T[] {
+  const keep = new Set([...always, ...matches.map((m) => m.id)]);
+  return rows.filter((row) => keep.has(row.id));
+}

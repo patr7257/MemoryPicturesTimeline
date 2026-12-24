@@ -130,7 +130,9 @@ multi-tenancy work.
   and `/countries`: repeated `person` query params and `match=all`, resolved by
   `resolveFilter` in `src/lib/person-filter.ts` (pure, tested) and drawn by
   `src/components/filter/PeopleFilter.tsx`: chips from `md` up, one button that
-  opens a list (`PickSheet`, also used for the globe) on phones. Several people
+  opens a list on phones. Every "choose from a list" control in the app is
+  `src/components/filter/PickSheet.tsx` (no native `<select>`), square like the
+  buttons and inputs. Several people
   means vacations with any of them, or with `match=all` only those with all of
   them. Pages use `resolved.selection` and `resolved.effective`, never the raw
   params: an id the viewer may not see behaves as absent. On `/countries` the

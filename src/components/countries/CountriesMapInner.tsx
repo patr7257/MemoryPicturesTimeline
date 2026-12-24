@@ -147,7 +147,7 @@ export default function CountriesMapInner({
   fills,
   onPick,
   projection,
-  onProjectionChange,
+  onSwitchableChange,
   mapRef,
   onReadyChange,
   label,
@@ -159,6 +159,12 @@ export default function CountriesMapInner({
   const [hovered, setHovered] = useState<string | null>(null);
   const [globeOk, setGlobeOk] = useState(!globeBroken);
   const [style, setStyle] = useState<ReturnType<typeof countryMapStyle> | null>(null);
+
+  // The view switch above the map is offered only while both views can work.
+  const switchable = globeOk && setup.status !== "no-webgl";
+  useEffect(() => {
+    onSwitchableChange?.(switchable);
+  }, [switchable, onSwitchableChange]);
 
   // Browser-only facts, read once after mount.
   useEffect(() => {
@@ -469,57 +475,6 @@ export default function CountriesMapInner({
         </p>
       )}
 
-      {globeOk && <ProjectionSwitch value={effective} onChange={onProjectionChange} />}
     </>
-  );
-}
-
-const OPTIONS: { value: MapProjection; label: string }[] = [
-  { value: "mercator", label: "Flat" },
-  { value: "globe", label: "Globe" },
-];
-
-// A two-option radio group: one tab stop, arrows move and select.
-function ProjectionSwitch({ value, onChange }: { value: MapProjection; onChange: (p: MapProjection) => void }) {
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  function onKeyDown(e: React.KeyboardEvent, i: number) {
-    const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = (i + step + OPTIONS.length) % OPTIONS.length;
-    onChange(OPTIONS[next].value);
-    buttons.current[next]?.focus();
-  }
-  return (
-    <div
-      role="radiogroup"
-      aria-label="Map view"
-      className="absolute top-3 right-3 flex rounded-full border bg-card/95 p-0.5 text-sm shadow-sm"
-    >
-      {OPTIONS.map((o, i) => {
-        const checked = o.value === value;
-        return (
-          <button
-            key={o.value}
-            ref={(el) => {
-              buttons.current[i] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => onChange(o.value)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            className={cn(
-              "h-8 rounded-full px-3 font-medium transition-colors duration-75 pointer-coarse:h-11 pointer-coarse:px-4",
-              "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none",
-              checked ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {o.label}
-          </button>
-        );
-      })}
-    </div>
   );
 }

@@ -5,6 +5,7 @@ import { Link2, Mail, Pencil, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { removeMember, resendInvite, updateMember } from "@/actions/family";
+import { PickSheet } from "@/components/filter/PickSheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,8 +24,11 @@ type Person = { id: string; name: string };
 type MemberEntry = Extract<LoginEntry, { kind: "member" }>;
 
 const btn = "h-11 pointer-fine:h-8";
-const selectClass =
-  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9 sm:text-sm";
+const pickClass = "text-base sm:text-sm md:pointer-fine:h-9 md:pointer-fine:text-sm";
+const ROLES = [
+  { id: "member", label: "Member" },
+  { id: "super_admin", label: "Super admin" },
+];
 
 function StatusBadge({ entry }: { entry: LoginEntry }) {
   if (entry.status === "invited") return <Badge variant="outline">Invited</Badge>;
@@ -117,32 +121,31 @@ export function LoginsList({
 
                 {editing ? (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                    <label className="flex flex-1 flex-col gap-1 text-xs">
-                      Person
-                      <select
-                        value={editPerson}
-                        onChange={(e) => setEditPerson(e.target.value)}
-                        className={selectClass}
-                      >
-                        {people.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="flex flex-1 flex-col gap-1 text-xs">
-                      Role
-                      <select
-                        value={editRole}
-                        onChange={(e) => setEditRole(e.target.value)}
+                    <div className="flex flex-1 flex-col gap-1 text-xs">
+                      <span aria-hidden>Person</span>
+                      <PickSheet
+                        title="Person"
+                        name="Person"
+                        label={people.find((p) => p.id === editPerson)?.name ?? "Choose a person..."}
+                        options={people.map((p) => ({ id: p.id, label: p.name }))}
+                        value={[editPerson]}
+                        onPick={([id]) => setEditPerson(id)}
+                        className={pickClass}
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col gap-1 text-xs">
+                      <span aria-hidden>Role</span>
+                      <PickSheet
+                        title="Role"
+                        name="Role"
+                        label={ROLES.find((r) => r.id === editRole)?.label ?? editRole}
+                        options={ROLES}
+                        value={[editRole]}
+                        onPick={([id]) => setEditRole(id)}
                         disabled={self}
-                        className={selectClass}
-                      >
-                        <option value="member">Member</option>
-                        <option value="super_admin">Super admin</option>
-                      </select>
-                    </label>
+                        className={pickClass}
+                      />
+                    </div>
                     <Button className={btn} disabled={pending} onClick={() => saveEdit(m)}>
                       Save
                     </Button>

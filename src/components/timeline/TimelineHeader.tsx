@@ -1,5 +1,5 @@
 // The /timeline page header: title and the count line on the left, the
-// search and the buttons (when there are vacations) on the right. No hooks,
+// search (when there are vacations) on the right. No hooks,
 // so the server page and the client view render the same markup.
 import type { ReactNode } from "react";
 

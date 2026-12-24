@@ -5,14 +5,18 @@ import { toast } from "@/lib/toast";
 
 import { addPerson, inviteMember, setPersonFamilies } from "@/actions/family";
 import { FamilyChecks } from "@/components/family/FamilyChecks";
+import { PickSheet } from "@/components/filter/PickSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NO_FAMILY, peopleForFilter, planSubmit, submitLabel } from "@/lib/family-admin";
 import type { AdminPerson } from "@/lib/member-queries";
 
-const selectClass =
-  "h-11 w-full border border-input bg-transparent px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 pointer-fine:h-9 sm:text-sm";
 const inputClass = "h-11 text-base pointer-fine:h-9 sm:text-sm";
+const pickClass = "text-base sm:text-sm md:pointer-fine:h-9 md:pointer-fine:text-sm";
+const ROLES = [
+  { id: "member", label: "Member" },
+  { id: "super_admin", label: "Super admin" },
+];
 
 type Who = "new" | "existing";
 
@@ -188,20 +192,17 @@ export function AddOrInviteForm({
           <label htmlFor="add-invite-person" className="text-sm font-medium">
             Person
           </label>
-          <select
+              <PickSheet
             id="add-invite-person"
-            value={personId}
-            onChange={(e) => choosePerson(e.target.value)}
-            aria-describedby="add-invite-person-hint"
-            className={selectClass}
-          >
-            <option value="">Choose a person...</option>
-            {options.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            title="Person"
+            name="Person"
+            label={options.find((p) => p.id === personId)?.name ?? "Choose a person..."}
+            options={options.map((p) => ({ id: p.id, label: p.name }))}
+            value={[personId]}
+            onPick={([id]) => choosePerson(id)}
+            describedBy="add-invite-person-hint"
+            className={pickClass}
+          />
           <p id="add-invite-person-hint" className="text-xs text-muted-foreground">
             {inFilter.length === 0
               ? "Everyone in this view already has a login."
@@ -246,15 +247,16 @@ export function AddOrInviteForm({
             <label htmlFor="add-invite-role" className="text-sm font-medium">
               Role
             </label>
-            <select
+                  <PickSheet
               id="add-invite-role"
-              value={role}
-              onChange={(e) => setRole(e.target.value)}
-              className={selectClass}
-            >
-              <option value="member">Member</option>
-              <option value="super_admin">Super admin</option>
-            </select>
+              title="Role"
+              name="Role"
+              label={ROLES.find((r) => r.id === role)?.label ?? role}
+              options={ROLES}
+              value={[role]}
+              onPick={([id]) => setRole(id)}
+              className={pickClass}
+            />
           </div>
           <label className="flex min-h-11 items-center gap-3 text-sm">
             <input

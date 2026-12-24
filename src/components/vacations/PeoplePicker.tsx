@@ -42,7 +42,7 @@ function PickSomeone({ value }: { value: string[] }) {
 }
 
 const CHIP =
-  "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors disabled:opacity-50 md:pointer-fine:min-h-8 md:pointer-fine:px-3";
+  "inline-flex min-h-11 items-center gap-1.5 border px-4 text-sm transition-colors disabled:opacity-50 md:pointer-fine:min-h-8 md:pointer-fine:px-3";
 const CHIP_ON = "border-primary bg-primary text-primary-foreground";
 const CHIP_OFF = "border-border bg-card text-muted-foreground hover:text-foreground";
 

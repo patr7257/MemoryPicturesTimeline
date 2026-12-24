@@ -7,12 +7,12 @@
 // through the changes. The people filter navigates instead: the
 // server resolves it against what the viewer may see and hands down
 // `resolved`.
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, LayoutGroup, MotionConfig, motion } from "motion/react";
-import { LayoutGrid, Plane, Plus, Rows3, Search, X } from "lucide-react";
+import { LayoutGrid, Plane, Plus, Rows3, Search, Upload, X } from "lucide-react";
 import { toast } from "@/lib/toast";
 
 import { deleteTrip } from "@/actions/trips";
@@ -26,6 +26,8 @@ import {
   hasActiveFilters,
   parseViewState,
   serializeViewState,
+  wantsNewVacation,
+  withoutNewParam,
   type SortKey,
   type ViewMode,
   type ViewState,
@@ -34,6 +36,7 @@ import {
 import type { ResolvedFilter } from "@/lib/person-filter";
 import type { PersonRef } from "@/lib/queries";
 import { PeopleFilter } from "@/components/filter/PeopleFilter";
+import { PickSheet } from "@/components/filter/PickSheet";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,9 +55,6 @@ import { QuickEditVacation } from "./QuickEditVacation";
 import { ResponsiveDialog } from "./ResponsiveDialog";
 import { VacationForm } from "./VacationForm";
 import { VacationCard, VacationRow } from "./VacationItems";
-
-const SELECT =
-  "h-11 w-full min-w-0 border border-input bg-card px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 md:h-8 md:w-auto md:text-xs";
 
 export function VacationsOverview({
   vacations,
@@ -87,6 +87,21 @@ export function VacationsOverview({
   }
 
   const [creating, setCreating] = useState(false);
+  // "?new=1" (the account menu's "New vacation") opens the dialog, also when
+  // this page is already on screen. The param goes at once, so a reload or the
+  // back button does not open it again.
+  const wantsNew = wantsNewVacation(searchParams);
+  const [seenNew, setSeenNew] = useState(false);
+  if (wantsNew !== seenNew) {
+    setSeenNew(wantsNew);
+    if (wantsNew) setCreating(true);
+  }
+  useEffect(() => {
+    if (!wantsNew) return;
+    // Through the router: on a first load the History API is not yet Next's.
+    const qs = withoutNewParam(searchParams.toString());
+    router.replace((qs ? `${pathname}?${qs}` : pathname) as Route, { scroll: false });
+  }, [wantsNew, searchParams, pathname, router]);
   const [editing, setEditing] = useState<VacationListItem | null>(null);
   const [deleting, setDeleting] = useState<VacationListItem | null>(null);
   const [deletePending, startDelete] = useTransition();
@@ -148,10 +163,21 @@ export function VacationsOverview({
               Every vacation you can see, with the details to find and edit them.
             </p>
           </div>
-          <Button onClick={() => setCreating(true)} className="h-11 px-4 md:h-8 md:px-2.5">
-            <Plus />
-            New vacation
-          </Button>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            <Button onClick={() => setCreating(true)} className="h-11 px-2 md:h-8 md:px-2.5">
+              <Plus />
+              New vacation
+            </Button>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/upload" />}
+              className="h-11 bg-card px-2 md:h-8 md:px-2.5"
+            >
+              <Upload />
+              Upload images
+            </Button>
+          </div>
         </header>
 
         {vacations.length === 0 ? (
@@ -165,14 +191,8 @@ export function VacationsOverview({
               <Stat label="Places" value={String(stats.places)} />
             </dl>
 
-            <div className="[&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
-              <PeopleFilter
-                pathname="/vacations"
-                resolved={resolved}
-                keep={keep}
-              />
-            </div>
-
+            {/* A column on a phone: search, people, then year and sort. From md
+                up the people chips take their own line above the rest. */}
             <div role="search" className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
               <div className="relative md:w-72">
                 <Search
@@ -191,32 +211,28 @@ export function VacationsOverview({
                   className="h-11 bg-card pl-9 text-base md:h-8 md:text-xs"
                 />
               </div>
+              <div className="empty:hidden md:-order-1 md:w-full [&>nav]:max-w-none [&>nav]:px-0 [&>nav]:py-0">
+                <PeopleFilter pathname="/vacations" resolved={resolved} keep={keep} />
+              </div>
               <div className="grid grid-cols-2 gap-2 md:flex md:items-center">
-                <select
-                  aria-label="Filter by year"
-                  value={state.year ?? ""}
-                  onChange={(e) => update({ year: e.target.value ? Number(e.target.value) : null })}
-                  className={SELECT}
-                >
-                  <option value="">All years</option>
-                  {years.map((y) => (
-                    <option key={y} value={y}>
-                      {y}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Sort"
-                  value={state.sort}
-                  onChange={(e) => update({ sort: e.target.value as SortKey })}
-                  className={cn(SELECT, "col-span-2 md:col-span-1")}
-                >
-                  {SORT_KEYS.map((k) => (
-                    <option key={k} value={k}>
-                      {SORT_LABELS[k]}
-                    </option>
-                  ))}
-                </select>
+                <PickSheet
+                  title="Year"
+                  name="Filter by year"
+                  label={state.year === null ? "All years" : String(state.year)}
+                  options={[{ id: "", label: "All years" }, ...years.map((y) => ({ id: String(y), label: String(y) }))]}
+                  value={[state.year === null ? "" : String(state.year)]}
+                  onPick={([id]) => update({ year: id ? Number(id) : null })}
+                  className="md:w-36"
+                />
+                <PickSheet
+                  title="Sort by"
+                  name="Sort"
+                  label={SORT_LABELS[state.sort]}
+                  options={SORT_KEYS.map((k) => ({ id: k, label: SORT_LABELS[k] }))}
+                  value={[state.sort]}
+                  onPick={([id]) => update({ sort: id as SortKey })}
+                  className="md:w-36"
+                />
               </div>
               <ViewSwitch value={state.view} onChange={(view) => update({ view })} />
             </div>

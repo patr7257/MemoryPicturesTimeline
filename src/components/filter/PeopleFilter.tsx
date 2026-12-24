@@ -33,7 +33,7 @@ const MATCHES: readonly { key: Match; label: string }[] = [
 
 const segment = (on: boolean) =>
   cn(
-    "inline-flex min-h-11 flex-1 items-center justify-center rounded-full px-4 text-sm whitespace-nowrap transition-colors md:pointer-fine:min-h-8 md:px-3",
+    "inline-flex min-h-11 flex-1 items-center justify-center px-4 text-sm whitespace-nowrap transition-colors md:pointer-fine:min-h-8 md:px-3",
     on ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground",
   );
 
@@ -82,7 +82,7 @@ export function PeopleFilter({
           onPick={apply}
           extra={(ids) =>
             matching && ids.length > 1 ? (
-              <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border p-0.5">
+              <div role="group" aria-label="Show vacations with" className="flex border border-border p-0.5">
                 {MATCHES.map((m) => (
                   <button key={m.key} type="button" aria-pressed={draftMatch === m.key} onClick={() => setDraftMatch(m.key)} className={segment(draftMatch === m.key)}>
                     {m.label}
@@ -106,7 +106,7 @@ export function PeopleFilter({
                   scroll={false}
                   aria-current={on ? "true" : undefined}
                   className={cn(
-                    "inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors pointer-fine:min-h-8 pointer-fine:px-3",
+                    "inline-flex min-h-11 items-center border px-4 text-sm transition-colors pointer-fine:min-h-8 pointer-fine:px-3",
                     on
                       ? "border-primary bg-primary text-primary-foreground"
                       : "border-border bg-card text-muted-foreground hover:border-foreground/40 hover:text-foreground",
@@ -119,7 +119,7 @@ export function PeopleFilter({
           })}
         </ul>
         {several && (
-          <div role="group" aria-label="Show vacations with" className="flex rounded-full border border-border bg-card p-0.5">
+          <div role="group" aria-label="Show vacations with" className="flex border border-border bg-card p-0.5">
             {MATCHES.map((m) => (
               <Link
                 key={m.key}

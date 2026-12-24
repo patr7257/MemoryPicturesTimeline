@@ -17,6 +17,9 @@ import {
   parseViewState,
   serializeViewState,
   sortVacations,
+  searchKeeping,
+  wantsNewVacation,
+  withoutNewParam,
   type VacationItem,
   type ViewState,
 } from "./vacations-view";
@@ -306,5 +309,28 @@ describe("draft helpers", () => {
     expect(sameIds(["a", "b"], ["b", "a"])).toBe(true);
     expect(sameIds(["a"], ["a", "b"])).toBe(false);
     expect(sameIds([], [])).toBe(true);
+  });
+});
+
+describe("the new=1 param", () => {
+  it("asks for the dialog only on new=1", () => {
+    expect(wantsNewVacation(new URLSearchParams("new=1"))).toBe(true);
+    expect(wantsNewVacation(new URLSearchParams("q=x&new=1"))).toBe(true);
+    expect(wantsNewVacation(new URLSearchParams(""))).toBe(false);
+    expect(wantsNewVacation(new URLSearchParams("new=0"))).toBe(false);
+  });
+
+  it("is dropped without touching the other params", () => {
+    expect(withoutNewParam("new=1")).toBe("");
+    expect(withoutNewParam("person=a&new=1&person=b&year=2020")).toBe("person=a&person=b&year=2020");
+  });
+});
+
+describe("searchKeeping", () => {
+  const rows = [{ id: "later" }, { id: "a" }, { id: "b" }, { id: "new" }];
+
+  it("keeps the matches and the rows that are always there, in order", () => {
+    expect(searchKeeping(rows, [{ id: "b" }], ["later", "new"]).map((r) => r.id)).toEqual(["later", "b", "new"]);
+    expect(searchKeeping(rows, [], []).map((r) => r.id)).toEqual([]);
   });
 });
