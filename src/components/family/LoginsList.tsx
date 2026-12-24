@@ -47,11 +47,14 @@ export function LoginsList({
   people,
   viewerEmail,
   onLinkConfigLogin,
+  oneFamily = false,
 }: {
   logins: LoginEntry[];
   people: Person[];
   viewerEmail: string;
   onLinkConfigLogin: (email: string) => void;
+  // On a family's own page, where this is a tab beside Invite.
+  oneFamily?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -95,12 +98,12 @@ export function LoginsList({
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-3" aria-labelledby="members-heading">
-        <h2 id="members-heading" className="font-hand text-2xl">
+        <h2 id="members-heading" className={oneFamily ? "sr-only" : "font-hand text-2xl"}>
           Logins
         </h2>
         {members.length === 0 && (
           <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-            No logins here. Use the form above: add someone with their email and they can request a sign-in link on the login page and add a passkey.
+            No logins here. Use {oneFamily ? "the Invite tab" : "the form above"}: add someone with their email and they can request a sign-in link on the login page and add a passkey.
           </p>
         )}
         <ul className="flex flex-col gap-2">

@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   activeSection,
   appPath,
+  familyPage,
   inAccountMenu,
   inSettings,
   NAV_TABS,
+  onSettingsTab,
   SETTINGS_TABS,
   settingsBackHref,
   slideshowHref,
@@ -102,7 +104,7 @@ describe("tabSection", () => {
 
 describe("inAccountMenu", () => {
   it("is true for the pages behind the avatar", () => {
-    for (const path of ["/family", "/family/abc", "/admin", "/settings", "/settings/family"]) {
+    for (const path of ["/family", "/family/abc", "/admin", "/settings", familyPage("abc")]) {
       expect(inAccountMenu(activeSection(path))).toBe(true);
     }
   });
@@ -115,8 +117,15 @@ describe("inAccountMenu", () => {
 });
 
 describe("SETTINGS_TABS", () => {
-  it("has no tab called My family: that is the family's own page", () => {
-    expect(SETTINGS_TABS.map((t) => t.label)).toEqual(["Profile", "Active family", "Sign-in", "Notifications", "Subscription"]);
+  it("lists the settings in the agreed order", () => {
+    expect(SETTINGS_TABS.map((t) => t.label)).toEqual(["Profile", "My family", "Sign-in", "Notifications", "Subscription"]);
+  });
+
+  it("marks exactly one tab on every settings page, also on one family's page", () => {
+    const marked = (path: string) => SETTINGS_TABS.filter((t) => onSettingsTab(t.href, path)).map((t) => t.label);
+    for (const tab of SETTINGS_TABS) expect(marked(tab.href)).toEqual([tab.label]);
+    expect(marked(familyPage("abc"))).toEqual(["My family"]);
+    expect(marked("/settings/my-familyx")).toEqual([]);
   });
 });
 
@@ -127,6 +136,7 @@ describe("inSettings", () => {
 
   it("is false elsewhere", () => {
     expect(inSettings("/timeline")).toBe(false);
+    expect(inSettings("/demo/family")).toBe(false);
     expect(inSettings("/settingsx")).toBe(false);
   });
 });
@@ -143,7 +153,7 @@ describe("settingsBackHref", () => {
   });
 
   it("never goes to settings, an unknown page or another site", () => {
-    for (const last of ["/settings", "/settings/family", "/account", "/nope", "//evil.example", "https://evil.example"]) {
+    for (const last of ["/settings", familyPage("abc"), "/family/abc", "/account", "/nope", "//evil.example", "https://evil.example"]) {
       expect(settingsBackHref(last)).toBe("/timeline");
     }
   });

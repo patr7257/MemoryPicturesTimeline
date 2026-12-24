@@ -8,11 +8,10 @@ import { Cast, LogOut, Plus, Settings, ShieldCheck, Upload } from "lucide-react"
 
 import { SignOutDialog } from "@/components/auth/SignOutDialog";
 import { useCastMenu } from "@/components/cast/CastProvider";
-import { PickSheet } from "@/components/filter/PickSheet";
-import { useFamilySwitch } from "@/components/settings/useFamilySwitch";
+import { ChangeFamily } from "@/components/settings/ChangeFamily";
 import { AvatarMenu, MENU_ROW, MenuDivider, MyFamilyRow, SlideshowRow } from "@/components/site/AvatarMenu";
 import type { NavViewer } from "@/components/site/AppNav";
-import { viewerInitial } from "@/lib/nav";
+import { familyPage, MY_FAMILY, viewerInitial } from "@/lib/nav";
 
 type Families = { id: string; name: string }[];
 
@@ -43,11 +42,21 @@ export function AccountMenu({
         {(close) => (
           <>
             <MyFamilyRow
-              href={(active ? `/family/${active.id}` : "/family") as Route}
+              href={(active ? familyPage(active.id) : MY_FAMILY) as Route}
               family={active?.name ?? null}
               onNavigate={close}
             >
-              {families.length > 1 && <ChangeFamily families={families} activeFamilyId={activeFamilyId} onSwitch={close} />}
+              {families.length > 1 && (
+                <ChangeFamily
+                  families={families}
+                  familyId={activeFamilyId}
+                  onSwitch={close}
+                  // Only the chevron shows; its words are for screen readers.
+                  label="Change family"
+                  align="end"
+                  className="relative h-auto min-h-11 w-11 shrink-0 justify-center self-stretch border-0 bg-transparent px-0 md:pointer-fine:h-auto [&>span]:sr-only"
+                />
+              )}
             </MyFamilyRow>
             <MenuDivider />
             <Link href="/vacations?new=1" onClick={close} className={MENU_ROW}>
@@ -91,33 +100,5 @@ export function AccountMenu({
       </AvatarMenu>
       <SignOutDialog open={signOutOpen} onOpenChange={setSignOutOpen} />
     </>
-  );
-}
-
-// Only the chevron shows; its words are for screen readers.
-function ChangeFamily({
-  families,
-  activeFamilyId,
-  onSwitch,
-}: {
-  families: Families;
-  activeFamilyId: string | null;
-  onSwitch: () => void;
-}) {
-  const familySwitch = useFamilySwitch(families, activeFamilyId);
-  return (
-    <PickSheet
-      label="Change family"
-      title="Change family"
-      align="end"
-      options={families.map((f) => ({ id: f.id, label: f.name }))}
-      value={activeFamilyId ? [activeFamilyId] : []}
-      onPick={([id]) => {
-        if (!id || familySwitch.pending) return;
-        familySwitch.change(id);
-        onSwitch();
-      }}
-      className="relative h-auto min-h-11 w-11 shrink-0 justify-center self-stretch border-0 bg-transparent px-0 md:pointer-fine:h-auto [&>span]:sr-only"
-    />
   );
 }

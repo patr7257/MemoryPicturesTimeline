@@ -1,6 +1,7 @@
 "use client";
 
-// The family's name as a heading, and the way to change it for whoever may.
+// The family's name, and the way to change it for whoever may. The children take
+// the place of the heading: the list to change family, which shows the name.
 import { useState, useTransition } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,10 +16,13 @@ export function FamilyName({
   familyId,
   name,
   rename,
+  children,
 }: {
   familyId: string;
   name: string;
-  rename: (name: string) => Promise<ActionResult>;
+  // Null for someone who may not rename it.
+  rename: ((name: string) => Promise<ActionResult>) | null;
+  children?: React.ReactNode;
 }) {
   const [pending, start] = useTransition();
   // Null while nobody is renaming.
@@ -30,15 +34,15 @@ export function FamilyName({
     setError(null);
   }
 
-  if (draft === null) {
+  if (draft === null || rename === null) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3">
-        <h2 id={`family-${familyId}`} className="font-hand text-3xl">
-          {name}
-        </h2>
-        <Button variant="ghost" className={small} onClick={() => setDraft(name)}>
-          Rename
-        </Button>
+      <div className="flex items-center gap-x-3">
+        {children ?? <h3 className="font-hand min-w-0 text-3xl break-words">{name}</h3>}
+        {rename && (
+          <Button variant="ghost" className={small} onClick={() => setDraft(name)}>
+            Rename
+          </Button>
+        )}
       </div>
     );
   }

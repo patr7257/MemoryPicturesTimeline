@@ -90,7 +90,7 @@ const SHUT: Record<string, { file: string; proof: RegExp }[]> = {
   "src/components/vacations/VacationsOverview.tsx": [
     { file: "src/components/vacations/VacationsOverview.tsx", proof: /demo\s*\? \{ onQuickEdit: demo\.ask, onDelete: demo\.ask \}/ },
   ],
-  // These four are never mounted here.
+  // These three are never mounted here.
   "src/components/vacations/VacationForm.tsx": [
     { file: "src/components/vacations/VacationsOverview.tsx", proof: /creating && !demo && \(\s*<VacationForm/ },
   ],
@@ -100,10 +100,6 @@ const SHUT: Record<string, { file: string; proof: RegExp }[]> = {
   "src/components/trip/ShareWithPeople.tsx": [
     { file: "src/components/trip/TripHeader.tsx", proof: /sharing\?\.canShare && [\s\S]*<ShareWithPeople/ },
     { file: "src/app/demo/trips/[id]/layout.tsx", proof: /<TripHeader (?![^>]*sharing)/ },
-  ],
-  "src/components/family/OwnFamilyAdmin.tsx": [
-    { file: "src/components/family/FamilyView.tsx", proof: /mine\.has\(f\.id\) \? \(\s*<OwnFamilyAdmin/ },
-    { file: "src/lib/demo/views.ts", proof: /own: \[\]/ },
   ],
   // Read-only for the tier "view": no switch, no field, no button.
   "src/components/countries/CountriesView.tsx": [
@@ -118,7 +114,6 @@ const ONLY_FROM: Record<string, string[]> = {
   "src/components/vacations/VacationForm.tsx": ["src/components/vacations/VacationsOverview.tsx"],
   "src/components/vacations/QuickEditVacation.tsx": ["src/components/vacations/VacationsOverview.tsx"],
   "src/components/trip/ShareWithPeople.tsx": ["src/components/trip/TripHeader.tsx"],
-  "src/components/family/OwnFamilyAdmin.tsx": ["src/components/family/FamilyView.tsx"],
 };
 
 // Every file that talks to the server by itself, and why it is harmless here.

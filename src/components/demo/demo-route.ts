@@ -5,7 +5,7 @@
 import type { Route } from "next";
 
 import { demoHref } from "../../lib/demo/ids";
-import { activeSection, appPath } from "../../lib/nav";
+import { activeSection, appPath, MY_FAMILY } from "../../lib/nav";
 import { wantsNewVacation } from "../../lib/vacations-view";
 
 // "leave": follow the link as it is. "ask": it needs an account. Otherwise the
@@ -13,7 +13,7 @@ import { wantsNewVacation } from "../../lib/vacations-view";
 export function demoRoute(address: string): "leave" | "ask" | Route {
   const [path, query = ""] = address.split("#")[0].split("?");
   if (path === "/" || appPath(path) !== path) return "leave";
-  const section = activeSection(path);
+  const section = path === MY_FAMILY || path.startsWith(`${MY_FAMILY}/`) ? "family" : activeSection(path);
   if (section === null) return "leave";
   if (section === "upload" || section === "admin" || section === "settings") return "ask";
   if (/^\/trips\/[^/]+\/edit\/?$/.test(path) || wantsNewVacation(new URLSearchParams(query))) return "ask";
