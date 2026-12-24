@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { CommentView } from "@/lib/comment-queries";
 import { imgUrl } from "@/lib/img-url";
+import { useXpEvent } from "@/lib/passport/report";
 import type { TripPhotoView } from "@/lib/photo-queries";
 import { isZoomed, swipeStep, type TouchPoint } from "@/lib/photo-gesture";
 import { nearestLocated, pickerStart } from "@/lib/photo-location";
@@ -91,6 +92,7 @@ export function PhotoDetail({
   usePhotoCastView(photo?.id ?? null);
 
   const [face, setFace] = useState<Face>("front");
+  useXpEvent("postcard_turned", { when: open && face === "back" });
   const [wasOpen, setWasOpen] = useState(open);
   // The photo the view was opened on: focus goes back to its tile.
   const [openedId, setOpenedId] = useState(photo?.id ?? null);

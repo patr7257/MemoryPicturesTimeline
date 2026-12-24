@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { flightEligible } from "@/lib/globe-math";
+import { reportXp } from "@/lib/passport/report";
 import { raiseVeil } from "./flight-veil";
 import { loadLandMask } from "./land";
 import type { FlightTarget } from "./types";
@@ -140,6 +141,7 @@ export function FlightProvider({ children }: { children: React.ReactNode }) {
               onNavigate={() => {
                 if (navigated.current) return;
                 navigated.current = true;
+                reportXp("globe_flight");
                 // Veil first: it must be on screen before this page unmounts.
                 raiseVeil(flight.href);
                 router.push(flight.href);

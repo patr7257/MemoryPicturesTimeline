@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { passkey } from "@/db/auth-schema";
 import { CastBar, CastBarSpacer } from "@/components/cast/CastBar";
 import { CastProvider } from "@/components/cast/CastProvider";
+import { ActivityReporter } from "@/components/push/ActivityReporter";
 import { getViewer } from "@/lib/access";
 import { getFamilyScope } from "@/lib/active-family-queries";
 import { AppNav } from "@/components/site/AppNav";
@@ -34,6 +35,7 @@ export default async function AppLayout({
         <CastBarSpacer />
       </div>
       <UpdateBanner />
+      <ActivityReporter />
       <PasskeyPrompt userId={viewer.userId} hasPasskeys={oneKey !== undefined} />
     </CastProvider>
   );

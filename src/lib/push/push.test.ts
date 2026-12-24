@@ -4,7 +4,7 @@ import { onThisDayPayload, photosAddedPayload, tripCreatedPayload } from "./copy
 import { isAllowedPushEndpoint } from "./endpoint";
 import { pushConfig, selectRecipients, type SubRow } from "./gate";
 import { copenhagenDay, dayKey, groupByVisibleMatches, tripsOnThisDay } from "./on-this-day";
-import { fitPushPayload, pushSnippet } from "./payload";
+import { fitPushPayload, pushSnippet, withDefaults } from "./payload";
 import { effectivePref, effectivePrefs, isNotificationType } from "./registry";
 import {
   blockedNotice,
@@ -132,6 +132,22 @@ describe("copy", () => {
     expect(many?.body).toBe("Mallorca 2023 (3 years ago), Skagen (1 year ago)");
     expect(many?.url).toBe("/");
     expect(onThisDayPayload([], "2026-10-11")).toBeNull();
+  });
+});
+
+describe("the mark on a notification's address", () => {
+  const url = (p: { url?: string; tag?: string }) => withDefaults({ title: "T", ...p }, "id-12345").url;
+  it("is added to the address, whatever it holds", () => {
+    expect(url({ url: "/trips/t1" })).toBe("/trips/t1?push=id-12345");
+    expect(url({ url: "/map?person=a" })).toBe("/map?person=a&push=id-12345");
+  });
+  it("sends the front page to the timeline, where the mark survives", () => {
+    expect(url({ url: "/" })).toBe("/timeline?push=id-12345");
+    expect(url({})).toBe("/timeline?push=id-12345");
+  });
+  it("is new for every push, and a test push has none", () => {
+    expect(withDefaults({ title: "T" }).url).not.toBe(withDefaults({ title: "T" }).url);
+    expect(url({ url: "/", tag: "push-test" })).toBe("/");
   });
 });
 

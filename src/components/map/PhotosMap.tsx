@@ -14,6 +14,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 
 import { imgUrl } from "@/lib/img-url";
 import { panToFit } from "@/lib/map-fit";
+import { useXpEvent } from "@/lib/passport/report";
 import {
   CLUSTER_MAX_ZOOM,
   createPhotoIndex,
@@ -47,6 +48,7 @@ function photoLabel(p: MapPhoto): string {
 }
 
 export function PhotosMap({ photos }: { photos: MapPhoto[] }) {
+  useXpEvent("map_opened");
   const mapRef = useRef<MapRef>(null);
   const [view, setView] = useState<View | null>(null);
   const [open, setOpen] = useState<Open>(null);
