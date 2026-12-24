@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { eventKey } from "../notifications/key";
+import { parseXpReport } from "../passport/events";
 import { onThisDayPayload, photosAddedPayload, tripCreatedPayload } from "./copy";
 import { isAllowedPushEndpoint } from "./endpoint";
 import { pushConfig, selectRecipients, type SubRow } from "./gate";
@@ -23,6 +25,10 @@ describe("registry", () => {
     expect(effectivePrefs(rows)).toEqual({
       photos_added: true,
       trip_created: false,
+      trip_shared: true,
+      note_added: true,
+      family_joined: true,
+      passport: false,
       on_this_day: true,
     });
   });
@@ -144,6 +150,12 @@ describe("the mark on a notification's address", () => {
   it("sends the front page to the timeline, where the mark survives", () => {
     expect(url({ url: "/" })).toBe("/timeline?push=id-12345");
     expect(url({})).toBe("/timeline?push=id-12345");
+  });
+  it("is the key of the event when the bell lists it, and the key itself is not sent", () => {
+    const sent = withDefaults(tripCreatedPayload({ tripId: "t1", tripTitle: "X" }));
+    expect(sent.url).toBe(`/trips/t1?push=${eventKey.vacation("t1")}`);
+    expect(sent).not.toHaveProperty("id");
+    expect(parseXpReport({ kind: "notification_open", push: eventKey.vacation("t1") })).not.toBeNull();
   });
   it("is new for every push, and a test push has none", () => {
     expect(withDefaults({ title: "T" }).url).not.toBe(withDefaults({ title: "T" }).url);
