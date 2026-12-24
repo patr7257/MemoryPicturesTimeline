@@ -150,3 +150,30 @@ export async function sendInviteEmail(
     return false;
   }
 }
+
+// A plain text notice to the people who run the app (capacity-mail-server.ts).
+export async function sendNoticeEmail(to: string, subject: string, text: string): Promise<boolean> {
+  const token = process.env.ZEPTOMAIL_TOKEN;
+  const from = process.env.ZEPTOMAIL_FROM;
+  if (!token || !from) {
+    console.warn("email: ZEPTOMAIL_TOKEN or ZEPTOMAIL_FROM not set, skipping send");
+    return false;
+  }
+  try {
+    const res = await fetch(`${process.env.ZEPTOMAIL_BASE_URL || DEFAULT_BASE_URL}/email`, {
+      method: "POST",
+      headers: { Authorization: `Zoho-enczapikey ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: { address: from, name: FROM_NAME },
+        to: [{ email_address: { address: to } }],
+        subject,
+        textbody: text,
+      }),
+    });
+    if (!res.ok) console.error("email: ZeptoMail notice send failed:", res.status);
+    return res.ok;
+  } catch (err) {
+    console.error("email: ZeptoMail notice send error:", err);
+    return false;
+  }
+}
