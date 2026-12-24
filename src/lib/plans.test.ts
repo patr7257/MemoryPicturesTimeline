@@ -14,25 +14,29 @@ import {
 } from "./plans";
 
 describe("PLANS", () => {
-  it("free is 10 vacations with 5 photos each, and never above 2 GB", () => {
-    expect(PLANS.free.maxVacations).toBe(10);
+  it("free is 2 people and 5 vacations with 5 photos each, and never above 2 GB", () => {
+    expect(PLANS.free.maxPeople).toBe(2);
+    expect(PLANS.free.maxVacations).toBe(5);
     expect(PLANS.free.maxPhotosPerVacation).toBe(5);
     expect(PLANS.free.storageBytes).toBe(2 * GB);
   });
 
-  it("plus is 20 GB and 29 a month", () => {
+  it("plus is 5 people, 50 vacations, 20 GB and 29 a month", () => {
+    expect(PLANS.plus.maxPeople).toBe(5);
+    expect(PLANS.plus.maxVacations).toBe(50);
     expect(PLANS.plus.storageBytes).toBe(20 * GB);
     expect(PLANS.plus.monthlyDkk).toBe(29);
   });
 
-  it("max is 80 GB and 59 a month", () => {
+  it("max is 10 people, 250 vacations, 80 GB and 59 a month", () => {
+    expect(PLANS.max.maxPeople).toBe(10);
+    expect(PLANS.max.maxVacations).toBe(250);
     expect(PLANS.max.storageBytes).toBe(80 * GB);
     expect(PLANS.max.monthlyDkk).toBe(59);
   });
 
-  it("limits a paid plan by storage only", () => {
+  it("counts photos per vacation on the free plan only", () => {
     for (const p of [PLANS.plus, PLANS.max, PLANS.founder]) {
-      expect(p.maxVacations).toBeNull();
       expect(p.maxPhotosPerVacation).toBeNull();
     }
   });
@@ -47,8 +51,10 @@ describe("PLANS", () => {
     }
   });
 
-  it("founder has the room of max, no price, and is not for sale", () => {
-    expect(PLANS.founder.storageBytes).toBe(PLANS.max.storageBytes);
+  it("founder has every limit of max, no price, and is not for sale", () => {
+    for (const limit of ["storageBytes", "maxPeople", "maxVacations", "maxPhotosPerVacation"] as const) {
+      expect(PLANS.founder[limit], limit).toBe(PLANS.max[limit]);
+    }
     expect(PLANS.founder.monthlyDkk).toBeNull();
     expect(PLANS.founder.forSale).toBe(false);
   });

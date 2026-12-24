@@ -12,9 +12,10 @@ export type Plan = {
   name: string;
   // null means no limit
   storageBytes: number | null;
-  // Counts for the free plan; null means only the storage limits it. Shown on
-  // /subscriptions; the upload and create checks do not read them yet.
-  maxVacations: number | null;
+  // Everyone in the family, with or without a login.
+  maxPeople: number;
+  maxVacations: number;
+  // null means only the storage limits it.
   maxPhotosPerVacation: number | null;
   monthlyDkk: number | null;
   yearlyDkk: number | null;
@@ -22,15 +23,16 @@ export type Plan = {
   recommended: boolean;
 };
 
-const MAX_STORAGE_BYTES = 80 * GB;
+// The first families have every limit of Max (founder below).
+const MAX_LIMITS = { storageBytes: 80 * GB, maxPeople: 10, maxVacations: 250, maxPhotosPerVacation: null };
 
 export const PLANS: Record<PlanId, Plan> = {
-  free: { id: "free", name: "Free", storageBytes: 2 * GB, maxVacations: 10, maxPhotosPerVacation: 5, monthlyDkk: 0, yearlyDkk: null, forSale: true, recommended: false },
-  plus: { id: "plus", name: "Plus", storageBytes: 20 * GB, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
-  max: { id: "max", name: "Max", storageBytes: MAX_STORAGE_BYTES, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: 59, yearlyDkk: 590, forSale: true, recommended: false },
-  // The first families: as much room as Max, never for sale, and full personal
+  free: { id: "free", name: "Free", storageBytes: 2 * GB, maxPeople: 2, maxVacations: 5, maxPhotosPerVacation: 5, monthlyDkk: 0, yearlyDkk: null, forSale: true, recommended: false },
+  plus: { id: "plus", name: "Plus", storageBytes: 20 * GB, maxPeople: 5, maxVacations: 50, maxPhotosPerVacation: null, monthlyDkk: 29, yearlyDkk: 290, forSale: true, recommended: true },
+  max: { id: "max", name: "Max", ...MAX_LIMITS, monthlyDkk: 59, yearlyDkk: 590, forSale: true, recommended: false },
+  // The first families: the limits of Max, never for sale, and full personal
   // access for everyone in them (person-access.ts).
-  founder: { id: "founder", name: "Founder", storageBytes: MAX_STORAGE_BYTES, maxVacations: null, maxPhotosPerVacation: null, monthlyDkk: null, yearlyDkk: null, forSale: false, recommended: false },
+  founder: { id: "founder", name: "Founder", ...MAX_LIMITS, monthlyDkk: null, yearlyDkk: null, forSale: false, recommended: false },
 };
 
 export const PLANS_FOR_SALE: readonly Plan[] = [PLANS.free, PLANS.plus, PLANS.max];

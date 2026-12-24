@@ -61,14 +61,14 @@ export async function getOwnFamilies(viewer: Viewer): Promise<OwnFamily[]> {
   });
 }
 
-// How many vacations the families have, for those on a plan that counts them.
+// How many vacations the families have, for those on a plan that counts photos too.
 export async function vacationCounts(familyIds: readonly string[]): Promise<Record<string, VacationCount>> {
   if (familyIds.length === 0) return {};
   const list = await getDb()
     .select({ id: families.id, plan: families.plan })
     .from(families)
     .where(inArray(families.id, [...familyIds]));
-  const counted = list.filter((f) => planOf(f.plan).maxVacations !== null);
+  const counted = list.filter((f) => planOf(f.plan).maxPhotosPerVacation !== null);
   if (counted.length === 0) return {};
   const rows = await getDb()
     .select({ id: trips.familyId, n: count() })
@@ -79,7 +79,7 @@ export async function vacationCounts(familyIds: readonly string[]): Promise<Reco
   const out: Record<string, VacationCount> = {};
   for (const f of counted) {
     const { maxVacations, maxPhotosPerVacation } = planOf(f.plan);
-    if (maxVacations !== null) out[f.id] = { used: used.get(f.id) ?? 0, max: maxVacations, photosPerVacation: maxPhotosPerVacation };
+    out[f.id] = { used: used.get(f.id) ?? 0, max: maxVacations, photosPerVacation: maxPhotosPerVacation };
   }
   return out;
 }
