@@ -1,22 +1,24 @@
 "use client";
 
 // One scroll area for a strip of chips or years, sideways ("x") or up and
-// down ("y"): whether there is more on either side (for the pinned arrows),
+// down ("y"): whether there is more on either side (for the arrows),
 // a page-by-page scroll for those arrows, dragging with the mouse (touch
 // scrolls natively), and on a sideways strip the vertical mouse wheel scrolls
-// it while the pointer is over it. At either end the wheel goes back to the
+// it while the pointer is over it. A sideways strip also comes to rest with a
+// whole card at its left edge, after an arrow and after a drag. At either end the wheel goes back to the
 // page, and a page scroll that only passes over a strip keeps scrolling the
 // page (rules in scroll-rules.ts). Everything is measured in effects, never
 // during render, so server and client render the same markup (arrows hidden
 // until measured). `dep`
 // must change whenever the content changes or the element is mounted anew.
-import { useCallback, useEffect, useState, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
-import { wheelAction } from "./scroll-rules";
+import { isDrag, pageStop, releaseSpeed, restStop, wheelAction, type DragSample, type Strip } from "./scroll-rules";
 
 export type ScrollAxis = "x" | "y";
 
-const DRAG_THRESHOLD = 5;
+// A second press on an arrow within this time counts from where the first one goes.
+const ARROW_MOVE_MS = 600;
 
 // The last two wheel events seen anywhere on the page, and which strip (if
 // any) handled each. One passive capture listener on window, shared by every
@@ -58,6 +60,24 @@ function metrics(el: HTMLElement, axis: ScrollAxis) {
   return axis === "x"
     ? { pos: el.scrollLeft, size: el.clientWidth, total: el.scrollWidth }
     : { pos: el.scrollTop, size: el.clientHeight, total: el.scrollHeight };
+}
+
+// A sideways strip and its cards. The space before the first card, for its focus
+// ring, is left out at both ends.
+function measureStrip(el: HTMLElement): Strip {
+  const pos = el.scrollLeft;
+  const left = el.getBoundingClientRect().left - pos;
+  const spots = [...el.children].map((child) => {
+    const box = child.getBoundingClientRect();
+    return { start: box.left - left, end: box.right - left };
+  });
+  const pad = spots[0]?.start ?? 0;
+  return {
+    pos,
+    size: el.clientWidth - 2 * pad,
+    max: Math.max(0, el.scrollWidth - el.clientWidth),
+    cards: spots.map((s) => ({ start: s.start - pad, end: s.end - pad })),
+  };
 }
 
 // Scrolls the area (never the page) so the child is fully visible, `inset`
@@ -134,7 +154,7 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
       else window.scrollBy({ top: delta, behavior: "auto" });
     }
 
-    let drag: { from: number; scroll: number; id: number; moved: boolean } | null = null;
+    let drag: { from: number; scroll: number; id: number; moved: boolean; samples: DragSample[] } | null = null;
 
     // Drops a drag, also one whose release never reached the strip (the
     // mouse was let go outside it, or the window lost focus).
@@ -148,11 +168,14 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
 
     function onPointerDown(e: PointerEvent) {
       if (!el || e.pointerType !== "mouse" || e.button !== 0) return;
+      // A press stops a strip that is still gliding.
+      if (axis === "x") el.scrollTo({ left: el.scrollLeft, behavior: "instant" });
       drag = {
         from: axis === "x" ? e.clientX : e.clientY,
         scroll: metrics(el, axis).pos,
         id: e.pointerId,
         moved: false,
+        samples: [],
       };
     }
 
@@ -165,13 +188,19 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
       }
       const delta = (axis === "x" ? e.clientX : e.clientY) - drag.from;
       if (!drag.moved) {
-        if (Math.abs(delta) < DRAG_THRESHOLD) return;
+        if (!isDrag(delta)) return;
         drag.moved = true;
         el.setPointerCapture(drag.id);
         el.dataset.dragging = "true";
       }
       if (axis === "x") el.scrollLeft = drag.scroll - delta;
       else el.scrollTop = drag.scroll - delta;
+      drag.samples = [...drag.samples.slice(-20), { time: e.timeStamp, pos: metrics(el, axis).pos }];
+    }
+
+    // The browser would carry a picture or a link away instead.
+    function onDragStart(e: DragEvent) {
+      e.preventDefault();
     }
 
     // A drag must not end in a click on the chip or year it started on.
@@ -182,11 +211,15 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
 
     function onPointerUp(e: PointerEvent) {
       if (!el || !drag || e.pointerId !== drag.id) return;
-      const moved = drag.moved;
+      const { moved, samples } = drag;
       drag = null;
       if (!moved) return;
       delete el.dataset.dragging;
       if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+      if (axis === "x") {
+        const speed = prefersReducedMotion() ? 0 : releaseSpeed(samples, e.timeStamp);
+        el.scrollTo({ left: restStop(measureStrip(el), speed), behavior: behavior() });
+      }
       el.addEventListener("click", swallowClick, { capture: true, once: true });
       // No click follows a pointercancel: drop the guard on the next task.
       window.setTimeout(() => el.removeEventListener("click", swallowClick, { capture: true }), 0);
@@ -209,6 +242,7 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
     el.addEventListener("pointercancel", onPointerUp);
     el.addEventListener("pointerleave", onPointerLeave);
     el.addEventListener("lostpointercapture", onLostCapture);
+    el.addEventListener("dragstart", onDragStart);
     window.addEventListener("blur", endDrag);
     return () => {
       el.removeEventListener("wheel", onWheel);
@@ -218,6 +252,7 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
       el.removeEventListener("pointercancel", onPointerUp);
       el.removeEventListener("pointerleave", onPointerLeave);
       el.removeEventListener("lostpointercapture", onLostCapture);
+      el.removeEventListener("dragstart", onDragStart);
       window.removeEventListener("blur", endDrag);
       endDrag();
       stopWatching();
@@ -225,12 +260,20 @@ export function useScrollArea(ref: RefObject<HTMLElement | null>, axis: ScrollAx
   }, [ref, axis, dep]);
 
   // About one visible length per press.
+  const goingTo = useRef({ pos: 0, until: 0 });
   const page = useCallback(
     (dir: 1 | -1) => {
       const el = ref.current;
       if (!el) return;
-      const by = dir * metrics(el, axis).size * 0.8;
-      el.scrollBy({ [axis === "x" ? "left" : "top"]: by, behavior: behavior() });
+      if (axis === "y") {
+        el.scrollBy({ top: dir * el.clientHeight * 0.8, behavior: behavior() });
+        return;
+      }
+      const strip = measureStrip(el);
+      const now = performance.now();
+      const pos = pageStop(now < goingTo.current.until ? { ...strip, pos: goingTo.current.pos } : strip, dir);
+      goingTo.current = { pos, until: now + ARROW_MOVE_MS };
+      el.scrollTo({ left: pos, behavior: behavior() });
     },
     [ref, axis],
   );
