@@ -5,7 +5,8 @@ import Link from "next/link";
 import { FamilyStorage } from "@/components/family/FamilyStorage";
 import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings/parts";
 import type { StorageInfo } from "@/lib/family-storage";
-import { planOf, type PersonPlanId } from "@/lib/plans";
+import type { PersonAccess } from "@/lib/person-access";
+import { planOf, PLANS, type PersonPlanId } from "@/lib/plans";
 import { PAGE_TEXT } from "@/lib/pricing-copy";
 
 import { BILLING_TEXT, PAID_TEXT, familyCards, personCards } from "./plan-cards";
@@ -30,16 +31,19 @@ const PICKER_TEXT = { ...BILLING_TEXT, ...PAID_TEXT, recommended: PAGE_TEXT.reco
 
 export function SubscriptionSettings({
   showPlans,
+  access,
   family,
   severalFamilies,
 }: {
   // False in the iPhone app: then no price, no plan to buy and no link to them.
   showPlans: boolean;
+  access: PersonAccess;
   // The active family; null for someone in none.
   family: FamilySubscription | null;
   severalFamilies: boolean;
 }) {
   const plan = planOf(family?.plan);
+  const founder = access.reason === "founder-family";
   return (
     <SettingsPage title="Subscription" intro="There are two kinds: one is yours alone, the other belongs to the whole family.">
       <section aria-labelledby="own-plan">
