@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { activeSection, ADMIN_TAB, desktopTabs, NAV_TABS, SETTINGS_TABS, viewerInitial } from "./nav";
+import {
+  activeSection,
+  ADMIN_TAB,
+  desktopTabs,
+  inSettings,
+  NAV_TABS,
+  PHONE_TABS,
+  phoneSection,
+  SETTINGS_TABS,
+  settingsBackHref,
+  slideshowHref,
+  viewerInitial,
+} from "./nav";
 
 describe("activeSection", () => {
   it("treats / as the timeline", () => {
@@ -92,6 +104,59 @@ describe("desktopTabs", () => {
   it("leaves the tabs unchanged for a member", () => {
     expect(desktopTabs("member")).toBe(NAV_TABS);
     expect(NAV_TABS.some((t) => t.key === "admin")).toBe(false);
+  });
+});
+
+describe("phone bottom bar", () => {
+  it("lists the main pages, without uploading or admin", () => {
+    expect(PHONE_TABS.map((t) => t.key)).toEqual(["timeline", "vacations", "map", "countries", "family"]);
+  });
+
+  it("counts uploading as Vacations", () => {
+    expect(phoneSection("upload")).toBe("vacations");
+    expect(phoneSection("map")).toBe("map");
+    expect(phoneSection(null)).toBeNull();
+  });
+});
+
+describe("inSettings", () => {
+  it("is true on every settings page", () => {
+    for (const tab of SETTINGS_TABS) expect(inSettings(tab.href)).toBe(true);
+  });
+
+  it("is false elsewhere", () => {
+    expect(inSettings("/timeline")).toBe(false);
+    expect(inSettings("/settingsx")).toBe(false);
+  });
+});
+
+describe("settingsBackHref", () => {
+  it("returns the last page with its query", () => {
+    expect(settingsBackHref("/map?person=a&match=all")).toBe("/map?person=a&match=all");
+    expect(settingsBackHref("/trips/abc")).toBe("/trips/abc");
+  });
+
+  it("goes to the timeline on a direct visit", () => {
+    expect(settingsBackHref(null)).toBe("/timeline");
+    expect(settingsBackHref("")).toBe("/timeline");
+  });
+
+  it("never goes to settings, an unknown page or another site", () => {
+    for (const last of ["/settings", "/settings/family", "/account", "/nope", "//evil.example", "https://evil.example"]) {
+      expect(settingsBackHref(last)).toBe("/timeline");
+    }
+  });
+});
+
+describe("slideshowHref", () => {
+  it("keeps person and match, and nothing else", () => {
+    expect(slideshowHref("person=a&person=b&match=all&q=rome&new=1")).toBe("/slideshow?person=a&person=b&match=all");
+    expect(slideshowHref("?person=a")).toBe("/slideshow?person=a");
+  });
+
+  it("is bare without a filter", () => {
+    expect(slideshowHref("")).toBe("/slideshow");
+    expect(slideshowHref("q=rome")).toBe("/slideshow");
   });
 });
 

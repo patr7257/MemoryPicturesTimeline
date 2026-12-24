@@ -6,13 +6,13 @@ import { usePathname } from "next/navigation";
 import { SETTINGS_TABS } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
-// The settings pages: a list beside the page on a computer, a grid of buttons
-// above it on a phone. Each tab has its own address.
+// The settings pages: a list beside the page on a computer. On a phone the
+// bottom bar is this menu (components/site/BottomBar). Each tab has its address.
 export function SettingsNav() {
   const path = usePathname();
   return (
-    <nav aria-label="Settings">
-      <ul className="grid list-none grid-cols-2 gap-1.5 p-0 md:grid-cols-1">
+    <nav aria-label="Settings" className="hidden md:block">
+      <ul className="grid list-none grid-cols-1 gap-1.5 p-0">
         {SETTINGS_TABS.map((tab) => {
           const active = path === tab.href;
           return (
