@@ -4,7 +4,7 @@ import { resolvePersonColors } from "@/lib/person-colors";
 
 // The people of a family, read-only. Only those in `people`, whom the viewer may see.
 export function FamilyPeople({ memberIds, people }: { memberIds: readonly string[]; people: PersonChoice[] }) {
-  const colors = resolvePersonColors(people);
+  const colors = resolvePersonColors(people.filter((p) => memberIds.includes(p.id)));
   const byId = new Map(people.map((p) => [p.id, p]));
   return (
     <ul aria-label="People" className="flex flex-wrap gap-x-5 gap-y-2">

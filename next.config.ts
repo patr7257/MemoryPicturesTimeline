@@ -65,6 +65,11 @@ const nextConfig: NextConfig = {
         source: "/demo-photos/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=2592000" }],
       },
+      // The earth of the flight: a changed picture gets a new name.
+      {
+        source: "/flight/:path*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
       // The push worker is registered by path: never cache it.
       {
         source: "/sw.js",
