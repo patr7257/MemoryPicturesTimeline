@@ -99,7 +99,7 @@ export function SubscriptionSettings({
               </WebOnly>
             )}
             {severalFamilies && (
-              <Link href="/settings/family" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
+              <Link href="/settings/my-family" className="mt-4 inline-flex min-h-11 items-center font-semibold underline underline-offset-4">
                 See another of your families
               </Link>
             )}

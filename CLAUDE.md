@@ -52,12 +52,15 @@ multi-tenancy work.
   families and assign people across them, on `/admin` (tabs `#families` and
   `#people`, which also hold invites, logins, roles and person colours;
   actions in `src/actions/family.ts`, each returns a refusal to a non-admin).
-  `/family/<id>` ("My family") shows one family and names no other: read-only
-  for a member, managed there by a super admin (`FamilyManage`; removing someone
-  takes them out of the family, never out of the app). `canSeeFamily` and
-  `canManageFamily` decide; anyone else gets a 404. `/family` leads to the
+  `/settings/my-family/<id>` ("My family", `familyPage` in `src/lib/nav.ts`) is
+  the one page of a family: read-only for a member; for who manages it the tabs
+  People, Logins and Invite (`?tab=`, `FamilyTabs`), drawn by `FamilyManage` for a
+  super admin (removing someone takes them out of the family, never out of the
+  app) and by `OwnFamilyAdmin` in a family that runs itself. `canSeeFamily` and
+  `canManageFamily` decide; anyone else gets a 404. Without an id it leads to the
   active family (`familyAddress` in `src/lib/family-admin.ts`, which also places
-  old `?invite=` and `?family=` links); `/people` and `/members` still lead on.
+  old `?invite=` and `?family=` links); the old addresses (`/family`, `/people`,
+  `/members`, `/settings/family`) redirect there in `next.config.ts`.
   `canSeePerson` decides who exists for a viewer: a super admin sees
   everyone, a member sees themselves and people sharing a family with them.
   Every people list comes from `getVisiblePeople(viewer)` and
@@ -128,7 +131,8 @@ multi-tenancy work.
   avatar. The tabs are a side list from `md` up and the bottom bar on phones. `/account` and `/notifications` redirect there. The Subscription tab
   shows no prices and no link to them in the iPhone app.
 - **Active family**: a viewer looks at one family at a time, chosen under
-  Settings, Active family (`/settings/family`) or in the avatar menu, kept in the
+  Settings, My family or in the avatar menu (one component, `ChangeFamily`), or by
+  opening a family's page, which makes that family active (`ActivateFamily`), kept in the
   `vt.family` cookie per device (`src/lib/active-family.ts` pure and tested,
   `getFamilyScope` and `filteredTripIds` in `active-family-queries.ts`). It
   narrows the lists and the forms and is never a permission: a link to any

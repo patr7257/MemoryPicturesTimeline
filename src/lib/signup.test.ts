@@ -20,6 +20,7 @@ describe("afterSignup", () => {
   });
   it("never shows prices in the iPhone app", () => {
     for (const result of ["created", "exists", "none"] as const) expect(afterSignup(result, true)).not.toBe("/signup/plan");
+    expect(afterSignup("created", true)).toBe("/settings/my-family");
   });
 });
 

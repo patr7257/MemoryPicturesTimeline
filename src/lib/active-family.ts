@@ -1,5 +1,5 @@
 // The active family: a viewer in several families looks at one at a time. It is
-// chosen in the avatar menu or under Settings, Active family, and remembered per
+// chosen in the avatar menu or under Settings, My family, and remembered per
 // device. It narrows what the pages list and is never a permission: a link to
 // any vacation the viewer may see keeps working. Pure; the lookups are in
 // active-family-queries.ts.
