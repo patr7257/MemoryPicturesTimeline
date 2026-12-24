@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 // The path alias is not set up in the tests.
 vi.mock("@/db/schema", () => vi.importActual("../db/schema"));
+vi.mock("@/lib/color-queries", () => ({ colorsNear: async () => [] }));
 vi.mock("@/lib/passport/events", () => vi.importActual("./passport/events"));
 vi.mock("@/lib/person-colors", () => vi.importActual("./person-colors"));
 vi.mock("@/lib/profile", () => vi.importActual("./profile"));

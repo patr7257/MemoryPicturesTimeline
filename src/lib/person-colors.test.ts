@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   colorsForMissing,
   firstFreeColorKey,
+  newColorKey,
   HOVER_TINT,
   isPaletteKey,
   PALETTE,
   resolvePersonColors,
+  takenColorsOf,
   SHARED_COLOR,
 } from "./person-colors";
 
@@ -71,9 +73,9 @@ describe("assignment", () => {
   it("gives missing people the next free keys in id order", () => {
     expect(
       colorsForMissing([
-        { id: "b", color: null },
-        { id: "a", color: PALETTE[0].key },
-        { id: "c", color: "nope" },
+        { id: "b", color: null, familyIds: ["f"] },
+        { id: "a", color: PALETTE[0].key, familyIds: ["f"] },
+        { id: "c", color: "nope", familyIds: ["f"] },
       ]),
     ).toEqual([
       { personId: "b", color: PALETTE[1].key },
@@ -81,12 +83,31 @@ describe("assignment", () => {
     ]);
   });
 
-  it("stops when the palette runs out", () => {
+  it("uses a colour again when only strangers have it, and gives none when the family has them all", () => {
+    const all = (familyId: string) => PALETTE.map((p, i) => ({ id: `p${i}`, color: p.key, familyIds: [familyId] }));
+    const late = { id: "z", color: null, familyIds: ["f"] };
+    expect(colorsForMissing([...all("g"), late])).toEqual([{ personId: "z", color: PALETTE[0].key }]);
+    expect(colorsForMissing([...all("f"), late])).toEqual([]);
+    expect(newColorKey([PALETTE[0].key], [])).toBe(PALETTE[1].key);
+  });
+
+  it("takes the colours of the people somebody shares a family with, nobody else's", () => {
     const people = [
-      ...PALETTE.map((p, i) => ({ id: `p${i}`, color: p.key })),
-      { id: "z", color: null },
+      { id: "a", color: "green", familyIds: ["f"] },
+      { id: "b", color: "blue", familyIds: ["f", "g"] },
+      { id: "c", color: "rust", familyIds: ["g"] },
+      { id: "d", color: "green", familyIds: [] },
     ];
-    expect(colorsForMissing(people)).toEqual([]);
+    expect(takenColorsOf(people)).toEqual({ a: ["blue"], b: ["green", "rust"], c: ["blue"], d: [] });
+  });
+
+  it("shows two people with one stored colour apart", () => {
+    const out = resolvePersonColors([
+      { id: "b", color: "blue" },
+      { id: "a", color: "blue" },
+    ]);
+    expect(out.a).toBe("#0076c1");
+    expect(out.b).not.toBe(out.a);
   });
 
   it("resolves stored keys and fills the rest stably", () => {

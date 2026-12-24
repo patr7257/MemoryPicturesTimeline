@@ -61,6 +61,12 @@ describe("SubscriptionSettings on the web", () => {
     for (const b of buttons) expect(b).toContain("disabled");
   });
 
+  it("says on every card what can be done with it", () => {
+    const html = render(true, { plan: "founder" });
+    expect(html.match(/Nothing to pay</g)).toHaveLength(1);
+    expect(render(true, { plan: "free" })).not.toContain("Nothing to pay<");
+  });
+
   it("offers nothing bigger to a family without a limit, and marks no card", () => {
     const html = render(true, { plan: "founder" });
     expect(html).toContain("Founder has no limit");
@@ -76,7 +82,7 @@ describe("SubscriptionSettings in the iPhone app", () => {
   // App Store guideline 3.1.3(f).
   const expectNothingForSale = (html: string) => {
     expect(cardsOf(html)).toEqual([]);
-    expect(html).not.toMatch(/\d kr\b|<button|\/subscriptions|[Pp]aid|[Pp]ay |bought|Opens soon|Recommended/);
+    expect(html).not.toMatch(/\d kr\b|<button|\/subscriptions|[Pp]aid|[Pp]ay\b|bought|Opens soon|Recommended/);
     expect(html).toContain("Everything is open");
     expect(html).toContain("The Holm family");
   };

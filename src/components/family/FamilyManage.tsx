@@ -23,7 +23,7 @@ export function FamilyManage({
   people,
   logins,
   colors,
-  otherColors,
+  takenColors,
   viewerEmail,
   storage,
 }: {
@@ -31,7 +31,7 @@ export function FamilyManage({
   people: AdminPerson[];
   logins: LoginEntry[];
   colors: Record<string, string>;
-  otherColors: string[];
+  takenColors: Record<string, string[]>;
   viewerEmail: string;
   storage: StorageInfo | undefined;
 }) {
@@ -56,7 +56,7 @@ export function FamilyManage({
         people={people}
         logins={logins}
         colors={colors}
-        otherColors={otherColors}
+        takenColors={takenColors}
         viewerEmail={viewerEmail}
         invitePersonId={null}
       />

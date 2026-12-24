@@ -93,7 +93,7 @@ export function SavePhotoButton({
       </Button>
       {ready && (
         <Button
-          className="absolute bottom-full left-1/2 z-10 min-h-11 -translate-x-1/2 rounded-full px-5 text-sm shadow-lg sm:[@media(max-height:500px)]:right-full sm:[@media(max-height:500px)]:bottom-14 sm:[@media(max-height:500px)]:left-auto sm:[@media(max-height:500px)]:mr-2 sm:[@media(max-height:500px)]:translate-x-0"
+          className="absolute bottom-full left-1/2 z-10 min-h-11 -translate-x-1/2 px-5 text-sm shadow-lg sm:[@media(max-height:500px)]:right-full sm:[@media(max-height:500px)]:bottom-14 sm:[@media(max-height:500px)]:left-auto sm:[@media(max-height:500px)]:mr-2 sm:[@media(max-height:500px)]:translate-x-0"
           onClick={() => void share(ready)}
         >
           <Download data-icon="inline-start" />

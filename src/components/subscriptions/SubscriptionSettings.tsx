@@ -26,7 +26,7 @@ export type FamilySubscription = {
 // Personal subscriptions are not stored yet, so nobody has a paid one.
 const PERSON_PLAN_NOW: PersonPlanId = "basic";
 
-const PICKER_TEXT = { ...BILLING_TEXT, ...PAID_TEXT, recommended: PAGE_TEXT.recommended };
+const PICKER_TEXT = { ...BILLING_TEXT, ...PAID_TEXT, recommended: PAGE_TEXT.recommended, free: "Nothing to pay" };
 
 export function SubscriptionSettings({
   showPlans,

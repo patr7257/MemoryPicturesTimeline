@@ -155,15 +155,17 @@ export function LoginsList({
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      className={btn}
-                      disabled={pending}
-                      onClick={() => resend(m)}
-                    >
-                      <Mail data-icon="inline-start" />
-                      Resend invite
-                    </Button>
+                    {m.status === "invited" && (
+                      <Button
+                        variant="outline"
+                        className={btn}
+                        disabled={pending}
+                        onClick={() => resend(m)}
+                      >
+                        <Mail data-icon="inline-start" />
+                        Resend invite
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       className={btn}

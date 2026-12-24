@@ -18,18 +18,27 @@ export function BillingSwitch({
   // Two switches on one page must not be one radio group.
   const name = useId();
   return (
-    <fieldset className={cn("inline-flex rounded-full bg-secondary p-1", className)}>
+    <fieldset className={cn("inline-flex rounded-pill bg-secondary p-1", className)}>
       <legend className="sr-only">{text.billingLegend}</legend>
       {(["monthly", "yearly"] as const).map((b) => (
         <label key={b} className="relative cursor-pointer">
           <input type="radio" name={name} value={b} checked={value === b} onChange={() => onChange(b)} className="peer sr-only" />
-          <span className="flex h-11 items-center rounded-full px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
+          <span className="flex h-11 items-center rounded-pill px-6 font-semibold transition-colors duration-100 peer-checked:bg-card peer-checked:shadow-[0_2px_8px_var(--paper-shadow)] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-foreground">
             {b === "monthly" ? text.monthly : text.yearly}
           </span>
         </label>
       ))}
     </fieldset>
   );
+}
+
+const PLAN_ROW = "mt-3 flex h-12 w-full items-center justify-center px-4 font-bold";
+// Neither to be bought nor the plan they have.
+const QUIET = "border-2 border-foreground/40";
+
+// Where the button of a paid plan is, on a plan that costs nothing.
+export function FreeState({ children }: { children: React.ReactNode }) {
+  return <p className={cn(PLAN_ROW, QUIET)}>{children}</p>;
 }
 
 // The button of a paid plan. Without a checkout address there is nothing to
@@ -45,10 +54,7 @@ export function PaidButton({
   checkout: string | null;
   text: { paidAction: string; checkoutAction: string };
 }) {
-  const className = cn(
-    "mt-3 flex h-12 w-full items-center justify-center rounded-lg px-4 font-bold",
-    recommended ? "bg-foreground text-background" : "border-2 border-foreground/40",
-  );
+  const className = cn(PLAN_ROW, "rounded-lg", recommended ? "bg-foreground text-background" : QUIET);
   if (checkout !== null) {
     return (
       <a href={checkout} aria-label={`${text.checkoutAction} ${plan}`} className={className}>

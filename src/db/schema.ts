@@ -25,7 +25,8 @@ export const people = pgTable("people", {
   name: text("name").notNull(),
   userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
   // A palette key from src/lib/person-colors.ts; null means "use the fallback".
-  color: text("color").unique(),
+  // People who share a family have different ones (src/lib/color-queries.ts).
+  color: text("color"),
   // Added by a family that runs itself (public sign-up). A super admin sees
   // such a person only through a family they share (access-policy.ts).
   selfRun: boolean("self_run").notNull().default(false),

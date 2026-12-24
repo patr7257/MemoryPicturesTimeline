@@ -104,7 +104,7 @@ export default function FlightOverlay({ target, onNavigate, onFail }: FlightOver
     >
       <div ref={hostRef} className="absolute inset-0" aria-hidden />
       <div ref={flashRef} className="pointer-events-none absolute inset-0 bg-white opacity-0" aria-hidden />
-      <p className="font-hand pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 rounded-full bg-card/85 px-5 py-1.5 text-2xl text-foreground shadow-[0_2px_10px_var(--paper-shadow)]">
+      <p className="font-hand pointer-events-none absolute inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] mx-auto flex w-fit max-w-[calc(100%-2rem)] items-center gap-2 bg-card/85 px-5 py-1.5 text-2xl text-foreground shadow-[0_2px_10px_var(--paper-shadow)]">
         <Plane className="size-5 shrink-0 text-primary" aria-hidden />
         <span className="truncate">Flying to {target.title}</span>
       </p>

@@ -88,6 +88,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) * 1.5);
+  /* A capsule on the public pages, square in the signed-in app. */
+  --radius-pill: calc(var(--radius) * 100);
 }
 
 /* The signed-in app has square corners everywhere, also in what opens outside

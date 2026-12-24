@@ -42,7 +42,7 @@ import { cn } from "@/lib/utils";
 import type { FamilyWithMembers } from "@/lib/family-queries";
 import type { AdminPerson } from "@/lib/member-queries";
 import type { LoginEntry } from "@/lib/members";
-import { isPaletteKey } from "@/lib/person-colors";
+import { isPaletteKey, takenColorsOf } from "@/lib/person-colors";
 import { soleTripsNote } from "@/lib/share-rules";
 
 const FILTER_PARAM = "family";
@@ -74,6 +74,7 @@ function PersonCard({
 }) {
   const [pending, startTransition] = useTransition();
   const [renaming, setRenaming] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [name, setName] = useState(person.name);
   const [picked, setPicked] = useState<string[]>(person.familyIds);
   const dirty = !sameSet(picked, person.familyIds);
@@ -140,7 +141,16 @@ function PersonCard({
         </form>
       ) : (
         <div className="flex items-center gap-2">
-          <PersonDot hex={hex} className="size-4" />
+          <Button
+            variant="ghost"
+            className="-ml-1.5 size-11 shrink-0 pointer-fine:size-8"
+            aria-expanded={choosing}
+            aria-label={`Colour of ${person.name}`}
+            title="Colour"
+            onClick={() => setChoosing((open) => !open)}
+          >
+            <PersonDot hex={hex} className="size-5" />
+          </Button>
           <h3 className="font-hand min-w-0 flex-1 truncate text-xl">{person.name}</h3>
           {hasLogin ? (
             <Badge variant="secondary">Has login</Badge>
@@ -176,18 +186,20 @@ function PersonCard({
         </ul>
       )}
 
-      <div className="flex flex-col gap-1">
-        <span className="text-sm font-medium">
-          Colour{!isPaletteKey(person.color) && " (none yet, a fallback is shown)"}
-        </span>
-        <ColorSwatches
-          label={`Colour for ${person.name}`}
-          current={isPaletteKey(person.color) ? person.color : null}
-          takenKeys={takenKeys}
-          disabled={pending}
-          onPick={pickColor}
-        />
-      </div>
+      {choosing && (
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-medium">
+            Colour{!isPaletteKey(person.color) && " (none yet, a fallback is shown)"}
+          </span>
+          <ColorSwatches
+            label={`Colour for ${person.name}`}
+            current={isPaletteKey(person.color) ? person.color : null}
+            takenKeys={takenKeys}
+            disabled={pending}
+            onPick={pickColor}
+          />
+        </div>
+      )}
 
       {families && (
         <FamilyChecks
@@ -232,7 +244,7 @@ export function PeopleTab({
   colors,
   viewerEmail,
   invitePersonId,
-  otherColors = [],
+  takenColors,
 }: {
   only?: FamilyWithMembers | null;
   families: FamilyWithMembers[];
@@ -241,8 +253,8 @@ export function PeopleTab({
   colors: Record<string, string>;
   viewerEmail: string;
   invitePersonId: string | null;
-  // Colours taken by people who are not in `people`.
-  otherColors?: readonly string[];
+  // The colours each person cannot have. Left out where `people` is everyone.
+  takenColors?: Record<string, string[]>;
 }) {
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLDivElement>(null);
@@ -278,6 +290,7 @@ export function PeopleTab({
 
   const familyOptions = families.map((f) => ({ id: f.id, name: f.name }));
   const personOptions = people.map((p) => ({ id: p.id, name: p.name }));
+  const taken = takenColors ?? takenColorsOf(people);
   const missingColors = people.filter((p) => !isPaletteKey(p.color)).length;
 
   function chooseFilter(next: string) {
@@ -384,12 +397,7 @@ export function PeopleTab({
                 key={`${p.id}:${p.name}:${p.color}:${p.familyIds.join(",")}`}
                 person={p}
                 families={only ? null : families}
-                takenKeys={
-                  new Set([
-                    ...otherColors,
-                    ...people.filter((o) => o.id !== p.id && isPaletteKey(o.color)).map((o) => o.color as string),
-                  ])
-                }
+                takenKeys={new Set(taken[p.id])}
                 hex={colors[p.id]}
                 removeLabel={only ? `Remove ${p.name} from the family` : `Delete ${p.name}`}
                 onRemove={setDeleting}

@@ -9,7 +9,7 @@ import type { Billing } from "@/lib/pricing-copy";
 import { cn } from "@/lib/utils";
 
 import { Scene, Stamp } from "./PlanArt";
-import { BillingSwitch, PaidButton } from "./plan-parts";
+import { BillingSwitch, FreeState, PaidButton } from "./plan-parts";
 import { Tape, type FamilyCard, type PersonCard } from "./PlanShelves";
 
 export type PickerText = {
@@ -19,6 +19,8 @@ export type PickerText = {
   recommended: string;
   paidAction: string;
   checkoutAction: string;
+  // On a card that costs nothing and is not theirs.
+  free: string;
   // On the card of the plan they have now.
   current: string;
 };
@@ -100,7 +102,7 @@ export function PlanPicker({
                       {text.current}
                     </p>
                   ) : plan.free ? (
-                    <div aria-hidden className="mt-3 hidden h-12 @xl:block" />
+                    <FreeState>{text.free}</FreeState>
                   ) : (
                     <PaidButton plan={plan.name} recommended={plan.recommended} checkout={plan.checkout?.[billing] ?? null} text={text} />
                   )}

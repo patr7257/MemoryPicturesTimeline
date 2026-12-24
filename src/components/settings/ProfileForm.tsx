@@ -150,7 +150,7 @@ export function ProfileForm({
               ))}
             </div>
             <p id="own-colour-hint" className="mt-2 text-sm text-muted-foreground">
-              Every person has their own colour. The ones with a cross are taken.
+              Everyone in a family has their own colour. The ones with a cross are taken.
             </p>
           </fieldset>
         </>

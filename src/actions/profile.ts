@@ -8,7 +8,8 @@ import { user } from "@/db/auth-schema";
 import { people, personInitials } from "@/db/schema";
 import { getViewerOrNull } from "@/lib/access";
 import { fail, type ActionResult } from "@/lib/action-result";
-import { planProfileSave, saveError } from "@/lib/profile";
+import { colorTaken } from "@/lib/color-queries";
+import { COLOR_TAKEN, planProfileSave, saveError } from "@/lib/profile";
 import { getChosenInitials } from "@/lib/profile-queries";
 
 // Your own name, initials and colour, all or nothing. The name goes on the
@@ -27,9 +28,10 @@ export async function saveProfile(input: { name: string; initials: string; color
     });
     if (!plan.ok) return plan;
     const { name, initials, color } = plan.change;
-    await db.transaction(async (tx) => {
+    const clash = await db.transaction(async (tx) => {
+      if (personId && color !== undefined && (await colorTaken(tx, personId, color))) return true;
       await tx.update(user).set({ name }).where(eq(user.id, viewer.userId));
-      if (!personId) return;
+      if (!personId) return false;
       await tx
         .update(people)
         .set({ name })
@@ -42,7 +44,13 @@ export async function saveProfile(input: { name: string; initials: string; color
           .values({ personId, initials })
           .onConflictDoUpdate({ target: personInitials.personId, set: { initials } });
       }
+      return false;
     });
+    if (clash) {
+      // The form then shows which colours are taken by now.
+      revalidatePath("/settings");
+      return fail(COLOR_TAKEN);
+    }
   } catch (err) {
     console.error("[profile] save failed", err instanceof Error ? err.name : "error");
     // Also here: the form then shows which colours are taken by now.

@@ -1,6 +1,7 @@
 // Pure helpers for the family page and the Families and People tabs of /admin:
 // name validation, where old addresses lead, which tab opens, the invite deep
 // link and the list of people in no family. No I/O.
+import { takenColorsOf } from "./person-colors";
 
 export const FAMILY_NAME_MAX = 60;
 
@@ -47,7 +48,7 @@ export function familyAddress(input: {
 }
 
 // One family out of everything a super admin manages: its people and their
-// logins, and the colours taken by people outside it.
+// logins, and the colours each of them cannot have.
 export function onlyFamily<
   F extends { id: string },
   P extends FilterPerson & { color: string | null },
@@ -61,7 +62,7 @@ export function onlyFamily<
     family,
     people,
     logins: loginsForFilter(all.logins, ids, familyId),
-    otherColors: all.people.flatMap((p) => (ids.has(p.id) || p.color === null ? [] : [p.color])),
+    takenColors: takenColorsOf(all.people),
   };
 }
 

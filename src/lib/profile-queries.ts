@@ -4,9 +4,10 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { getDb } from "@/db";
-import { people, personInitials } from "@/db/schema";
+import { personInitials } from "@/db/schema";
 import type { Viewer } from "@/lib/access-policy";
 import { getFamilyScope } from "@/lib/active-family-queries";
+import { colorsNear } from "@/lib/color-queries";
 import { getVisiblePeople } from "@/lib/family-queries";
 import { isMissingTable } from "@/lib/passport/events";
 import { resolvePersonColors, type Hex } from "@/lib/person-colors";
@@ -47,12 +48,10 @@ export type OwnProfile = { initials: string | null; colorKey: string | null; hex
 export async function getOwnProfile(viewer: Viewer): Promise<OwnProfile | null> {
   const { personId } = viewer;
   if (personId === null) return null;
-  // Colours are unique across all families, so every owner counts. Only the
-  // names the viewer may see leave colorChoices.
   const [initials, hex, owners, visible] = await Promise.all([
     getChosenInitials(personId),
     ownColor(viewer, personId),
-    getDb().select({ id: people.id, color: people.color }).from(people),
+    colorsNear(getDb(), personId),
     getVisiblePeople(viewer),
   ]);
   return {

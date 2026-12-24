@@ -85,6 +85,13 @@
       "when": 1798121107799,
       "tag": "0011_person_initials",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798121978544,
+      "tag": "0012_colours_per_family",
+      "breakpoints": true
     }
   ]
 }

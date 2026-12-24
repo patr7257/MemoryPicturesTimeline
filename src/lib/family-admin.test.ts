@@ -77,7 +77,7 @@ describe("onlyFamily", () => {
   const all = {
     families: [{ id: "fa" }, { id: "fb" }],
     people: [
-      { id: "p1", familyIds: ["fa"], color: "red" },
+      { id: "p1", familyIds: ["fa"], color: "green" },
       { id: "p2", familyIds: ["fa", "fb"], color: null },
       { id: "p3", familyIds: ["fb"], color: "blue" },
       { id: "p4", familyIds: [], color: null },
@@ -89,12 +89,13 @@ describe("onlyFamily", () => {
     ],
   };
 
-  it("keeps the family's people and logins, and the colours others have", () => {
+  it("keeps the family's people and logins, and the colours they cannot have", () => {
     const one = onlyFamily(all, "fa");
     expect(one?.family).toEqual({ id: "fa" });
     expect(one?.people.map((p) => p.id)).toEqual(["p1", "p2"]);
     expect(one?.logins).toEqual([{ kind: "member", personId: "p2" }]);
-    expect(one?.otherColors).toEqual(["blue"]);
+    // p2 is in both families, p1 never meets p3.
+    expect(one?.takenColors).toMatchObject({ p1: [], p2: ["green", "blue"] });
   });
 
   it("is null for a family that is not there", () => {

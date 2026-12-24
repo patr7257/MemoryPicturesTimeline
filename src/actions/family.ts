@@ -26,7 +26,8 @@ import {
   normalizeEmail,
   parseRole,
 } from "@/lib/members";
-import { colorsForMissing, firstFreeColorKey, isPaletteKey } from "@/lib/person-colors";
+import { colorTaken } from "@/lib/color-queries";
+import { colorsForMissing, isPaletteKey, newColorKey } from "@/lib/person-colors";
 import { deleteObjects, r2Configured } from "@/lib/r2";
 import { tagsByTrip, tripsOnlyTagging } from "@/lib/share-rules";
 
@@ -192,8 +193,6 @@ export async function addPerson(input: {
   if (!familyIds) return fail("That family no longer exists");
   try {
     const db = getDb();
-    const taken = await db.select({ color: people.color }).from(people);
-    const color = firstFreeColorKey(taken.map((r) => r.color));
     const id = await db.transaction(async (tx) => {
       if (familyIds.length > 0) {
         await lockFamilies(tx, familyIds);
@@ -206,7 +205,22 @@ export async function addPerson(input: {
         );
         if (over.length > 0) return null;
       }
-      const [row] = await tx.insert(people).values({ name, color }).returning({ id: people.id });
+      const everyones = await tx.select({ color: people.color }).from(people);
+      const familys = await tx
+        .select({ color: people.color })
+        .from(people)
+        .innerJoin(familyPeople, eq(familyPeople.personId, people.id))
+        .where(inArray(familyPeople.familyId, familyIds));
+      const color = newColorKey(
+        everyones.map((r) => r.color),
+        familys.map((r) => r.color),
+      );
+      // Until the migration that lets two families use one colour has run, the
+      // database refuses the second one: then they start without a colour.
+      const add = (values: { name: string; color: string | null }) =>
+        tx.insert(people).values(values).onConflictDoNothing().returning({ id: people.id });
+      let [row] = await add({ name, color });
+      if (!row) [row] = await add({ name, color: null });
       if (familyIds.length > 0) {
         await tx
           .insert(familyPeople)
@@ -311,16 +325,11 @@ export async function setPersonColor(
   if (!isUuid(personId)) return fail("That person no longer exists");
   if (colorKey !== null && !isPaletteKey(colorKey)) return fail("Unknown colour");
   try {
-    const db = getDb();
-    if (colorKey !== null) {
-      const owner = await db.query.people.findFirst({ where: eq(people.color, colorKey) });
-      if (owner && owner.id !== personId) return fail("Another person has that colour");
-    }
-    const rows = await db
-      .update(people)
-      .set({ color: colorKey })
-      .where(eq(people.id, personId))
-      .returning({ id: people.id });
+    const rows = await getDb().transaction(async (tx) => {
+      if (colorKey !== null && (await colorTaken(tx, personId, colorKey))) return null;
+      return tx.update(people).set({ color: colorKey }).where(eq(people.id, personId)).returning({ id: people.id });
+    });
+    if (rows === null) return fail("Someone in their family has that colour");
     if (rows.length === 0) return fail("That person no longer exists");
     refresh();
     return { ok: true };
@@ -330,13 +339,21 @@ export async function setPersonColor(
   }
 }
 
-// Gives every person without a valid colour the next free palette colour.
+// Gives everyone a super admin manages, and who has no valid colour, a free one.
 export async function assignMissingColors(): Promise<ActionResult<{ assigned: number }>> {
   if (!(await getAdminOrNull())) return fail(NOT_ADMIN);
   try {
     const db = getDb();
-    const rows = await db.select({ id: people.id, color: people.color }).from(people);
-    const plan = colorsForMissing(rows);
+    const [rows, links] = await Promise.all([
+      db.select({ id: people.id, color: people.color, selfRun: people.selfRun }).from(people),
+      db.select({ familyId: familyPeople.familyId, personId: familyPeople.personId }).from(familyPeople),
+    ]);
+    const familiesOf = new Map<string, string[]>();
+    for (const l of links) familiesOf.set(l.personId, [...(familiesOf.get(l.personId) ?? []), l.familyId]);
+    const managed = new Set(rows.filter((r) => !r.selfRun).map((r) => r.id));
+    const plan = colorsForMissing(rows.map((r) => ({ ...r, familyIds: familiesOf.get(r.id) ?? [] }))).filter((p) =>
+      managed.has(p.personId),
+    );
     for (const p of plan) {
       await db.update(people).set({ color: p.color }).where(eq(people.id, p.personId));
     }

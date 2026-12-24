@@ -59,8 +59,8 @@ export function planProfileSave(input: unknown, now: ProfileFacts): { ok: true; 
   return { ok: true, change };
 }
 
-// What a failed save tells the person. people.color is unique, so the database
-// settles two people picking one colour at the same moment.
+// What a failed save tells the person. 23505: people.color was unique across all
+// families, and is until the migration that drops that has run.
 export function saveError(err: unknown): string {
   if (isMissingTable(err)) return INITIALS_LATER;
   for (let e = err, i = 0; typeof e === "object" && e !== null && i < 5; e = (e as { cause?: unknown }).cause, i++) {
@@ -73,7 +73,7 @@ export type ColorChoice = {
   key: string;
   name: string;
   hex: Hex;
-  // Another person has it. takenBy names them only when the viewer may see them.
+  // Someone in their families has it. takenBy names them only when the viewer may see them.
   taken: boolean;
   takenBy: string | null;
 };
