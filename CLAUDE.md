@@ -230,6 +230,25 @@ multi-tenancy work.
   `ssr: false` or `import()`), never in a page's first-load bundle. The
   slideshow projector falls back to the plain fade without WebGL or with
   reduced motion.
+- **The flight** (globe, "Open"): one shot of `flightSeconds` (5 to 10, by
+  distance) from the globe as it stands on the page, down to an airliner, along
+  the true great circle and into haze that ends in the page's own paper colour.
+  `src/lib/flight-plan.ts` is pure and tested and decides everything: length,
+  route, heights, camera keys, sun and clock, progress numbers, quality steps.
+  `src/components/globe/flight/`: `film.ts` draws the moment it is asked for
+  (no clock of its own, so any frame can be looked at alone), `glsl.ts` holds
+  the shaders (earth and air by ray per pixel, clouds in a smaller pass),
+  `airliner.ts` the plane (own geometry, no logo). `FlightShell` is the rest:
+  clock, progress line, Skip, the drawn route for reduced motion, no WebGL,
+  little memory or a film that is not ready in time, and the cover photo that
+  settles on its tile (`data-photo-tile`). It has a React root of its own on
+  `<body>`, because the vacation's page is opened under the running flight; the
+  plane circles while that page is not there. `warm.ts` fetches the files when
+  the page is idle and builds the stage when a vacation is picked. The world is
+  drawn taller than it is (heights in earth radii): do not "correct" one height
+  alone. Pictures in `public/flight` come from
+  `scripts/build-flight-earth.mjs` (NASA Blue Marble, public domain) and are
+  cached for good: a changed picture gets a new number in its name.
 - **Photos**: R2 private bucket (creds in env, `src/lib/r2.ts`). Upload =
   presigned PUT from the browser, then `/api/upload/finalize` (sharp 400/1200
   WebP + blurhash + BigDataCloud reverse geocode, idempotent via unique

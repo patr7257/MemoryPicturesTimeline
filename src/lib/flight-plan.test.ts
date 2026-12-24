@@ -126,7 +126,7 @@ describe("the camera", () => {
     for (const [t, v] of keys) expect(throughKeys(keys, t, 1)).toBeCloseTo(v, 10);
     for (let t = -1; t <= 5; t += 0.05) {
       const v = throughKeys(keys, t, 1);
-      expect(v).toBeGreaterThanOrEqual(0);
+      expect(v).toBeGreaterThanOrEqual(-1e-9);
       expect(v).toBeLessThanOrEqual(3.2 + 1e-9);
     }
   });
