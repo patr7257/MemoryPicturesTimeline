@@ -44,6 +44,7 @@ export function Walkthrough({ member = false, page = false, className, ...ends }
   const root = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
+  const ahead = useRef<HTMLImageElement[]>([]);
   const count = steps.length;
   const step = steps[at];
   const last = at === count - 1;
@@ -59,6 +60,16 @@ export function Walkthrough({ member = false, page = false, className, ...ends }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [count]);
+
+  // This step's photos load with its picture, the next one's while it is read.
+  // Held here, so the browser keeps them until they show.
+  useEffect(() => {
+    ahead.current = (steps[at + 1]?.photos ?? []).map((src) => {
+      const img = new Image();
+      img.src = src;
+      return img;
+    });
+  }, [steps, at]);
 
   // Asked on the first step, so the last one opens with the right button.
   useEffect(() => {

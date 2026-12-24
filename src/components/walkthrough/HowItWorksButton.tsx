@@ -43,7 +43,12 @@ export function HowItWorksButton({
         aria-label="How it works"
         title={text === "always" ? undefined : "How it works"}
         onClick={() => setOpen(true)}
-        className={cn("inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap hover:bg-muted", className)}
+        className={cn(
+          "inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 font-semibold whitespace-nowrap transition-colors hover:bg-muted",
+          // Alone in the app's bar it is as tall as the tabs and the avatar beside it.
+          text === "never" && "md:pointer-fine:h-9 md:pointer-fine:min-w-9",
+          className,
+        )}
       >
         <CircleQuestionMark aria-hidden className="size-5.5" />
         {text !== "never" && <span className={cn(text === "sm" && "hidden sm:inline")}>How it works</span>}
