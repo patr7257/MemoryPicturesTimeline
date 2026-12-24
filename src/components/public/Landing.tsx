@@ -15,7 +15,7 @@ export const LINK_EXPIRED = "That link has expired or was already used. Ask for 
 const primary =
   "inline-flex h-13 items-center rounded-lg bg-foreground px-7 text-lg font-bold text-background transition-colors duration-100 hover:bg-foreground/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 const second =
-  "inline-flex h-13 items-center rounded-lg px-4 text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+  "inline-flex h-13 items-center rounded-lg text-lg font-bold underline decoration-2 underline-offset-6 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
 
 // The public front page. The pictures are drawings: no family's photo is ever
 // shown here. "Look around" opens the example, a made-up family with stock photos.
@@ -39,7 +39,7 @@ export function Landing({
             <p className="mt-6 max-w-lg text-xl text-pretty">
               Vacation Timeline keeps your family&apos;s vacations in one place, year by year: the photos, the places and the stories you tell about them.
             </p>
-            <div className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-2">
               <Link href="/signup" className={primary}>
                 {start}
               </Link>
@@ -126,7 +126,7 @@ export function Landing({
           <p className="mx-auto mt-5 max-w-xl text-xl text-pretty">
             Start with the vacations you talk about most. If the family wants more room, one subscription covers everyone.
           </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2">
             <Link href="/signup" className={primary}>
               {start}
             </Link>

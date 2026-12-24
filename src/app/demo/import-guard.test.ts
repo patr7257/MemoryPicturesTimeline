@@ -126,7 +126,7 @@ const TALKS: Record<string, string> = {
   "src/lib/img-url.ts": "example photos are files in public/demo-photos (ids.test.ts)",
   "src/lib/passport/report.ts": "reports nothing on /demo (checked below)",
   "src/components/trip/SavePhotoButton.tsx": "hidden in the example (checked below)",
-  "src/components/demo/AccountNeededSheet.tsx": "asks /signup/state whether sign-up is open",
+  "src/components/demo/signup-state.ts": "asks /signup/state whether sign-up is open",
   "src/lib/use-app-version-gate.ts": "asks /version.json which build is live",
   "src/lib/app-shell.ts": "only holds the address of a sign-in link, requests nothing",
   "src/components/cast/CastProvider.tsx": "the provider that asks is never mounted here (checked below)",

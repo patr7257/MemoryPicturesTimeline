@@ -12,6 +12,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { isAppShell } from "@/lib/app-shell";
 import { cn } from "@/lib/utils";
 
+import { askSignupState, signUpLabel, signupState } from "./signup-state";
+
 const noChange = () => () => {};
 
 // Whether this runs inside the iPhone app. False while rendering on the server.
@@ -23,18 +25,14 @@ export function useInAppShell(): boolean {
   );
 }
 
-// Whether sign-up is open, asked from /signup/state. False until it says so.
-export function useSignupOpen(): boolean {
-  const [open, setOpen] = useState(false);
+// Whether sign-up is open, null until the site has said so.
+export function useSignupOpen(): boolean | null {
+  const [open, setOpen] = useState(signupState);
   useEffect(() => {
     let live = true;
-    fetch("/signup/state", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body: { open?: unknown } | null) => {
-        if (live) setOpen(body?.open === true);
-      })
-      // Offline or blocked: the button keeps saying that sign-up opens soon.
-      .catch(() => {});
+    void askSignupState().then((answer) => {
+      if (live) setOpen(answer);
+    });
     return () => {
       live = false;
     };
@@ -42,7 +40,7 @@ export function useSignupOpen(): boolean {
   return open;
 }
 
-// The button to /signup. Both labels lead there: the page explains a closed state.
+// The button to /signup. Every label leads there: the page explains a closed state.
 export function SignUpButton({ className }: { className?: string }) {
   const open = useSignupOpen();
   const inApp = useInAppShell();
@@ -52,7 +50,7 @@ export function SignUpButton({ className }: { className?: string }) {
       nativeButton={false}
       render={<Link href="/signup" target={inApp ? "_blank" : undefined} rel={inApp ? "noopener" : undefined} />}
     >
-      {open ? "Start for free" : "Sign-up opens soon"}
+      {signUpLabel(open)}
     </Button>
   );
 }

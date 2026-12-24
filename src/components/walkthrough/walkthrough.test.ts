@@ -4,11 +4,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../passport/stamps/wear.webp", () => ({ default: { src: "/wear.webp" } }));
+vi.mock("../passport/passport.module.css", () => ({ default: {} }));
 // Both use the @/ alias, which vitest does not know.
 vi.mock("../subscriptions/PlanArt", () => ({ Scene: ({ id }: { id: string }) => `[drawing ${id}]` }));
 vi.mock("../demo/AccountNeededSheet", () => ({ SignUpButton: () => "[sign up]", useInAppShell: () => false }));
 
+import { rankProgress } from "../../lib/passport/ranks";
 import { stampDesign } from "../../lib/passport/stamp-catalog";
+import { RankEmblem } from "../passport/RankEmblem";
 import * as samples from "./stamp-samples";
 import { stepsFor } from "./steps";
 import { Actions, Walkthrough } from "./Walkthrough";
@@ -35,6 +38,12 @@ describe("steps", () => {
       expect(html, title).not.toMatch(/NaN|undefined|Infinity|\/api\/img/);
       expect(html, title).not.toBe("");
     }
+  });
+
+  it("shows the emblem the passport gives that rank", () => {
+    const { Picture } = stepsFor(false).find((s) => s.small === "Ranks")!;
+    const emblem = renderToStaticMarkup(createElement(RankEmblem, { level: rankProgress(3640).rank.level, className: "size-full" }));
+    expect(renderToStaticMarkup(createElement(Picture!))).toContain(emblem);
   });
 
   it("uses the stamps as the passport draws them", () => {

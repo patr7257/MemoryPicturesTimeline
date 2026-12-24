@@ -365,3 +365,4 @@ multi-tenancy work.
 - Patrick-run commands are ALWAYS committed scripts under `scripts/` (.ps1 +
   .sh), never inline one-liners.
 - Single warm light theme; no dark mode in v1.
+- Never put panels side by side that can differ in height: stack them, or make them equal by construction.

@@ -13,6 +13,7 @@ import { demoHref } from "../../lib/demo/ids";
 import { reportXp } from "../../lib/passport/report";
 import { cn } from "../../lib/utils";
 import { SignUpButton, useInAppShell } from "../demo/AccountNeededSheet";
+import { askSignupState } from "../demo/signup-state";
 import { Stage } from "./pictures";
 import { stepsFor } from "./steps";
 import { keyMove, stepAfter, swipeMove, type Move } from "./walk";
@@ -57,6 +58,11 @@ export function Walkthrough({ member = false, page = false, className, ...ends }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [count]);
+
+  // Asked on the first step, so the last one opens with the right button.
+  useEffect(() => {
+    if (!member) void askSignupState();
+  }, [member]);
 
   // Next and Back are gone at the ends. If one of them had the focus, the
   // headline takes it, so the keyboard does not start over at the top.

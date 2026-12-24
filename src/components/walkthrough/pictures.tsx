@@ -5,12 +5,13 @@
 // decoration: the words of the step say the same.
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { Cast, Compass, Pause } from "lucide-react";
+import { Cast, Pause } from "lucide-react";
 
 // Relative: vitest runs without the @/ alias.
 import { imgUrl } from "../../lib/img-url";
 import { rankProgress, RANKS } from "../../lib/passport/ranks";
 import { cn } from "../../lib/utils";
+import { RankEmblem } from "../passport/RankEmblem";
 import { StampArt } from "../passport/stamps/StampArt";
 import { Scene, type SceneId } from "../subscriptions/PlanArt";
 import { DEMO_PHOTO_IDS } from "./demo-photo-ids";
@@ -316,13 +317,13 @@ export function RankPicture() {
     <>
       <div className="absolute flex items-center bg-card shadow-[0_4px_18px_var(--paper-shadow)]" style={{ ...box(6, 6, 308, 92), padding: u(12), gap: u(12) }}>
         <motion.span
-          className="grid shrink-0 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2 ring-offset-card"
-          style={{ width: u(62), height: u(62) }}
+          className="shrink-0"
+          style={{ width: u(68), height: u(68) }}
           initial={{ opacity: 0, scale: 1.5, rotate: -30 }}
           animate={{ opacity: 1, scale: 1, rotate: 0 }}
           transition={{ ...DROP, delay: 0.2 }}
         >
-          <Compass strokeWidth={1.5} style={{ width: u(38), height: u(38) }} />
+          <RankEmblem level={rank.level} className="size-full" />
         </motion.span>
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between">
@@ -399,10 +400,10 @@ export function SlideshowPicture() {
       </div>
       <span className="absolute bg-black" style={box(146, 212, 28, 14)} />
       <span className="absolute bg-black" style={{ ...box(100, 225, 120, 6), borderRadius: u(3) }} />
-      {/* The phone that started it. */}
+      {/* The phone that started it, clear of the last word of the caption. */}
       <motion.div
         className="absolute flex flex-col items-center justify-between border-2 border-background/70 bg-background text-foreground"
-        style={{ ...box(248, 164, 58, 108), borderRadius: u(9), padding: u(8) }}
+        style={{ ...box(264, 168, 50, 102), borderRadius: u(9), padding: u(8) }}
         initial={{ opacity: 0, y: 36, rotate: 14 }}
         animate={{ opacity: 1, y: 0, rotate: 7 }}
         transition={{ ...DROP, delay: 0.3 }}
