@@ -9,6 +9,7 @@ import {
   type AdminStore,
 } from "./admin-actions-core";
 import { GB } from "./plans";
+import { VACATIONS_FULL } from "./quota";
 
 const FAMILY = "11111111-1111-4111-8111-111111111111";
 const TRIP = "22222222-2222-4222-8222-222222222222";
@@ -19,14 +20,14 @@ const member: Viewer = { userId: "u-m", email: "m@x.dk", name: "M", role: "membe
 
 type Call = [string, ...unknown[]];
 
-function fakeStore(opts: { plan?: string; usedBytes?: number; unmeasured?: number; unplacedTrips?: string[] } = {}) {
+function fakeStore(opts: { plan?: string; usedBytes?: number; unmeasured?: number; unplacedTrips?: string[]; full?: boolean } = {}) {
   const calls: Call[] = [];
   const unplaced = new Set(opts.unplacedTrips ?? [TRIP]);
   const store: AdminStore = {
     async findFamilyForPlan(id) {
       calls.push(["findFamilyForPlan", id]);
       return id === FAMILY
-        ? { plan: opts.plan ?? "free", usedBytes: opts.usedBytes ?? 0, unmeasured: opts.unmeasured ?? 0 }
+        ? { plan: opts.plan ?? "free", usedBytes: opts.usedBytes ?? 0, unmeasured: opts.unmeasured ?? 0, people: 1, vacations: 1 }
         : null;
     },
     async updatePlan(id, plan) {
@@ -38,6 +39,7 @@ function fakeStore(opts: { plan?: string; usedBytes?: number; unmeasured?: numbe
     },
     async placeTrip(tripId, familyId) {
       calls.push(["placeTrip", tripId, familyId]);
+      if (opts.full) return "full";
       return unplaced.delete(tripId) ? 1 : 0;
     },
   };
@@ -105,6 +107,11 @@ describe("setTripHomeFamilyCore", () => {
   it("refuses a vacation that is unknown or already placed", async () => {
     const s = fakeStore({ unplacedTrips: [] });
     expect(await setTripHomeFamilyCore(admin, s.store, TRIP, FAMILY)).toEqual({ ok: false, error: ALREADY_PLACED });
+  });
+
+  it("refuses a family whose plan holds no more vacations", async () => {
+    const s = fakeStore({ full: true });
+    expect(await setTripHomeFamilyCore(admin, s.store, TRIP, FAMILY)).toEqual({ ok: false, error: VACATIONS_FULL });
   });
 
   it("places an unplaced vacation with exactly one write, and not a second time", async () => {

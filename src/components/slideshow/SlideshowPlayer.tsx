@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { useReducedMotion } from "motion/react";
 import {
   Info,
+  Lock,
   Maximize,
   Minimize,
   Pause,
@@ -55,6 +56,8 @@ const NO_PHOTOS: SlideshowPhoto[] = [];
 type SlideshowPlayerProps = {
   settings: SlideshowSettings;
   onExit: () => void;
+  // Given when dates and notes need a plan: what their button does instead.
+  onInfoLocked?: () => void;
 } & (
   | { photos: SlideshowPhoto[]; screens?: undefined }
   | { screens: VacationScreen[]; photos?: undefined }
@@ -69,7 +72,7 @@ type SlideshowPlayerProps = {
 // reduced motion is on, WebGL is unavailable, or the projector chunk fails to
 // load; for screens always VacationStage (never the projector).
 export function SlideshowPlayer(props: SlideshowPlayerProps) {
-  const { settings, onExit } = props;
+  const { settings, onExit, onInfoLocked } = props;
   const photos = props.photos ?? NO_PHOTOS;
   const screens = props.screens ?? null;
   const isVacation = screens !== null;
@@ -510,11 +513,11 @@ export function SlideshowPlayer(props: SlideshowPlayerProps) {
               variant="ghost"
               size="icon"
               className={iconButton}
-              aria-label={infoOn ? "Hide dates and notes" : "Show dates and notes"}
-              aria-pressed={infoOn}
-              onClick={() => setInfoOn((v) => !v)}
+              aria-label={onInfoLocked ? "Dates and notes, locked" : infoOn ? "Hide dates and notes" : "Show dates and notes"}
+              aria-pressed={onInfoLocked ? undefined : infoOn}
+              onClick={onInfoLocked ?? (() => setInfoOn((v) => !v))}
             >
-              <Info />
+              {onInfoLocked ? <Lock /> : <Info />}
             </Button>
           )}
           {canFullscreen && (

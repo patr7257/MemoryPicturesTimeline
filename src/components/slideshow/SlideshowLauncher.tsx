@@ -23,6 +23,7 @@ import {
   buildVacationScreens,
   clampSeconds,
   parseSettings,
+  playableSettings,
   shuffle,
   summaryLabel,
   tripCountOf,
@@ -61,10 +62,10 @@ export function SlideshowLauncher({
   const demo = useDemo();
   const toHref = useAppHref();
   const onTv = cast?.snapshot.sender.connected ? cast : null;
-  const { isLocked } = useUpgrade();
+  const { isLocked, ask, popup } = useUpgrade();
   const [chosen, setSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
-  // The projector stays the saved choice, for when the plan holds it.
-  const settings: SlideshowSettings = isLocked("projector") ? { ...chosen, style: "simple" } : chosen;
+  const ownWay = !isLocked("slideshow_own_way");
+  const settings = playableSettings(chosen, { ownWay, projector: !isLocked("projector") });
   const [queue, setQueue] = useState<SlideshowPhoto[] | null>(null);
   const [screenQueue, setScreenQueue] = useState<VacationScreen[] | null>(null);
   const isVacation = !!vacations && settings.kind === "vacation";
@@ -78,10 +79,11 @@ export function SlideshowLauncher({
   );
   const plannedVacations = new Set(plannedScreens.map((s) => s.vacation.id)).size;
   const seconds = isVacation ? settings.screenSeconds : settings.seconds;
-  const setSeconds = (value: number) =>
-    isVacation
-      ? update({ screenSeconds: clampSeconds(value, DEFAULT_SETTINGS.screenSeconds) })
-      : update({ seconds: clampSeconds(value) });
+  function setSeconds(value: number) {
+    if (ask("slideshow_own_way")) return;
+    if (isVacation) update({ screenSeconds: clampSeconds(value, DEFAULT_SETTINGS.screenSeconds) });
+    else update({ seconds: clampSeconds(value) });
+  }
   const [playedSettings, setPlayedSettings] = useState<SlideshowSettings>(DEFAULT_SETTINGS);
   const startRef = useRef<HTMLButtonElement>(null);
   const scrollY = useRef(0);
@@ -212,8 +214,8 @@ export function SlideshowLauncher({
             value={settings.style}
             onChange={(style: SlideshowStyle) => update({ style })}
             options={[
-              { value: "projector", label: "Projector", hint: "A dark room, a slide projector", feature: "projector" },
               { value: "simple", label: "Simple", hint: "Plain fade between photos" },
+              { value: "projector", label: "Projector", hint: "A dark room, a slide projector", feature: "projector" },
             ]}
           />
         )}
@@ -224,8 +226,8 @@ export function SlideshowLauncher({
           value={settings.order}
           onChange={(order: SlideshowOrder) => update({ order })}
           options={[
-            { value: "time", label: "By time", hint: "Oldest vacation first" },
             { value: "shuffle", label: "Shuffled", hint: "A fresh mix every time" },
+            { value: "time", label: "By time", hint: "Oldest vacation first", feature: "slideshow_own_way" },
           ]}
         />
 
@@ -247,15 +249,16 @@ export function SlideshowLauncher({
             value={settings.showInfo ? "info" : "photos"}
             onChange={(v: "info" | "photos") => update({ showInfo: v === "info" })}
             options={[
-              { value: "info", label: "Dates and notes", hint: "Date, place, captions, comments" },
               { value: "photos", label: "Photos only", hint: "Nothing on top of the picture" },
+              { value: "info", label: "Dates and notes", hint: "Date, place, captions, comments", feature: "slideshow_own_way" },
             ]}
           />
         )}
 
         <fieldset>
-          <legend className="text-sm font-medium">
+          <legend className="flex flex-wrap items-center gap-x-2 text-sm font-medium">
             {isVacation ? "Seconds per screen" : "Seconds per photo"}
+            <PlanLock feature="slideshow_own_way" />
           </legend>
           <div className="mt-2 flex items-center gap-3">
             <Button
@@ -312,7 +315,23 @@ export function SlideshowLauncher({
         </div>
       </section>
 
-      {queue && <SlideshowPlayer photos={queue} settings={playedSettings} onExit={exit} />}
+      {popup}
+      {queue && (
+        <SlideshowPlayer
+          photos={queue}
+          settings={playedSettings}
+          onExit={exit}
+          // The show is above everything else, so it closes for the popup.
+          onInfoLocked={
+            ownWay
+              ? undefined
+              : () => {
+                  exit();
+                  ask("slideshow_own_way");
+                }
+          }
+        />
+      )}
       {screenQueue && <SlideshowPlayer screens={screenQueue} settings={playedSettings} onExit={exit} />}
     </>
   );

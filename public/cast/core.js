@@ -314,7 +314,8 @@
   function onSlides(s, effects, event) {
     if (!s.show || event.requestId !== s.show.requestId) return;
     if (event.status === 200 && event.slides && event.slides.length) {
-      s.show = copy(s.show, { slides: event.slides, retry: null });
+      // The server may put its own seconds and notes in place of the phone's.
+      s.show = copy(s.show, { slides: event.slides, retry: null, config: copy(s.show.config, event.settings || {}) });
       return;
     }
     // Asked for again with the next pass.

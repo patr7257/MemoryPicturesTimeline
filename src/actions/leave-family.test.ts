@@ -40,6 +40,7 @@ vi.mock("@/lib/home-family", () => vi.importActual("../lib/home-family"));
 vi.mock("@/lib/members", () => vi.importActual("../lib/members"));
 vi.mock("@/lib/own-family", () => vi.importActual("../lib/own-family"));
 vi.mock("@/lib/person-colors", () => vi.importActual("../lib/person-colors"));
+vi.mock("@/lib/plans", () => vi.importActual("../lib/plans"));
 vi.mock("@/lib/share-rules", () => vi.importActual("../lib/share-rules"));
 vi.mock("@/lib/signup", () => vi.importActual("../lib/signup"));
 vi.mock("@/lib/notifications/announce", () => ({ announceCreated: vi.fn(), announceJoined: vi.fn(), announceShared: vi.fn(), announceTagged: vi.fn() }));
@@ -116,8 +117,10 @@ vi.mock("@/db", () => {
 
 import { families, familyPeople, members, people, tripPeople, trips, tripShares } from "../db/schema";
 import { canSeeTrip, type Viewer } from "../lib/access-policy";
-import { setFamilyPeople, setPersonFamilies } from "./family";
-import { removeFromOwnFamily } from "./own-family";
+import { FAMILY_FULL } from "../lib/home-family";
+import { PLANS } from "../lib/plans";
+import { addPerson, setFamilyPeople, setPersonFamilies } from "./family";
+import { addToOwnFamily, removeFromOwnFamily } from "./own-family";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const HOLM = id(901);
@@ -152,7 +155,7 @@ beforeEach(() => {
   h.viewer = { userId: "u-boss", email: "boss@example.com", name: "Boss", role: "super_admin", personId: BOSS, familyIds: [HOLM] };
   h.deletes = [];
   h.tables = new Map<unknown, Row[]>([
-    [families, [{ id: HOLM, self_run: true }, { id: LUND, self_run: true }]],
+    [families, [{ id: HOLM, self_run: true, plan: "plus" }, { id: LUND, self_run: true, plan: "plus" }]],
     [people, [BOSS, ANNA, BO].map((p) => ({ id: p }))],
     [members, [{ id: "m1", person_id: BOSS, email: "boss@example.com" }]],
     [familyPeople, [inFamily(HOLM, BOSS, "admin"), inFamily(HOLM, ANNA), inFamily(HOLM, BO), inFamily(LUND, ANNA)]],
@@ -217,4 +220,43 @@ it("saving the same people takes no share away", async () => {
   const before = [...h.tables.get(tripShares)!];
   expect(await setFamilyPeople(HOLM, [BOSS, ANNA, BO])).toEqual({ ok: true });
   expect(h.tables.get(tripShares)).toEqual(before);
+});
+
+describe("how many people a family's plan holds", () => {
+  const NEW = id(4);
+  const planIs = (plan: string) => void (h.tables.get(families)!.find((f) => f.id === HOLM)!.plan = plan);
+  const inHolm = () => h.tables.get(familyPeople)!.filter((r) => r.family_id === HOLM).length;
+  const full = { ok: false, error: FAMILY_FULL, limit: { kind: "people", familyId: HOLM } };
+  const ADD: [string, () => Promise<unknown>][] = [
+    ["setFamilyPeople", () => setFamilyPeople(HOLM, [BOSS, ANNA, BO, NEW])],
+    ["setPersonFamilies", () => setPersonFamilies(NEW, [HOLM])],
+    ["addPerson", () => addPerson({ name: "New", familyIds: [HOLM] })],
+    ["addToOwnFamily", () => addToOwnFamily({ familyId: HOLM, name: "New", email: "" })],
+  ];
+  beforeEach(() => void h.tables.get(people)!.push({ id: NEW }));
+
+  // Three people on Free, which holds two: what a change of plan leaves behind.
+  it.each(ADD)("%s adds nobody to a family above its limit, and names the limit", async (_name, add) => {
+    planIs("free");
+    expect(await add()).toEqual(full);
+    expect(inHolm()).toBe(3);
+  });
+
+  it("adds up to the plan's own number, and founder holds what Max holds", async () => {
+    const more = Array.from({ length: PLANS.max.maxPeople - 3 + 1 }, (_, i) => id(20 + i));
+    h.tables.get(people)!.push(...more.map((p) => ({ id: p })));
+    for (const plan of ["plus", "founder"] as const) {
+      planIs(plan);
+      while (inHolm() < PLANS[plan].maxPeople) expect(await setPersonFamilies(more[inHolm() - 3], [HOLM])).toEqual({ ok: true });
+      expect(await setPersonFamilies(more[inHolm() - 3], [HOLM]), plan).toEqual(full);
+    }
+    expect(inHolm()).toBe(PLANS.max.maxPeople);
+  });
+
+  it("lets a family above its limit lose people and save who is there", async () => {
+    planIs("free");
+    expect(await setFamilyPeople(HOLM, [BOSS, ANNA, BO])).toEqual({ ok: true });
+    expect(await setFamilyPeople(HOLM, [BOSS, ANNA])).toEqual({ ok: true });
+    expect(await setPersonFamilies(BO, [HOLM])).toEqual(full);
+  });
 });

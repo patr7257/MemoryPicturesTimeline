@@ -72,7 +72,12 @@ export const PERSON_PLAN_COPY: Record<PersonPlanId, PersonPlanCopy> = {
     line: "See the world together, in three dimensions.",
     stamps: ["globe", "together", "projector"],
     includes: "Everything in Explorer, plus:",
-    features: ["Your countries on a 3D globe", "Several people on one map, a colour each", "The 3D projector slideshow"],
+    features: [
+      "Your countries on a 3D globe",
+      "Several people on one map, a colour each",
+      "The 3D projector slideshow",
+      "Slideshows your way: by time, with dates and notes, at your own pace",
+    ],
   },
 };
 

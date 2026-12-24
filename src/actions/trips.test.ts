@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   writes: [] as { table: unknown; rows: Record<string, unknown>[]; inTx: boolean }[],
   deletes: [] as unknown[],
   afters: [] as (() => unknown)[],
+  updates: [] as { table: unknown; inTx: boolean }[],
+  vacations: 0,
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -37,7 +39,7 @@ vi.mock("@/lib/notifications/announce", () => ({ announceCreated: vi.fn(), annou
 vi.mock("@/lib/push/copy", () => ({ tripCreatedPayload: vi.fn() }));
 vi.mock("@/lib/push/send", () => ({ broadcastPush: vi.fn() }));
 vi.mock("@/lib/r2", () => ({ deleteObjects: vi.fn(), r2Configured: () => false }));
-vi.mock("@/lib/usage-queries", () => ({ photosIn: vi.fn(), planOfFamily: vi.fn(), vacationsIn: async () => 0 }));
+vi.mock("@/lib/usage-queries", () => ({ photosIn: async () => 0, vacationsIn: async () => h.vacations }));
 vi.mock("@/lib/access", () => ({
   getViewer: async () => h.viewer,
   tripAudienceUserIds: vi.fn(),
@@ -74,6 +76,7 @@ vi.mock("@/db", () => {
       },
     }),
     delete: (table: unknown) => ({ where: async () => void h.deletes.push(table) }),
+    update: (table: unknown) => ({ set: () => ({ where: async () => void h.updates.push({ table, inTx }) }) }),
   });
   return {
     getDb: () => ({
@@ -84,9 +87,11 @@ vi.mock("@/db", () => {
   };
 });
 
-import { familyPeople, tripPeople, trips, tripShares } from "../db/schema";
+import { families, familyPeople, tripPeople, trips, tripShares } from "../db/schema";
 import { SHARE_OUTSIDE, TRIP_NOT_FOUND } from "../lib/share-rules";
-import { createTrip, setTripShares } from "./trips";
+import { PLANS } from "../lib/plans";
+import { VACATIONS_FULL } from "../lib/quota";
+import { createTrip, setTripShares, updateTrip } from "./trips";
 
 const member = { userId: "u-me", email: "me@example.com", name: "Me", role: "member", personId: ME, familyIds: [FAMILY, OTHER] };
 const written = (table: unknown) => h.writes.filter((w) => w.table === table);
@@ -102,6 +107,43 @@ beforeEach(() => {
   h.writes = [];
   h.deletes = [];
   h.afters = [];
+  h.updates = [];
+  h.vacations = 0;
+});
+
+describe("how many vacations a family's plan holds", () => {
+  const planIs = (plan: string) => h.rows.set(families, [{ plan }]);
+  const full = (familyId: string) => ({ ok: false, error: VACATIONS_FULL, limit: { kind: "vacations", familyId } });
+
+  it("takes the last one and refuses at and above the limit", async () => {
+    for (const { id: plan, maxVacations } of Object.values(PLANS)) {
+      planIs(plan);
+      h.vacations = maxVacations - 1;
+      expect((await createTrip(input)).ok, plan).toBe(true);
+      h.writes = [];
+      for (const n of [maxVacations, maxVacations + 3]) {
+        h.vacations = n;
+        expect(await createTrip(input), plan).toEqual(full(FAMILY));
+      }
+      expect(h.writes).toEqual([]);
+    }
+  });
+
+  it("holds the family a vacation is moved to to its own plan, in one transaction", async () => {
+    planIs("plus");
+    h.vacations = PLANS.plus.maxVacations;
+    expect(await updateTrip({ id: TRIP, familyId: OTHER })).toEqual(full(OTHER));
+    expect(h.updates).toEqual([]);
+    h.vacations -= 1;
+    expect(await updateTrip({ id: TRIP, familyId: OTHER })).toEqual({ ok: true });
+    expect(h.updates).toEqual([{ table: trips, inTx: true }]);
+  });
+
+  it("still saves a change to a vacation of a family above its limit", async () => {
+    planIs("free");
+    h.vacations = 99;
+    expect(await updateTrip({ id: TRIP, title: "Skagen again" })).toEqual({ ok: true });
+  });
 });
 
 describe("createTrip", () => {

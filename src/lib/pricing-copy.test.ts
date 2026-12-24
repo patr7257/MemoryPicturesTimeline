@@ -1,17 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { Viewer } from "./access-policy";
-import { MAX_FAMILY_PEOPLE, PERSON_PLANS, PLANS, PLANS_VERIFIED } from "./plans";
+import { PERSON_PLANS, PLANS, PLANS_FOR_SALE, PLANS_VERIFIED } from "./plans";
 import {
   FAMILY_PLAN_LINES,
   PAGE_TEXT,
   PERSON_PLAN_COPY,
   PRICING_FAQ,
-  familySizeLine,
+  planCounts,
   priceView,
   pricingVisible,
-  roomLabel,
-  roomNote,
 } from "./pricing-copy";
 
 const viewer = (role: Viewer["role"]): Viewer => ({
@@ -46,7 +44,7 @@ describe("copy", () => {
     ...PRICING_FAQ.flatMap((f) => [f.q, f.a]),
     ...Object.values(FAMILY_PLAN_LINES),
     ...Object.values(PERSON_PLAN_COPY).flatMap((p) => [p.line, p.includes ?? "", ...p.features]),
-    familySizeLine(),
+    ...PLANS_FOR_SALE.flatMap(planCounts),
     ...Object.values(PAGE_TEXT),
   ];
   const EM = String.fromCharCode(8212);
@@ -68,8 +66,10 @@ describe("copy", () => {
     expect(PAGE_TEXT.backupText).toContain("not a backup");
   });
 
-  it("builds the family size from the constant", () => {
-    expect(familySizeLine()).toContain(String(MAX_FAMILY_PEOPLE));
+  it("promises no unlimited room, and types no number of people or vacations", () => {
+    for (const t of [...PRICING_FAQ.flatMap((f) => [f.q, f.a]), ...Object.values(FAMILY_PLAN_LINES), ...Object.values(PAGE_TEXT)]) {
+      expect(t).not.toMatch(/as many (vacations|people)|however many|unlimited|\d+ (people|vacations|family)/i);
+    }
   });
 
   it("describes every personal plan with three stamps", () => {
@@ -77,15 +77,12 @@ describe("copy", () => {
   });
 });
 
-describe("roomLabel and roomNote", () => {
-  it("counts vacations and photos on the free plan", () => {
-    expect(roomLabel(PLANS.free)).toBe("10 vacations");
-    expect(roomNote(PLANS.free)).toBe("with 5 photos in each");
-  });
-
-  it("shows storage on a paid plan, and that of max on founder", () => {
-    expect(roomLabel(PLANS.plus)).toBe("20 GB");
-    expect(roomLabel(PLANS.founder)).toBe(roomLabel(PLANS.max));
+describe("planCounts", () => {
+  it("lists people, vacations, then photos, on every card", () => {
+    expect(planCounts(PLANS.free)).toEqual(["2 family members", "5 vacations", "5 photos per vacation"]);
+    expect(planCounts(PLANS.plus)).toEqual(["5 family members", "50 vacations", "20 GB of photos"]);
+    expect(planCounts(PLANS.max)).toEqual(["10 family members", "250 vacations", "80 GB of photos"]);
+    expect(planCounts(PLANS.founder)).toEqual(planCounts(PLANS.max));
   });
 });
 

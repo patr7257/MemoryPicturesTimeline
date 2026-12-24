@@ -5,11 +5,12 @@ import "server-only";
 
 import { findVisiblePhoto, findVisibleTrip, viewerForUserId } from "@/lib/access";
 import type { Viewer } from "@/lib/access-policy";
+import { mayUse } from "@/lib/feature-access";
 import { getTripWithPhotos } from "@/lib/queries";
 import { getSlideshowPhotos, getSlideshowVacations } from "@/lib/slideshow-queries";
 
-import type { CastPhotoResponse, CastSlide, CastTrip, CastTripResponse } from "./protocol";
-import { castPhoto, castSlides, castTrip, viewerFromPass, type SlideshowQuery } from "./request";
+import type { CastPhotoResponse, CastSlideshowResponse, CastTrip, CastTripResponse } from "./protocol";
+import { castPhoto, castShow, castTrip, viewerFromPass, withoutInfo, type SlideshowQuery } from "./request";
 
 // Empty when not configured: signing then throws and every pass is refused.
 export const castSecret = (): string => process.env.BETTER_AUTH_SECRET ?? "";
@@ -50,21 +51,24 @@ export async function getCastPhoto(viewer: Viewer, id: string): Promise<CastPhot
   // and comments there and here.
   const photos = await getSlideshowPhotos(viewer, { tripId: found.trip.id });
   const photo = photos?.find((p) => p.id === found.photo.id);
-  return photo ? { photo: castPhoto(photo) } : null;
+  if (!photo) return null;
+  const shown = castPhoto(photo);
+  return { photo: (await mayUse(viewer, "slideshow_own_way")) ? shown : withoutInfo(shown) };
 }
 
-export async function getCastSlides(viewer: Viewer, query: SlideshowQuery): Promise<CastSlide[] | null> {
+export async function getCastSlides(viewer: Viewer, query: SlideshowQuery): Promise<CastSlideshowResponse | null> {
+  const ownWay = await mayUse(viewer, "slideshow_own_way");
   const { kind, scope } = query;
   const filter = "personIds" in scope ? { familyId: scope.familyId ?? null, personIds: scope.personIds, match: scope.match ?? ("any" as const) } : null;
   if (kind === "photo") {
     const photos = await getSlideshowPhotos(viewer, filter ?? scope as { tripId: string });
-    return photos ? castSlides({ kind, photos }, query) : null;
+    return photos ? castShow({ kind, photos }, query, ownWay) : null;
   }
   if ("personIds" in scope) {
-    return castSlides({ kind, vacations: filter ? await getSlideshowVacations(viewer, filter) : [] }, query);
+    return castShow({ kind, vacations: filter ? await getSlideshowVacations(viewer, filter) : [] }, query, ownWay);
   }
   const trip = await findVisibleTrip(viewer, scope.tripId);
   if (!trip) return null;
   const vacations = (await getSlideshowVacations(viewer, { familyId: null, personIds: [], match: "any" })).filter((v) => v.id === trip.id);
-  return castSlides({ kind, vacations }, query);
+  return castShow({ kind, vacations }, query, ownWay);
 }

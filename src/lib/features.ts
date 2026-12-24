@@ -22,6 +22,11 @@ export const FEATURES = {
   on_this_day: { plan: "explorer", name: "On this day", line: "On this day reminders" },
   countries_globe: { plan: "globetrotter", name: "The globe view", line: "Your countries on a 3D globe" },
   countries_together: { plan: "globetrotter", name: "Several people on one map", line: "Several people on one map, a colour each" },
+  slideshow_own_way: {
+    plan: "globetrotter",
+    name: "Slideshows your way",
+    line: "Slideshows your way: by time, with dates and notes, at your own pace",
+  },
   projector: { plan: "globetrotter", name: "The slide projector", line: "The 3D projector slideshow" },
 } as const satisfies Record<string, Feature>;
 
